@@ -129,22 +129,21 @@ export function PdvManagement({ onChanged }: { onChanged?: () => void }) {
   const reload = async () => {
     await refreshPdvs();
     await loadRights();
+    await refresh();
     onChanged?.();
   };
 
 
   const setPdvRole = async (id: string, role: AppRole) => {
-    const { error } = await supabase.from("pdvs").update({ default_role: role } as any).eq("id", id);
+    const { error } = await supabase.rpc("set_pdv_role_permissions", {
+      _pdv_id: id,
+      _role: role,
+      _keys: PDV_ROLE_PRESETS[role],
+      _all_keys: ALL_PERMISSIONS.map(p => p.key),
+    });
     if (error) { toast.error("Erreur : " + error.message); return; }
-    await supabase.from("pdv_permissions" as any).delete().eq("pdv_id", id).not("permission_key", "like", `${CLEANING_ZONE_OFF_PREFIX}%`).not("permission_key", "like", `${FRIDGE_ZONE_OFF_PREFIX}%`).not("permission_key", "like", "weekly_followup_off:%");
-    const keys = PDV_ROLE_PRESETS[role];
-    if (keys.length > 0) {
-      await supabase.from("pdv_permissions" as any).insert(
-        keys.map((k) => ({ pdv_id: id, permission_key: k, allowed: true })),
-      );
-    }
     toast.success("Rôle du point de vente mis à jour");
-    reload();
+    await reload();
   };
 
   const togglePdvPerm = async (id: string, key: string, current: boolean) => {

@@ -3112,6 +3112,15 @@ export type Database = {
         Args: { _log_id: string; _task: string; _value: string }
         Returns: undefined
       }
+      set_pdv_role_permissions: {
+        Args: {
+          _all_keys: string[]
+          _keys: string[]
+          _pdv_id: string
+          _role: Database["public"]["Enums"]["app_role"]
+        }
+        Returns: undefined
+      }
       shares_pdv: {
         Args: { _target: string; _viewer: string }
         Returns: boolean
