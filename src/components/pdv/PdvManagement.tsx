@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Building2, Trash2, Settings2, Lock, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -50,7 +50,9 @@ const PDV_ROLE_PRESETS: Record<AppRole, string[]> = {
 };
 
 export function PdvManagement({ onChanged }: { onChanged?: () => void }) {
-  const { pdvs, refreshPdvs, pdvId, hasAdminRole, isRegionalAdmin, permissions, can, user } = useAuth();
+  const { pdvs, refreshPdvs, refresh, pdvId, hasAdminRole, isRegionalAdmin, permissions, can, user } = useAuth();
+  const pendingWrites = useRef(new Set<string>());
+  const [savingPermissions, setSavingPermissions] = useState(new Set<string>());
   const canEditPerms = hasAdminRole || isRegionalAdmin;
   // Chaque compte ne voit que les permissions qu'il détient lui-même.
   const visibleGroups = hasAdminRole
@@ -101,10 +103,14 @@ export function PdvManagement({ onChanged }: { onChanged?: () => void }) {
   };
 
   const loadRights = async () => {
-    const [{ data: rows }, { data: perms }] = await Promise.all([
+    const [{ data: rows, error: rolesError }, { data: perms, error: permissionsError }] = await Promise.all([
       supabase.from("pdvs").select("id, default_role" as any),
       supabase.from("pdv_permissions" as any).select("pdv_id, permission_key, allowed"),
     ]);
+    if (rolesError || permissionsError) {
+      toast.error("Impossible de charger les permissions : " + (rolesError?.message ?? permissionsError?.message));
+      return;
+    }
     const rMap: Record<string, AppRole> = {};
     ((rows ?? []) as any[]).forEach((r) => { rMap[r.id] = (r.default_role ?? "operator") as AppRole; });
     setPdvRoles(rMap);
@@ -143,6 +149,11 @@ export function PdvManagement({ onChanged }: { onChanged?: () => void }) {
 
   const togglePdvPerm = async (id: string, key: string, current: boolean) => {
     if (!canTogglePerm(key)) return;
+    const writeKey = `${id}:${key}`;
+    if (pendingWrites.current.has(writeKey)) return;
+    pendingWrites.current.add(writeKey);
+    setSavingPermissions(new Set(pendingWrites.current));
+    try {
     const { data: sess } = await supabase.auth.getSession();
     if (!sess.session) {
       toast.error("Session expirée — reconnectez-vous pour modifier les permissions.");
@@ -167,6 +178,11 @@ export function PdvManagement({ onChanged }: { onChanged?: () => void }) {
       return updated;
     });
     toast.success(next ? "Permission activée" : "Permission désactivée");
+    await refresh();
+    } finally {
+      pendingWrites.current.delete(writeKey);
+      setSavingPermissions(new Set(pendingWrites.current));
+    }
   };
 
 
@@ -416,7 +432,7 @@ export function PdvManagement({ onChanged }: { onChanged?: () => void }) {
                       <label key={key} className="flex items-center gap-3 p-2 rounded hover:bg-muted/50 cursor-pointer">
                         <Checkbox
                           checked={has}
-                          disabled={!canTogglePerm(key)}
+                          disabled={!canTogglePerm(key) || savingPermissions.has(`${editing.id}:${key}`)}
                           onCheckedChange={() => togglePdvPerm(editing.id, key, has)}
                         />
                         <div className="flex-1">

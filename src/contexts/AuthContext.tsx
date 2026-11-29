@@ -180,6 +180,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [pdvPermissions, setPdvPermissions] = useState<Set<string> | null>(null);
   const [pdvDenied, setPdvDenied] = useState<Set<string>>(new Set());
   const [pdvPermissionRevision, setPdvPermissionRevision] = useState(0);
+  const loadedPdvRightsRef = useRef<string | null>(null);
   const [assignedPdvIds, setAssignedPdvIds] = useState<string[]>([]);
   const [assignedLoaded, setAssignedLoaded] = useState(false);
 
@@ -221,19 +222,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    if (!pdvId) {
+    if (!pdvId || !user?.id) {
+      loadedPdvRightsRef.current = null;
       setPdvPermissions(null);
       setPdvDenied(new Set());
       return;
     }
-    setPdvPermissions(null);
-    setPdvDenied(new Set());
+    const scope = `${user.id}:${pdvId}`;
+    if (loadedPdvRightsRef.current !== scope) {
+      setPdvPermissions(null);
+      setPdvDenied(new Set());
+    }
     supabase
       .from("pdv_permissions" as any)
       .select("permission_key, allowed")
       .eq("pdv_id", pdvId)
-      .then(({ data }) => {
+      .then(({ data, error }) => {
         if (cancelled) return;
+        if (error) {
+          loadedPdvRightsRef.current = null;
+          setPdvPermissions(null);
+          setPdvDenied(new Set());
+          return;
+        }
         const set = new Set<string>();
         const denied = new Set<string>();
         ((data ?? []) as any[]).forEach((p) => {
@@ -242,11 +253,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
         setPdvPermissions(set);
         setPdvDenied(denied);
+        loadedPdvRightsRef.current = scope;
       });
     return () => {
       cancelled = true;
     };
-  }, [pdvId, pdvPermissionRevision]);
+  }, [pdvId, user?.id, pdvPermissionRevision]);
 
   const multiPdvEnabledRef = useRef(multiPdvEnabled);
   multiPdvEnabledRef.current = multiPdvEnabled;
