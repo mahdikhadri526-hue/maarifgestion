@@ -11,15 +11,19 @@ const state = (patch: Partial<PermissionState> = {}): PermissionState => ({
 describe("permissions effectives", () => {
   it("ne déverrouille pas Stock restant avec le droit Stock initial", () => {
     expect(hasEffectivePermission(state(), "edit_stock")).toBe(true);
-    expect(hasEffectivePermission(state(), "edit_remaining_stock")).toBe(false);
+    expect(hasEffectivePermission(state({ pdvPermissions: new Set() }), "edit_remaining_stock")).toBe(false);
   });
   it("une case utilisateur décochée n'hérite pas du droit du PDV", () => {
-    expect(hasEffectivePermission(state(), "view_recipes")).toBe(false);
+    expect(hasEffectivePermission(state({ individualDenied: new Set(["view_recipes"]) }), "view_recipes")).toBe(false);
+  });
+  it("applique Stock restant coché au PDV malgré un autre droit individuel configuré", () => {
+    expect(hasEffectivePermission(state(), "edit_remaining_stock")).toBe(true);
   });
   it("une interdiction PDV bloque Stock restant même accordé à l'utilisateur", () => {
     expect(hasEffectivePermission(state({ permissions: new Set(["edit_remaining_stock"]), pdvDenied: new Set(["edit_remaining_stock"]) }), "edit_remaining_stock")).toBe(false);
   });
-  it("hérite des droits PDV uniquement sans configuration individuelle", () => {
+  it("hérite des droits PDV sans refus individuel même si d'autres droits sont configurés", () => {
+    expect(hasEffectivePermission(state(), "view_recipes")).toBe(true);
     expect(hasEffectivePermission(state({ hasCustomPermissions: false, permissions: new Set() }), "view_recipes")).toBe(true);
   });
   it("ne permet pas de modifier Stock restant avant chargement des droits PDV", () => {

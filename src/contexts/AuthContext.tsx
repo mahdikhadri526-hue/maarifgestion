@@ -171,6 +171,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [role, setRole] = useState<AppRole | null>(null);
   const [permissions, setPermissions] = useState<Set<string>>(new Set());
   const [hasCustomPerms, setHasCustomPerms] = useState(false);
+  const [individualDenied, setIndividualDenied] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [pdvs, setPdvs] = useState<Pdv[]>([]);
   const [pdvId, setPdvId] = useState<string | null>(
@@ -317,10 +318,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setRole(r);
     const set = new Set<string>();
+    const denied = new Set<string>();
     (perms ?? []).forEach((p: any) => {
       if (p.allowed) set.add(p.permission_key);
+      else denied.add(p.permission_key);
     });
     setPermissions(set);
+    setIndividualDenied(denied);
     setHasCustomPerms((perms ?? []).length > 0);
     setAssignedPdvIds(((userPdvs ?? []) as any[]).map((r) => r.pdv_id));
     setAssignedLoaded(true);
@@ -346,6 +350,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Même utilisateur déjà chargé : évite un rechargement complet
         // (et le remontage de l'interface) à chaque retour d'onglet.
         if (loadedUidRef.current === sess.user.id) return;
+        setRole(null);
+        setPermissions(new Set());
+        setIndividualDenied(new Set());
+        setHasCustomPerms(false);
         loadedUidRef.current = sess.user.id;
         setTimeout(() => {
           loadRoleAndPerms(sess.user.id);
@@ -355,6 +363,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loadedUidRef.current = null;
         setRole(null);
         setPermissions(new Set());
+        setIndividualDenied(new Set());
+        setHasCustomPerms(false);
         setPdvs([]);
         setAssignedPdvIds([]);
         setAssignedLoaded(false);
@@ -389,10 +399,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return hasEffectivePermission({
         signedIn: !!user, unrestrictedAdmin: isAdmin,
         individualOnly: hasAdminRole || isRegionalAdmin,
-        hasCustomPermissions: hasCustomPerms, permissions, pdvPermissions, pdvDenied,
+        hasCustomPermissions: hasCustomPerms, permissions, individualDenied, pdvPermissions, pdvDenied,
       }, key);
     },
-    [user, isAdmin, hasAdminRole, isRegionalAdmin, hasCustomPerms, permissions, pdvPermissions, pdvDenied],
+    [user, isAdmin, hasAdminRole, isRegionalAdmin, hasCustomPerms, permissions, individualDenied, pdvPermissions, pdvDenied],
   );
 
   const signOut = async () => {

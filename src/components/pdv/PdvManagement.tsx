@@ -178,6 +178,8 @@ export function PdvManagement({ onChanged }: { onChanged?: () => void }) {
     });
     toast.success(next ? "Permission activée" : "Permission désactivée");
     await refresh();
+    } catch (error) {
+      toast.error("Impossible d’enregistrer la permission : " + (error instanceof Error ? error.message : "connexion interrompue"));
     } finally {
       pendingWrites.current.delete(writeKey);
       setSavingPermissions(new Set(pendingWrites.current));

@@ -18,6 +18,7 @@ import { setKioskPin } from "@/lib/kioskPin";
 import { VoiceScriptsSettings } from "@/components/auth/VoiceScriptsSettings";
 import { WelcomePhotosSettings } from "@/components/auth/WelcomePhotosSettings";
 import { ProductCatalogManager } from "@/components/inventory/ProductCatalogManager";
+import { hasEffectivePermission } from "@/lib/effectivePermissions";
 
 const PROTECTED_EMAILS = ["gestionmaarif1@gmail.com"];
 
@@ -144,6 +145,9 @@ export function UserManagement({ onBack }: { onBack: () => void }) {
   const [users, setUsers] = useState<ProfileRow[]>([]);
   const [roles, setRoles] = useState<Record<string, AppRole | null>>({});
   const [perms, setPerms] = useState<Record<string, Set<string>>>({});
+  const [deniedPerms, setDeniedPerms] = useState<Record<string, Set<string>>>({});
+  const [pdvRights, setPdvRights] = useState<Record<string, Set<string>>>({});
+  const [pdvDenials, setPdvDenials] = useState<Record<string, Set<string>>>({});
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<ProfileRow | null>(null);
   const [userPdvs, setUserPdvs] = useState<Record<string, string[]>>({});
@@ -205,11 +209,12 @@ export function UserManagement({ onBack }: { onBack: () => void }) {
 
   const load = async () => {
     setLoading(true);
-    const [{ data: profs }, { data: allRoles }, { data: allPerms }, { data: allUserPdvs }] = await Promise.all([
+    const [{ data: profs }, { data: allRoles }, { data: allPerms }, { data: allUserPdvs }, { data: allPdvRights }] = await Promise.all([
       supabase.from("profiles").select("user_id, email, display_name").order("created_at", { ascending: true }),
       supabase.from("user_roles").select("user_id, role"),
       supabase.from("user_permissions").select("user_id, permission_key, allowed"),
       supabase.from("user_pdvs").select("user_id, pdv_id"),
+      supabase.from("pdv_permissions").select("pdv_id, permission_key, allowed"),
     ]);
     // Comptes masqués de l'affichage (restent actifs avec leurs permissions).
     const HIDDEN_ACCOUNTS = ["oliverimohammedia2016", "oliverimohammedia2026", "gestion-mohammedia", "gestion-miramar", "gestion-mansouria"];
@@ -235,12 +240,37 @@ export function UserManagement({ onBack }: { onBack: () => void }) {
     });
     setRoles(rMap);
     const pMap: Record<string, Set<string>> = {};
+    const deniedMap: Record<string, Set<string>> = {};
     (allPerms ?? []).forEach((p: any) => {
       if (!pMap[p.user_id]) pMap[p.user_id] = new Set();
       if (p.allowed) pMap[p.user_id].add(p.permission_key);
+      else (deniedMap[p.user_id] ??= new Set()).add(p.permission_key);
     });
     setPerms(pMap);
+    setDeniedPerms(deniedMap);
+    const grants: Record<string, Set<string>> = {};
+    const denials: Record<string, Set<string>> = {};
+    (allPdvRights ?? []).forEach(p => {
+      ((p.allowed ? grants : denials)[p.pdv_id] ??= new Set()).add(p.permission_key);
+    });
+    setPdvRights(grants);
+    setPdvDenials(denials);
     setLoading(false);
+  };
+
+  const effectiveUserPermission = (uid: string, key: string) => {
+    const role = roles[uid];
+    const primaryPdv = userPdvs[uid]?.[0];
+    return hasEffectivePermission({
+      signedIn: true,
+      unrestrictedAdmin: role === "admin" && (isProtected(users.find(u => u.user_id === uid)?.email) || !(uid in perms)),
+      individualOnly: role === "admin" || role === "regional_admin",
+      hasCustomPermissions: uid in perms,
+      permissions: perms[uid] ?? new Set(),
+      individualDenied: deniedPerms[uid] ?? new Set(),
+      pdvPermissions: primaryPdv ? pdvRights[primaryPdv] ?? new Set() : new Set(),
+      pdvDenied: primaryPdv ? pdvDenials[primaryPdv] ?? new Set() : new Set(),
+    }, key);
   };
 
   useEffect(() => {
@@ -294,6 +324,11 @@ export function UserManagement({ onBack }: { onBack: () => void }) {
       const next = new Set(prev[userId] ?? []);
       if (current) next.delete(key); else next.add(key);
       return { ...prev, [userId]: next };
+    });
+    setDeniedPerms(previous => {
+      const next = new Set(previous[userId] ?? []);
+      if (current) next.add(key); else next.delete(key);
+      return { ...previous, [userId]: next };
     });
     const { data, error } = await supabase.from("user_permissions").upsert(
           { user_id: userId, permission_key: key, allowed: !current },
@@ -769,7 +804,7 @@ export function UserManagement({ onBack }: { onBack: () => void }) {
                 );
                 if (keys.length === 0) return null;
                 const userPerms = perms[editing.user_id];
-                const allOn = keys.every((k) => userPerms?.has(k));
+                const allOn = keys.every((k) => effectiveUserPermission(editing.user_id, k));
                 return (
                   <div key={g.title} className="rounded-lg border">
                     <div className="flex items-center justify-between gap-2 px-3 py-2 bg-muted/50 rounded-t-lg">
@@ -785,7 +820,8 @@ export function UserManagement({ onBack }: { onBack: () => void }) {
                     </div>
                     <div className="p-1">
                       {keys.map((k) => {
-                        const has = userPerms?.has(k) ?? false;
+                        const has = effectiveUserPermission(editing.user_id, k);
+                        const inherited = has && !userPerms?.has(k) && roles[editing.user_id] !== "admin";
                         return (
                           <label
                             key={k}
@@ -793,6 +829,7 @@ export function UserManagement({ onBack }: { onBack: () => void }) {
                           >
                             <Checkbox checked={has} onCheckedChange={() => togglePerm(editing.user_id, k, has)} />
                             <span className="text-sm flex-1">{permLabel(k)}</span>
+                            {inherited && <Badge variant="secondary">PDV</Badge>}
                           </label>
                         );
                       })}
