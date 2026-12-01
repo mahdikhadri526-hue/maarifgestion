@@ -1,5 +1,8 @@
 - [x] Paquet serveur du 21/11/2026 : version publiée sans RH, récapitulatif intégral depuis le 30/10, recettes/liaisons/regroupements inclus ; 118 tests ciblés, imports et conflits testés sur PostgreSQL local, installateur et connexion du paquet vérifiés ; aucun accès/installation sur le serveur réel, simulation obligatoire fournie.
 # Roadmap
+- [ ] Impression étiquettes : connexion locale QZ Tray, imprimantes Windows, copies, recettes et fiches production ; sans dimensions/marges/positions imposées ni écriture métier.
+- [ ] Préremplissage complet des allergènes : attend la liste validée par produit de l’utilisateur ; aucune déduction alimentaire automatique.
+- [ ] Vérification physique QZ Tray/Datamax I-4208 : nécessite le poste Windows 11 de l’utilisateur, inaccessible ici.
 - [x] Fiabiliser le chargement des permissions après connexion et l’actualisation sans verrouillage transitoire ; sauvegarde des cases contrôlée et rôle/permissions enregistrés ensemble. 18 tests réussis, compilation valide.
 - [x] Appliquer le choix confirmé : refus individuels explicites prioritaires, autres droits hérités du PDV ; interface et contrôles en base alignés, droits hérités signalés « PDV » dans les permissions utilisateurs. Aucun droit enregistré ni donnée métier réécrit.
 - [ ] Vérifier le parcours des permissions connecté : compte temporaire refusé ; test SQL de l’enregistrement bloqué par les droits du compte de vérification, transaction annulée.

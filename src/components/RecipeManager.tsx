@@ -25,6 +25,8 @@ import { canDisplayAdminTable } from "@/lib/adminTableVisibility";
 import { useSharedCatalogRevision } from "@/hooks/useSharedCatalogRevision";
 import { loadProductCatalog } from "@/lib/productCatalog";
 import { archiveFinishedProduct } from "@/lib/finishedProductLifecycle";
+import { LabelPrintDialog } from "@/components/LabelPrintDialog";
+import { Printer } from "lucide-react";
 
 type FinishedProduct = {
   id: string;
@@ -114,6 +116,7 @@ export function RecipeManager() {
   const [creating, setCreating] = useState(false);
   const [deletingProduct, setDeletingProduct] = useState<FinishedProduct | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [labelPrintOpen, setLabelPrintOpen] = useState(false);
 
   const loadAll = async () => {
     setLoading(true);
@@ -621,12 +624,16 @@ export function RecipeManager() {
   // ===== LIST VIEW =====
   return (
     <div className="space-y-4">
+      <LabelPrintDialog open={labelPrintOpen} onOpenChange={setLabelPrintOpen} products={products} recipes={recipes} stockMap={stockMap} />
       <Card className="p-4 space-y-3">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2">
             <ChefHat className="h-5 w-5 text-primary" />
             <h2 className="text-lg font-semibold">Recettes des produits finis</h2>
           </div>
+          <Button size="sm" variant="outline" onClick={() => setLabelPrintOpen(true)} disabled={loading}>
+            <Printer className="h-4 w-4 mr-1" /> Étiquettes
+          </Button>
           {canEdit && (
             <Button size="sm" onClick={() => setNewProductOpen(true)}>
               <Plus className="h-4 w-4 mr-1" /> Nouveau produit fini

@@ -1,0 +1,11 @@
+# Impression des étiquettes QZ Tray
+
+- Accès : **Recettes des produits finis → Étiquettes**. Installer et démarrer QZ Tray sur le poste Windows 11 où l’imprimante Datamax-O’Neil I-4208 est installée.
+- Accepter les demandes locales de QZ Tray : l’intégration utilise volontairement le mode non signé avec confirmation, pas l’impression silencieuse. Aucune clé privée n’est incluse. Ne pas désactiver la sécurité de QZ Tray.
+- Connexion sécurisée uniquement à localhost, recherche des imprimantes Windows, choix explicite et quantité en copies. Une réussite confirme l’envoi à la file, pas la sortie physique du papier. Aucun renvoi automatique en cas d’erreur.
+- Nom et ingrédients viennent de la recette courante ; les emballages sont exclus. Les fiches d’autocontrôle sont lues seulement avec le droit existant, dans le PDV courant. La fiche de production est choisie explicitement ; correspondance par nom exact uniquement. Ses dates et son lot ne sont pas inventés. CTG réutilise son lot de production partagé.
+- Les allergènes proviennent uniquement d’une ligne explicite `Allergènes : ...` dans les notes du produit, ou d’une saisie validée dans le formulaire. Aucun allergène n’est déduit automatiquement du nom des ingrédients. En attente de la liste validée de l’utilisateur pour une alimentation complète par produit. Une DLC absente n’est pas calculée sans règle validée.
+- Tous les champs sont nécessaires pour imprimer ; la DLC doit être au moins égale à la date de production.
+- Le modèle HTML utilise le pilote Windows installé. Le modèle DPL est à fournir par l’utilisateur pour l’impression native Datamax. Variables disponibles : `{{nom}}`, `{{production}}`, `{{dlc}}`, `{{lot}}`, `{{ingredients}}`, `{{allergenes}}`. Dates affichées en français. En DPL, `\x02`/`\x03` représentent STX/ETX dans le modèle ; les caractères de commande sont neutralisés dans les valeurs substituées.
+- Dimensions, marges, positions, densité et encodage du modèle sont laissés au pilote ou au modèle de l’utilisateur ; l’application ne définit aucune de ces options. Le modèle reste dans la session de cette fenêtre, aucun catalogue ni historique n’est modifié.
+- L’impression physique nécessite une vérification sur le poste Windows de l’utilisateur ; ce matériel n’est pas accessible depuis l’environnement de développement.

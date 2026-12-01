@@ -1,0 +1,146 @@
+import { useEffect, useRef, useState } from "react";
+import { format } from "date-fns";
+import { Cable, Loader2, Printer, Unplug } from "lucide-react";
+import { supabase } from "@/lib/db";
+import { fetchAllRows } from "@/lib/supabasePaginate";
+import { getAutocontrols, type AutocontrolEntry } from "@/lib/autocontrolData";
+import { useAuth } from "@/contexts/AuthContext";
+import { connectQz, disconnectQz, isQzConnected, printQzLabel } from "@/lib/qzPrinting";
+import { declaredAllergens, defaultLabelTemplate, labelProduction, validateLabel, type LabelFields, type LabelMode } from "@/lib/labelPrinting";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { toast } from "sonner";
+
+type Product = { id: string; name: string; notes: string | null };
+type Recipe = { id: string; finished_product_id: string };
+type Ingredient = { product_id: string; category: string; notes: string | null };
+type Props = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  products: Product[];
+  recipes: Recipe[];
+  stockMap: Map<string, { name: string; category: string }>;
+};
+const emptyFields = (): LabelFields => ({ nom: "", production: format(new Date(), "yyyy-MM-dd"), dlc: "", lot: "", ingredients: "", allergenes: "" });
+
+export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockMap }: Props) {
+  const { pdvId, user, can } = useAuth();
+  const [productId, setProductId] = useState("");
+  const [fields, setFields] = useState<LabelFields>(emptyFields);
+  const [entries, setEntries] = useState<AutocontrolEntry[]>([]);
+  const [entryId, setEntryId] = useState("none");
+  const [quantity, setQuantity] = useState("1");
+  const [printers, setPrinters] = useState<string[]>([]);
+  const [printer, setPrinter] = useState("");
+  const [connected, setConnected] = useState(isQzConnected);
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [mode, setMode] = useState<LabelMode>("html");
+  const [htmlTemplate, setHtmlTemplate] = useState(defaultLabelTemplate);
+  const [dplTemplate, setDplTemplate] = useState("");
+  const generation = useRef(0);
+  const canReadProduction = can("view_autocontrol");
+
+  useEffect(() => {
+    generation.current += 1;
+    setProductId(""); setFields(emptyFields()); setEntries([]); setEntryId("none"); setLoadError(""); setLoading(false);
+    if (!open) return;
+    const timer = window.setInterval(() => setConnected(isQzConnected()), 1000);
+    return () => window.clearInterval(timer);
+  }, [open, pdvId, user?.id]);
+
+  async function selectProduct(id: string) {
+    const current = ++generation.current;
+    const product = products.find(row => row.id === id);
+    const recipe = recipes.find(row => row.finished_product_id === id);
+    if (!product) return;
+    setProductId(id); setEntryId("none"); setEntries([]); setLoadError(""); setLoading(true);
+    setFields({ ...emptyFields(), nom: product.name, allergenes: declaredAllergens(product.notes) });
+    try {
+      const [ingredients, productions] = await Promise.all([
+        recipe ? fetchAllRows<Ingredient>(() => supabase.from("recipe_ingredients").select("id, product_id, category, notes").eq("recipe_id", recipe.id)) : Promise.resolve([]),
+        canReadProduction ? getAutocontrols() : Promise.resolve([]),
+      ]);
+      if (generation.current !== current) return;
+      const names = ingredients.filter(row => (stockMap.get(row.product_id)?.category ?? row.category) !== "emballage").map(row => row.notes?.trim() || stockMap.get(row.product_id)?.name || (row.product_id.startsWith("custom:") ? row.product_id.slice(7).replace(/-/g, " ") : ""));
+      if (names.some(name => !name)) throw new Error("Un ingrédient n’a pas de nom identifiable ; vérifiez la recette.");
+      setFields(previous => ({ ...previous, ingredients: [...new Set(names)].join(", ") }));
+      // Conservative exact matching: never associate another product's production lot.
+      setEntries(productions.filter(row => row.article.trim().toLocaleLowerCase("fr") === product.name.trim().toLocaleLowerCase("fr")));
+    } catch (error) {
+      if (generation.current === current) setLoadError(error instanceof Error ? error.message : "Chargement impossible.");
+    } finally {
+      if (generation.current === current) setLoading(false);
+    }
+  }
+
+  function selectEntry(id: string) {
+    setEntryId(id);
+    const entry = entries.find(row => row.id === id);
+    setFields(previous => ({ ...previous, ...(entry ? labelProduction(entry) : { production: format(new Date(), "yyyy-MM-dd"), dlc: "", lot: "" }) }));
+  }
+
+  async function connect() {
+    setBusy(true);
+    try {
+      const found = await connectQz();
+      setPrinters(found); setConnected(true);
+      setPrinter(previous => found.includes(previous) ? previous : found.find(name => /I[- ]?4208/i.test(name)) ?? "");
+      if (!found.length) toast.error("Aucune imprimante Windows détectée.");
+    } catch (error) {
+      setConnected(isQzConnected());
+      toast.error("Connexion QZ Tray impossible", { description: `Vérifiez que QZ Tray est ouvert sur cet ordinateur et acceptez sa demande d’accès. ${error instanceof Error ? error.message : String(error)}` });
+    } finally { setBusy(false); }
+  }
+
+  async function print() {
+    setBusy(true);
+    try {
+      await printQzLabel(printer, fields, Number(quantity), mode === "html" ? htmlTemplate : dplTemplate, mode);
+      toast.success("Étiquettes envoyées à l’imprimante", { description: `${quantity} × ${fields.nom}` });
+    } catch (error) {
+      toast.error("Impression non envoyée", { description: error instanceof Error ? error.message : String(error) });
+    } finally { setBusy(false); }
+  }
+
+  const update = (key: keyof LabelFields, value: string) => setFields(previous => ({ ...previous, [key]: value }));
+  const template = mode === "html" ? htmlTemplate : dplTemplate;
+  const invalid = validateLabel(fields, Number(quantity));
+  return <Dialog open={open} onOpenChange={busy ? undefined : onOpenChange}>
+    <DialogContent className="max-w-3xl max-h-[90dvh] overflow-y-auto">
+      <DialogHeader><DialogTitle className="flex items-center gap-2"><Printer className="h-5 w-5" /> Étiquettes — Datamax-O’Neil I-4208</DialogTitle></DialogHeader>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className={connected ? "text-success text-sm" : "text-muted-foreground text-sm"}>{connected ? "QZ Tray connecté" : "QZ Tray déconnecté"}</span>
+        <Button variant="outline" size="sm" onClick={connect} disabled={busy}><Cable className="h-4 w-4 mr-2" />{connected ? "Actualiser les imprimantes" : "Connecter QZ Tray"}</Button>
+        {connected && <Button variant="ghost" size="icon" title="Déconnecter QZ Tray" aria-label="Déconnecter QZ Tray" disabled={busy} onClick={async () => { try { await disconnectQz(); setConnected(false); } catch (error) { toast.error(error instanceof Error ? error.message : "Déconnexion impossible."); } }}><Unplug className="h-4 w-4" /></Button>}
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1"><Label htmlFor="label-printer">Imprimante Windows</Label><Select value={printer} onValueChange={setPrinter} disabled={!connected || busy}><SelectTrigger id="label-printer"><SelectValue placeholder="Sélectionner une imprimante" /></SelectTrigger><SelectContent>{printers.map(name => <SelectItem key={name} value={name}>{name}</SelectItem>)}</SelectContent></Select></div>
+        <div className="space-y-1"><Label htmlFor="label-product">Produit</Label><Select value={productId} onValueChange={selectProduct} disabled={busy}><SelectTrigger id="label-product"><SelectValue placeholder="Sélectionner un produit" /></SelectTrigger><SelectContent>{products.map(product => <SelectItem key={product.id} value={product.id}>{product.name}</SelectItem>)}</SelectContent></Select></div>
+        <div className="space-y-1"><Label htmlFor="label-entry">Fiche de production</Label><Select value={entryId} onValueChange={selectEntry} disabled={!productId || loading || busy}><SelectTrigger id="label-entry"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Nouvelle étiquette</SelectItem>{entries.map(entry => <SelectItem key={entry.id} value={entry.id}>{entry.controlDate.slice(0, 10)} — Lot {labelProduction(entry).lot || "non renseigné"} — DLC {entry.dlc || "non renseignée"}</SelectItem>)}</SelectContent></Select></div>
+        <div className="space-y-1"><Label htmlFor="label-quantity">Nombre d’étiquettes</Label><Input id="label-quantity" type="number" min="1" step="1" value={quantity} onChange={event => setQuantity(event.target.value)} disabled={busy} /></div>
+      </div>
+      {loading && <div className="flex gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Chargement des informations…</div>}
+      {loadError && <p role="alert" className="text-sm text-destructive">{loadError}</p>}
+      <fieldset disabled={loading || busy || !productId} className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1 sm:col-span-2"><Label htmlFor="label-nom">Nom</Label><Input id="label-nom" value={fields.nom} onChange={event => update("nom", event.target.value)} /></div>
+        <div className="space-y-1"><Label htmlFor="label-production">Date de production</Label><Input id="label-production" type="date" value={fields.production} onChange={event => update("production", event.target.value)} /></div>
+        <div className="space-y-1"><Label htmlFor="label-dlc">DLC</Label><Input id="label-dlc" type="date" value={fields.dlc} onChange={event => update("dlc", event.target.value)} /></div>
+        <div className="space-y-1 sm:col-span-2"><Label htmlFor="label-lot">Lot</Label><Input id="label-lot" value={fields.lot} onChange={event => update("lot", event.target.value)} /></div>
+        <div className="space-y-1 sm:col-span-2"><Label htmlFor="label-ingredients">Ingrédients</Label><Textarea id="label-ingredients" value={fields.ingredients} onChange={event => update("ingredients", event.target.value)} /></div>
+        <div className="space-y-1 sm:col-span-2"><Label htmlFor="label-allergenes">Allergènes validés</Label><Textarea id="label-allergenes" value={fields.allergenes} onChange={event => update("allergenes", event.target.value)} /></div>
+      </fieldset>
+      <details className="border-t pt-3"><summary className="cursor-pointer text-sm font-medium">Modèle d’impression</summary><div className="space-y-3 pt-3">
+        <Select value={mode} onValueChange={value => setMode(value as LabelMode)} disabled={busy}><SelectTrigger aria-label="Format d’impression"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="html">Pilote Windows — HTML</SelectItem><SelectItem value="dpl">Datamax — DPL</SelectItem></SelectContent></Select>
+        <Label htmlFor="label-template">Modèle {mode.toUpperCase()}</Label><Textarea id="label-template" className="font-mono text-xs min-h-48" value={template} onChange={event => mode === "html" ? setHtmlTemplate(event.target.value) : setDplTemplate(event.target.value)} disabled={busy} />
+      </div></details>
+      {productId && invalid && <p role="status" className="text-sm text-muted-foreground">{invalid}</p>}
+      <Button onClick={print} disabled={busy || loading || !!loadError || !connected || !printer || !!invalid || !template.trim()}><Printer className="h-4 w-4 mr-2" />{busy ? "Veuillez patienter…" : "Imprimer les étiquettes"}</Button>
+    </DialogContent>
+  </Dialog>;
+}
