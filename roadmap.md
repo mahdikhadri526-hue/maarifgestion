@@ -120,3 +120,4 @@
 
 - [x] Catégories Stock initial : ajout, renommage, retrait/restauration par PDV, affectation produits du même type, synchronisation Stock restant/Commande/Mouvements/Historiques et alertes ; données opérationnelles préservées, 62 tests réussis, non publié.
 - [ ] Vérifier les catégories dans le compte administrateur connecté : session personnelle indisponible et création du compte de test refusée.
+- [ ] Permettre à l’utilisateur de créer et modifier ses propres produits d’étiquette avec nom, production, DLC, lot, ingrédients et allergènes enregistrés par PDV.
