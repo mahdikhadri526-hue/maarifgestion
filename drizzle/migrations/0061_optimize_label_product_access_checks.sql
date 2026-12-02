@@ -1,0 +1,3 @@
+ALTER POLICY label_products_read ON public.label_products USING ((select public.has_any_role((select auth.uid()))) AND public.can_access_pdv((select auth.uid()), pdv_id));
+ALTER POLICY label_products_insert ON public.label_products WITH CHECK ((select public.can_manage_shared_catalog()) AND public.can_access_pdv((select auth.uid()), pdv_id));
+ALTER POLICY label_products_update ON public.label_products USING ((select public.can_manage_shared_catalog()) AND public.can_access_pdv((select auth.uid()), pdv_id)) WITH CHECK ((select public.can_manage_shared_catalog()) AND public.can_access_pdv((select auth.uid()), pdv_id));

@@ -1,0 +1,42 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+const mock = vi.hoisted(() => ({ from: vi.fn(), update: vi.fn(), insert: vi.fn(), eq: vi.fn(), select: vi.fn(), single: vi.fn(), fetch: vi.fn() }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: mock.from } }));
+vi.mock("@/lib/supabasePaginate", () => ({ fetchAllRows: mock.fetch }));
+import { labelProductFields, loadLabelProducts, saveLabelProduct } from "@/lib/labelProducts";
+const row = { id: "label1", pdv_id: "pdv1", name: "Gâteau", production_date: "2026-12-01", dlc: "2026-12-03", lot: "G01", ingredients: "Farine, œufs", allergens: "Gluten, œufs" };
+const fields = { nom: "Gâteau", production: "2026-12-01", dlc: "2026-12-03", lot: "G01", ingredients: "Farine, œufs", allergenes: "Gluten, œufs" };
+beforeEach(() => {
+  vi.clearAllMocks();
+  const chain = { update: mock.update, insert: mock.insert, eq: mock.eq, select: mock.select, single: mock.single };
+  for (const fn of [mock.from, mock.update, mock.insert, mock.eq, mock.select]) fn.mockReturnValue(chain);
+  mock.single.mockResolvedValue({ data: row, error: null });
+  mock.fetch.mockImplementation(async factory => { factory(); return [row]; });
+});
+describe("Produits d’étiquette par PDV", () => {
+  it("enregistre les six informations sans écrire de recette ni de stock", async () => {
+    expect(await saveLabelProduct("pdv1", fields)).toEqual(row);
+    expect(mock.from).toHaveBeenCalledWith("label_products");
+    expect(mock.from).toHaveBeenCalledTimes(1);
+    expect(mock.insert).toHaveBeenCalledWith({ pdv_id: "pdv1", name: "Gâteau", production_date: "2026-12-01", dlc: "2026-12-03", lot: "G01", ingredients: "Farine, œufs", allergens: "Gluten, œufs" });
+  });
+  it("restreint une modification au produit et au PDV sélectionnés", async () => {
+    await saveLabelProduct("pdv1", fields, "label1");
+    expect(mock.eq).toHaveBeenCalledWith("id", "label1");
+    expect(mock.eq).toHaveBeenCalledWith("pdv_id", "pdv1");
+    expect(mock.insert).not.toHaveBeenCalled();
+  });
+  it("relit le catalogue du PDV et remplit automatiquement les six valeurs", async () => {
+    const rows = await loadLabelProducts("pdv1");
+    expect(mock.eq).toHaveBeenCalledWith("pdv_id", "pdv1");
+    expect(labelProductFields(rows[0])).toEqual(fields);
+  });
+  it("ne sauvegarde pas un produit incomplet ni sans PDV", async () => {
+    await expect(saveLabelProduct("pdv1", { ...fields, allergenes: "" })).rejects.toThrow("Complétez");
+    await expect(saveLabelProduct("", fields)).rejects.toThrow("point de vente");
+    expect(mock.insert).not.toHaveBeenCalled();
+  });
+  it("signale un refus de la base au lieu d’annoncer une sauvegarde", async () => {
+    mock.single.mockResolvedValue({ data: null, error: new Error("permission denied") });
+    await expect(saveLabelProduct("pdv1", fields)).rejects.toThrow("permission denied");
+  });
+});

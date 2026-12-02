@@ -1,8 +1,8 @@
 - [x] Paquet serveur du 21/11/2026 : version publiée sans RH, récapitulatif intégral depuis le 30/10, recettes/liaisons/regroupements inclus ; 118 tests ciblés, imports et conflits testés sur PostgreSQL local, installateur et connexion du paquet vérifiés ; aucun accès/installation sur le serveur réel, simulation obligatoire fournie.
 # Roadmap
-- [ ] Impression étiquettes : connexion locale QZ Tray, imprimantes Windows, copies, recettes et fiches production ; sans dimensions/marges/positions imposées ni écriture métier.
-- [ ] Préremplissage complet des allergènes : attend la liste validée par produit de l’utilisateur ; aucune déduction alimentaire automatique.
-- [ ] Vérification physique QZ Tray/Datamax I-4208 : nécessite le poste Windows 11 de l’utilisateur, inaccessible ici.
+- [x] Impression étiquettes : connexion locale QZ Tray sécurisée avec confirmation, imprimantes Windows, copies, recettes et fiches production ; sans dimensions/marges/positions imposées, 21 tests ciblés réussis et compilation valide.
+- [x] Préremplissage des allergènes à partir des informations de produits créés par l’utilisateur ; aucune déduction alimentaire automatique.
+- [ ] Vérification connectée et physique QZ Tray/Datamax I-4208 : session personnelle indisponible, compte temporaire refusé et poste Windows 11 inaccessible ici ; parcours formulaire/envoi vérifié avec services simulés seulement.
 - [x] Fiabiliser le chargement des permissions après connexion et l’actualisation sans verrouillage transitoire ; sauvegarde des cases contrôlée et rôle/permissions enregistrés ensemble. 18 tests réussis, compilation valide.
 - [x] Appliquer le choix confirmé : refus individuels explicites prioritaires, autres droits hérités du PDV ; interface et contrôles en base alignés, droits hérités signalés « PDV » dans les permissions utilisateurs. Aucun droit enregistré ni donnée métier réécrit.
 - [ ] Vérifier le parcours des permissions connecté : compte temporaire refusé ; test SQL de l’enregistrement bloqué par les droits du compte de vérification, transaction annulée.
@@ -120,4 +120,4 @@
 
 - [x] Catégories Stock initial : ajout, renommage, retrait/restauration par PDV, affectation produits du même type, synchronisation Stock restant/Commande/Mouvements/Historiques et alertes ; données opérationnelles préservées, 62 tests réussis, non publié.
 - [ ] Vérifier les catégories dans le compte administrateur connecté : session personnelle indisponible et création du compte de test refusée.
-- [ ] Permettre à l’utilisateur de créer et modifier ses propres produits d’étiquette avec nom, production, DLC, lot, ingrédients et allergènes enregistrés par PDV.
+- [x] Création et modification de produits d’étiquette avec nom, production, DLC, lot, ingrédients et allergènes enregistrés par PDV dans un catalogue indépendant ; préremplissage à la sélection, droits de gestion recettes réutilisés, recettes/stocks/historiques inchangés, tests de saisie et relecture simulée réussis.

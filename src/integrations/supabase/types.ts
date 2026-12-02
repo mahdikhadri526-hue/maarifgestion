@@ -20,6 +20,7 @@ export type Database = {
           updated_at: string
           value: string
         }
+        ComputedFields: never
         Insert: {
           key: string
           updated_at?: string
@@ -37,7 +38,7 @@ export type Database = {
           active: boolean
           created_at: string
           created_by: string | null
-          descriptors: Json
+          descriptors: NonNullable<Json>
           full_name: string
           hire_date: string | null
           id: string
@@ -49,11 +50,12 @@ export type Database = {
           staff_level: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
           created_by?: string | null
-          descriptors?: Json
+          descriptors?: NonNullable<Json>
           full_name: string
           hire_date?: string | null
           id?: string
@@ -69,7 +71,7 @@ export type Database = {
           active?: boolean
           created_at?: string
           created_by?: string | null
-          descriptors?: Json
+          descriptors?: NonNullable<Json>
           full_name?: string
           hire_date?: string | null
           id?: string
@@ -108,6 +110,7 @@ export type Database = {
           punched_at: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           agent_id?: string | null
           agent_name: string
@@ -174,6 +177,7 @@ export type Database = {
           updated_at: string
           visa_manager: string | null
         }
+        ComputedFields: never
         Insert: {
           article: string
           collaborateur: string
@@ -233,6 +237,7 @@ export type Database = {
           produit: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           action_corrective?: string | null
           claim_type?: string | null
@@ -284,13 +289,14 @@ export type Database = {
           notes: string | null
           pdv_id: string
           quality_conformity: string | null
-          quality_tasks: Json
+          quality_tasks: NonNullable<Json>
           quality_validator: string | null
-          tasks: Json
+          tasks: NonNullable<Json>
           updated_at: string
           visa_manager: string | null
           zone: string
         }
+        ComputedFields: never
         Insert: {
           collaborateur: string
           created_at?: string
@@ -299,9 +305,9 @@ export type Database = {
           notes?: string | null
           pdv_id?: string
           quality_conformity?: string | null
-          quality_tasks?: Json
+          quality_tasks?: NonNullable<Json>
           quality_validator?: string | null
-          tasks?: Json
+          tasks?: NonNullable<Json>
           updated_at?: string
           visa_manager?: string | null
           zone: string
@@ -314,9 +320,9 @@ export type Database = {
           notes?: string | null
           pdv_id?: string
           quality_conformity?: string | null
-          quality_tasks?: Json
+          quality_tasks?: NonNullable<Json>
           quality_validator?: string | null
-          tasks?: Json
+          tasks?: NonNullable<Json>
           updated_at?: string
           visa_manager?: string | null
           zone?: string
@@ -348,6 +354,7 @@ export type Database = {
           ventes: number
           zone: string
         }
+        ComputedFields: never
         Insert: {
           categorie?: string
           created_at?: string
@@ -401,6 +408,7 @@ export type Database = {
           section: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           entry_date: string
@@ -442,6 +450,7 @@ export type Database = {
           updated_at: string
           zone: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           dose?: number
@@ -476,6 +485,7 @@ export type Database = {
           unit: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           category?: string | null
@@ -513,6 +523,7 @@ export type Database = {
           updated_at: string
           zone: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           code: string
@@ -558,6 +569,7 @@ export type Database = {
           sort_order: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           hour: number
@@ -608,6 +620,7 @@ export type Database = {
           visa_manager: string | null
           zone: string
         }
+        ComputedFields: never
         Insert: {
           action_corrective?: string | null
           commentaire?: string | null
@@ -664,6 +677,7 @@ export type Database = {
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           article: string
           created_at?: string
@@ -686,6 +700,7 @@ export type Database = {
           capacity: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           article: string
           capacity?: number | null
@@ -718,6 +733,7 @@ export type Database = {
           visa_manager: string | null
           zone: string
         }
+        ComputedFields: never
         Insert: {
           action_corrective?: string | null
           anomalie?: string | null
@@ -771,6 +787,7 @@ export type Database = {
           reason: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           agent_id: string
           created_at?: string
@@ -820,6 +837,7 @@ export type Database = {
           label: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           holiday_date: string
@@ -851,6 +869,7 @@ export type Database = {
           work_date: string
           work_shift: string | null
         }
+        ComputedFields: never
         Insert: {
           agent_id: string
           created_at?: string
@@ -913,6 +932,7 @@ export type Database = {
           unit: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           carton_enabled?: boolean
           created_at?: string
@@ -967,6 +987,7 @@ export type Database = {
           stock_qty: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           counted_by_user_id: string
           counter_slot: string
@@ -1027,6 +1048,7 @@ export type Database = {
           sort_order: number
           theoretical_qty: number
         }
+        ComputedFields: never
         Insert: {
           category: string
           created_at?: string
@@ -1082,6 +1104,7 @@ export type Database = {
           session_id: string
           variance_vs_theoretical: number | null
         }
+        ComputedFields: never
         Insert: {
           final_mise_en_place_qty?: number | null
           final_stock_qty?: number | null
@@ -1144,6 +1167,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           closed_at?: string | null
           counter_a_done?: boolean
@@ -1184,6 +1208,54 @@ export type Database = {
           },
         ]
       }
+      label_products: {
+        Row: {
+          allergens: string
+          created_at: string
+          dlc: string
+          id: string
+          ingredients: string
+          lot: string
+          name: string
+          pdv_id: string
+          production_date: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          allergens: string
+          created_at?: string
+          dlc: string
+          id?: string
+          ingredients: string
+          lot: string
+          name: string
+          pdv_id: string
+          production_date: string
+          updated_at?: string
+        }
+        Update: {
+          allergens?: string
+          created_at?: string
+          dlc?: string
+          id?: string
+          ingredients?: string
+          lot?: string
+          name?: string
+          pdv_id?: string
+          production_date?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "label_products_pdv_id_fkey"
+            columns: ["pdv_id"]
+            isOneToOne: false
+            referencedRelation: "pdvs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lot_entries: {
         Row: {
           created_at: string
@@ -1196,6 +1268,7 @@ export type Database = {
           quantity: number
           remaining_quantity: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           entry_date: string
@@ -1240,6 +1313,7 @@ export type Database = {
           updated_at: string
           week_start: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1282,6 +1356,7 @@ export type Database = {
           updated_at: string
           week_start: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1317,6 +1392,7 @@ export type Database = {
           pdv_id: string
           product_id: string
         }
+        ComputedFields: never
         Insert: {
           marked_at?: string
           marked_by?: string | null
@@ -1346,17 +1422,18 @@ export type Database = {
           kind: string
           label: string
           pdv_id: string
-          tasks: Json
+          tasks: NonNullable<Json>
           updated_at: string
           zone_key: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
           kind: string
           label: string
           pdv_id: string
-          tasks?: Json
+          tasks?: NonNullable<Json>
           updated_at?: string
           zone_key: string
         }
@@ -1366,7 +1443,7 @@ export type Database = {
           kind?: string
           label?: string
           pdv_id?: string
-          tasks?: Json
+          tasks?: NonNullable<Json>
           updated_at?: string
           zone_key?: string
         }
@@ -1389,6 +1466,7 @@ export type Database = {
           permission_key: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           allowed?: boolean
           created_at?: string
@@ -1427,6 +1505,7 @@ export type Database = {
           start_time: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           day_of_week: number
@@ -1470,6 +1549,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           access_code?: string
           active?: boolean
@@ -1501,6 +1581,7 @@ export type Database = {
           pdv_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           holiday_date: string
@@ -1544,6 +1625,7 @@ export type Database = {
           task_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           comment?: string | null
           completed_at?: string | null
@@ -1606,6 +1688,7 @@ export type Database = {
           task_id: string
           to_date: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           from_date: string
@@ -1673,6 +1756,7 @@ export type Database = {
           updated_at: string
           weekend_allowed: boolean
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           category?: string | null
@@ -1734,6 +1818,7 @@ export type Database = {
           staff_level: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           agent_id?: string | null
@@ -1794,6 +1879,7 @@ export type Database = {
           stock_category_key: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           category: string
@@ -1843,6 +1929,7 @@ export type Database = {
           sort_order: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1885,6 +1972,7 @@ export type Database = {
           quantity_produced: number
           recipe_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           date: string
@@ -1940,6 +2028,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           display_name?: string | null
@@ -1969,6 +2058,7 @@ export type Database = {
           recipe_id: string
           unit: string
         }
+        ComputedFields: never
         Insert: {
           category: string
           created_at?: string
@@ -2011,6 +2101,7 @@ export type Database = {
           yield_quantity: number
           yield_unit: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -2056,6 +2147,7 @@ export type Database = {
           type: string
           unit_used: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           date: string
@@ -2099,6 +2191,7 @@ export type Database = {
           pdv_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -2130,18 +2223,19 @@ export type Database = {
           category: string
           created_at: string
           id: string
-          items: Json
+          items: NonNullable<Json>
           notes: string | null
           order_date: string
           pdv_id: string
           performed_by: string | null
           total_items: number
         }
+        ComputedFields: never
         Insert: {
           category: string
           created_at?: string
           id?: string
-          items?: Json
+          items?: NonNullable<Json>
           notes?: string | null
           order_date: string
           pdv_id?: string
@@ -2152,7 +2246,7 @@ export type Database = {
           category?: string
           created_at?: string
           id?: string
-          items?: Json
+          items?: NonNullable<Json>
           notes?: string | null
           order_date?: string
           pdv_id?: string
@@ -2179,6 +2273,7 @@ export type Database = {
           name: string
           pdv_id: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           base_category: string
@@ -2223,6 +2318,7 @@ export type Database = {
           type: string
           unit_used: string
         }
+        ComputedFields: never
         Insert: {
           category: string
           created_at?: string
@@ -2272,6 +2368,7 @@ export type Database = {
           pdv_id: string
           source_ids: string[]
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           exported?: boolean
@@ -2308,6 +2405,7 @@ export type Database = {
           unit_ref: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           conversion?: string
           mep_direct_pieces?: string
@@ -2340,6 +2438,7 @@ export type Database = {
           product_id: string
           quantity: number
         }
+        ComputedFields: never
         Insert: {
           category: string
           created_at?: string
@@ -2390,6 +2489,7 @@ export type Database = {
           statut: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           action_prise?: string | null
           claim_date?: string
@@ -2445,6 +2545,7 @@ export type Database = {
           issue_id: string
           pdv_id: string
         }
+        ComputedFields: never
         Insert: {
           actor_name?: string | null
           actor_user?: string | null
@@ -2519,6 +2620,7 @@ export type Database = {
           tech_validated_by: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           action_done?: string | null
           assigned_to?: string | null
@@ -2621,6 +2723,7 @@ export type Database = {
           id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -2640,6 +2743,7 @@ export type Database = {
           pdv_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -2670,6 +2774,7 @@ export type Database = {
           permission_key: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           allowed?: boolean
           created_at?: string
@@ -2693,6 +2798,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -2717,6 +2823,7 @@ export type Database = {
           section_title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -2749,6 +2856,7 @@ export type Database = {
           section_title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           audio_path: string
           created_at?: string
@@ -2784,6 +2892,7 @@ export type Database = {
           text: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           audio_path?: string | null
           created_at?: string
@@ -2815,6 +2924,7 @@ export type Database = {
           id: string
           pdv_id: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           article: string
@@ -2844,16 +2954,17 @@ export type Database = {
       weekly_followups: {
         Row: {
           active: boolean
-          articles: Json
+          articles: NonNullable<Json>
           created_at: string
           id: string
           name: string
           pdv_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
-          articles?: Json
+          articles?: NonNullable<Json>
           created_at?: string
           id?: string
           name: string
@@ -2862,7 +2973,7 @@ export type Database = {
         }
         Update: {
           active?: boolean
-          articles?: Json
+          articles?: NonNullable<Json>
           created_at?: string
           id?: string
           name?: string
@@ -2901,6 +3012,7 @@ export type Database = {
           visa_operateur: string | null
           week_start: string
         }
+        ComputedFields: never
         Insert: {
           article?: string | null
           couleur?: string | null
@@ -2972,6 +3084,7 @@ export type Database = {
           updated_at: string
           week_start: string
         }
+        ComputedFields: never
         Insert: {
           article?: string | null
           created_at?: string
@@ -3032,6 +3145,7 @@ export type Database = {
           position: number
           storage_path: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -3064,7 +3178,10 @@ export type Database = {
         Args: { _pdv_id: string; _permission_key: string; _user_id: string }
         Returns: boolean
       }
-      can_manage_shared_catalog: { Args: never; Returns: boolean }
+      can_manage_shared_catalog: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       can_participate_inventory: {
         Args: { _session_id: string; _user_id: string }
         Returns: boolean
@@ -3127,7 +3244,7 @@ export type Database = {
       }
       stock_movement_aggregates:
         | {
-            Args: never
+            Args: Record<PropertyKey, never>
             Returns: {
               entrees: number
               entrees_all: number
