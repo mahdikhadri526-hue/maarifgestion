@@ -18,6 +18,11 @@ export function calculateStockTotals(initialTotal: number | undefined, purchases
   return { sortiesTotal, stockTotal };
 }
 
+/** Stock total affiché = Stock restant + Stock mise en place. */
+export function stockTotalFromRemaining(stockRestant: number, miseEnPlace: number) {
+  return roundStockQuantity((Number(stockRestant) || 0) + (Number(miseEnPlace) || 0));
+}
+
 /**
  * Somme de tous les comptages de mise en place strictement avant la période
  * affichée, par produit. Le stock initial total est le dernier stock total :

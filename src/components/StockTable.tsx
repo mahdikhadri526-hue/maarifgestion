@@ -57,7 +57,7 @@ import { supabase } from "@/lib/db";
 import { cn, formatDateFR } from "@/lib/utils";
 import { stockReferenceQuantity, sumStockReferenceSources } from "@/lib/stockReference";
 import { dailyMepValues, emballageMepTotal, mepPiecesFromGrams } from "@/lib/emballageMep";
-import { calculateStockTotals, loadPreviousStockTotals } from "@/lib/stockInitialTotal";
+import { calculateStockTotals, stockTotalFromRemaining, loadPreviousStockTotals } from "@/lib/stockInitialTotal";
 import { downloadStructuredPdf } from "@/lib/printExport";
 import { WEEKLY_FRUIT_ARTICLES as FRUIT_ARTICLES, WEEKLY_NETTOYANT_ARTICLES as NETTOYANT_ARTICLES, WEEKLY_ALL_ARTICLES as ALL_WEEKLY_ARTICLES } from "@/lib/weeklyArticles";
 import { applyWeeklyArticleSettings, isWeeklyArticleVisible, type WeeklyCategory } from "@/lib/weeklyArticleSettings";
@@ -1938,12 +1938,13 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
               {filtered.map((level) => {
                 const v0 = getRowValues(level);
                 const v = v0;
-                const { stockTotal, sortiesTotal } = calculateStockTotals(
+                const { sortiesTotal } = calculateStockTotals(
                   previousStockTotals[level.productId],
                   Number(v.entrees) || 0,
                   Number(v.sorties) || 0,
                   mepMap[level.productId] ?? 0,
                 );
+                const stockTotal = stockTotalFromRemaining(Number(v.stockRestant) || 0, mepMap[level.productId] ?? 0);
                 const aggregate = getStockRecipeAggregates((levels || []).map(row => ({ id: row.productId, name: row.productName })))
                   .find(row => row.id === level.productId && row.sourceIds.some(id => levels?.some(source => source.productId === id)));
                 const opening = stockOpenings.find(row => row.product_id === level.productId);
@@ -1957,7 +1958,7 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
                     if (!source) return [id, undefined];
                     const values = getRowValues(source);
                     const totals = calculateStockTotals(previousStockTotals[id], values.entrees, values.sorties, mepMap[id] ?? 0);
-                    return [id, field === "initialTotal" ? previousStockTotals[id] : field === "miseEnPlace" ? mepMap[id] ?? 0 : field === "sortiesTotal" || field === "stockTotal" ? totals[field] : values[field]];
+                    return [id, field === "initialTotal" ? previousStockTotals[id] : field === "miseEnPlace" ? mepMap[id] ?? 0 : field === "sortiesTotal" ? totals.sortiesTotal : field === "stockTotal" ? stockTotalFromRemaining(Number(values.stockRestant) || 0, mepMap[id] ?? 0) : values[field]];
                   }));
                   const ref = sumStockReferenceSources(ids, quantities, refMap, refMap[level.productId]);
                   return ref === null ? <span title="Conversion manquante ou unités Réf. différentes">—</span> : <>{ref.quantity} <span className="text-[10px] text-muted-foreground">{ref.unit}</span></>;

@@ -2,7 +2,7 @@ import { StockColumnHeaders } from "@/components/StockColumnHeaders";
 import { MiseEnPlaceInput } from "@/components/MiseEnPlaceCell";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { calculateStockTotals } from "@/lib/stockInitialTotal";
+import { calculateStockTotals, stockTotalFromRemaining } from "@/lib/stockInitialTotal";
 import { stockReferenceQuantity } from "@/lib/stockReference";
 import { stockRecipeIngredientId } from "@/lib/stockRecipeIngredients";
 import { roundStockQuantity, type UnitType } from "@/lib/stockData";
@@ -34,7 +34,8 @@ export function WeeklyStockColumns({ rows, categoryLabel, showRefCols, showMepCo
       const id = stockRecipeIngredientId(row.article);
       const initialTotal = previousTotals[id];
       const mep = mepMap[id] ?? 0;
-      const { sortiesTotal, stockTotal } = calculateStockTotals(initialTotal, row.entrees, row.sorties, mep);
+      const { sortiesTotal } = calculateStockTotals(initialTotal, row.entrees, row.sorties, mep);
+      const stockTotal = stockTotalFromRemaining(row.stockRestant, mep);
       return <tr key={id} className="border-b last:border-0 hover:bg-muted/30 even:bg-muted/30">
         <td className="p-3 font-medium weekly-sticky-column border-r bg-card w-[140px] min-w-[140px] sticky left-0 z-20">{row.article}</td>
         <td className="p-3 text-xs">

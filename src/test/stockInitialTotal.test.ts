@@ -107,3 +107,9 @@ describe("weekly category total carry-forward", () => {
     expect(chainWeeklyStockTotals([], ["Tarte 6"], "2026-11-16", [], "Tarte 6")).toBeUndefined();
   });
 });
+
+import { stockTotalFromRemaining } from "@/lib/stockInitialTotal";
+import { it as itTotal, expect as expectTotal } from "vitest";
+itTotal("stock total = stock restant + stock mise en place", () => {
+  expectTotal(stockTotalFromRemaining(9, 2)).toBe(11);
+});
