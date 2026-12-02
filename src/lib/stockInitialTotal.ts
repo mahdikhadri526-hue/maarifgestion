@@ -1,12 +1,12 @@
 import { supabase } from "@/lib/db";
 import { requireCurrentPdvId } from "@/lib/pdvStore";
-import { inventoryDayOfWeek } from "@/lib/miseEnPlaceData";
+import { inventoryDayOfWeek, mepRowDate } from "@/lib/miseEnPlaceData";
 import { formatISODate, buildWeeklyDailyStocks, type WeeklyTrackingOrderRecord } from "@/lib/stockWeeklyAggregates";
 import { getMovements, getInitialStocks, getProductUnits, getProductUnitConfigs, movementPiecesToDisplay, getGlaceAggregateForRange, getToppingsBreakdown, getProducts, roundStockQuantity, movementFlow } from "@/lib/stockData";
 import { fetchAllRows } from "@/lib/supabasePaginate";
 import { loadStockTotalOpenings, type StockTotalOpening } from "@/lib/stockTotalOpening";
 
-export type StockCount = { product_id: string; quantity: number; week_start: string };
+export type StockCount = { product_id: string; quantity: number; week_start: string; entry_date?: string | null };
 export type StockCarryPeriod = "day" | "month";
 
 /** Total columns only; no writes or changes to ordinary remaining stock. */
@@ -27,7 +27,7 @@ export function sumPreviousCounts(rows: StockCount[], periodStart: string) {
   const result: Record<string, number> = {};
   for (const row of rows) {
     if (row.week_start === "2000-01-03") continue;
-    const date = formatISODate(inventoryDayOfWeek(row.week_start));
+    const date = mepRowDate(row);
     if (date >= periodStart) continue;
     result[row.product_id] = (result[row.product_id] ?? 0) + (Number(row.quantity) || 0);
   }
@@ -72,7 +72,7 @@ export function chainWeeklyStockTotals(
   const included = (date: string) => date < periodStart && (!activeOpening || date >= activeOpening.opening_date);
   const daily = buildWeeklyDailyStocks(records, articles).filter(row => included(row.date));
   const meps = counts.filter(row => row.product_id === productId && row.week_start !== "2000-01-03")
-    .map(row => ({ date: formatISODate(inventoryDayOfWeek(row.week_start)), qty: Number(row.quantity) || 0 }))
+    .map(row => ({ date: mepRowDate(row), qty: Number(row.quantity) || 0 }))
     .filter(row => included(row.date));
   const moves = extraMoves.filter(row => included(row.date));
   if (!activeOpening && !daily.length && !meps.length && !moves.length && extraInitial === 0) return undefined;
@@ -96,7 +96,7 @@ export async function loadPreviousStockTotals(periodStart: string, weeklyGroups:
   const pdvId = requireCurrentPdvId();
   const [counts, openings] = await Promise.all([
     fetchAllRows<StockCount>(() => supabase.from("mise_en_place_stocks")
-      .select("product_id,quantity,week_start").eq("pdv_id", pdvId).lt("week_start", periodStart)),
+      .select("product_id,quantity,week_start,entry_date").eq("pdv_id", pdvId).lt("week_start", periodStart)),
     knownOpenings ? Promise.resolve(knownOpenings) : loadStockTotalOpenings(),
   ]);
   const openingById = new Map(openings.filter(row => row.opening_date <= periodStart).map(row => [row.product_id, row]));
@@ -135,7 +135,7 @@ export async function loadPreviousStockTotals(periodStart: string, weeklyGroups:
       const name = products.find(product => product.id === id)?.name;
       const within = (date: string) => date >= opening.opening_date && date < periodStart;
       const meps = counts.filter(row => row.product_id === id && row.week_start !== "2000-01-03")
-        .map(row => ({ date: formatISODate(inventoryDayOfWeek(row.week_start)), qty: Number(row.quantity) || 0 }))
+        .map(row => ({ date: mepRowDate(row), qty: Number(row.quantity) || 0 }))
         .filter(row => within(row.date));
       if (name !== "GLACE" && name !== "TOPPINGS") {
         result[id] = chainDailyStockTotals(Number(opening.quantity), movements
@@ -204,7 +204,7 @@ export async function loadPreviousStockTotals(periodStart: string, weeklyGroups:
           source: movement.source,
           qty: movementPiecesToDisplay(movement.quantity, units[movement.productId] || "PIECE", configs[movement.productId], movement.productId),
         })), counts.filter(row => row.product_id === id && row.week_start !== "2000-01-03")
-        .map(row => ({ date: formatISODate(inventoryDayOfWeek(row.week_start)), qty: Number(row.quantity) || 0 }))
+        .map(row => ({ date: mepRowDate(row), qty: Number(row.quantity) || 0 }))
         .filter(row => row.date < periodStart), period);
       return;
     }
@@ -214,7 +214,7 @@ export async function loadPreviousStockTotals(periodStart: string, weeklyGroups:
       const dates = [
         ...movements.map(row => row.date.slice(0, 10)),
         ...weekly.map(row => row.week_start),
-        ...counts.filter(row => row.week_start !== "2000-01-03").map(row => formatISODate(inventoryDayOfWeek(row.week_start))),
+        ...counts.filter(row => row.week_start !== "2000-01-03").map(row => mepRowDate(row)),
       ].filter(date => date < periodStart).sort();
       let total = stockInitial;
       const firstDate = dates[0];
@@ -237,7 +237,7 @@ export async function loadPreviousStockTotals(periodStart: string, weeklyGroups:
             purchases = parts.reduce((sum, row) => sum + row.entrees, 0);
             outputs = parts.reduce((sum, row) => sum + row.sorties, 0);
           }
-          const periodMep = counts.filter(row => row.product_id === id && row.week_start !== "2000-01-03" && within(formatISODate(inventoryDayOfWeek(row.week_start))))
+          const periodMep = counts.filter(row => row.product_id === id && row.week_start !== "2000-01-03" && within(mepRowDate(row)))
             .reduce((sum, row) => sum + (Number(row.quantity) || 0), 0);
           const value = calculateStockTotals(total, purchases, outputs, periodMep).stockTotal;
           if (value !== undefined) total = value;

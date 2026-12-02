@@ -28,7 +28,7 @@ describe("permissions de saisie mise en place", () => {
     const { result } = renderHook(() => useMiseEnPlace("2026-11-16"));
     await waitFor(() => expect(result.current.map["ali-2"]).toBe(5));
     await act(() => result.current.save("ali-2", 12));
-    expect(state.save).toHaveBeenCalledWith("ali-2", 12, "2026-11-16", undefined);
+    expect(state.save).toHaveBeenCalledWith("ali-2", 12, "2026-11-16", undefined, undefined);
     expect(result.current.map["ali-2"]).toBe(12);
   });
   it("ne présente pas une saisie refusée comme enregistrée", async () => {

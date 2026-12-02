@@ -77,3 +77,11 @@ describe("calendrier de saisie mise en place", () => {
     }
   });
 });
+
+describe("saisie mise en place journalière", () => {
+  it("compte une saisie le jour même de la saisie, pas au jour de comptage", () => {
+    const rows = [{ product_id: "p", quantity: 4, week_start: "2026-12-02", entry_date: "2026-12-02" }];
+    expect(mepTotalsFromRows(rows, "2026-12-02", "2026-12-02")).toEqual({ p: 4 });
+    expect(mepTotalsFromRows(rows, "2026-12-06", "2026-12-06")).toEqual({});
+  });
+});

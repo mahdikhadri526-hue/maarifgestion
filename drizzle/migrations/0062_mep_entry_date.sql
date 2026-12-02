@@ -1,0 +1,2 @@
+ALTER TABLE public.mise_en_place_stocks ADD COLUMN IF NOT EXISTS entry_date date;
+COMMENT ON COLUMN public.mise_en_place_stocks.entry_date IS 'Jour exact de la saisie mise en place (null = ancienne saisie hebdomadaire rattachée au jour de comptage).';

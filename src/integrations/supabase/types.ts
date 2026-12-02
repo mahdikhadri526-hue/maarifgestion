@@ -1304,6 +1304,7 @@ export type Database = {
       mise_en_place_stocks: {
         Row: {
           created_at: string
+          entry_date: string | null
           id: string
           mep_direct_pieces: string | null
           mep_grams: string | null
@@ -1316,6 +1317,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          entry_date?: string | null
           id?: string
           mep_direct_pieces?: string | null
           mep_grams?: string | null
@@ -1327,6 +1329,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          entry_date?: string | null
           id?: string
           mep_direct_pieces?: string | null
           mep_grams?: string | null

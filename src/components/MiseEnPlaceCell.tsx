@@ -16,7 +16,7 @@ import {
  * Chaque semaine a ses propres saisies. Pour la semaine courante sans saisie,
  * on reprend l'ancienne valeur unique (avant le passage hebdomadaire).
  */
-export function useMiseEnPlace(weekStart?: string) {
+export function useMiseEnPlace(weekStart?: string, entryDate?: string, fallbackWeek?: string) {
   const { can } = useAuth();
   const [map, setMap] = useState<Record<string, number>>({});
   const [packagingInputs, setPackagingInputs] = useState<Record<string, PackagingMepInputs>>({});
@@ -30,15 +30,20 @@ export function useMiseEnPlace(weekStart?: string) {
     setPackagingInputs({});
     (async () => {
       let r = await getMiseEnPlaceStocksForWeek(week);
-      if (isCurrent && Object.keys(r).length === 0) {
+      let inputsKey = week;
+      if (fallbackWeek && Object.keys(r).length === 0) {
+        r = await getMiseEnPlaceStocksForWeek(fallbackWeek);
+        inputsKey = fallbackWeek;
+      }
+      if (!entryDate && isCurrent && Object.keys(r).length === 0) {
         r = await getMiseEnPlaceStocks(true);
       }
       if (!cancelled) setMap(r);
-      const inputs = await getPackagingMepInputsForWeek(week);
+      const inputs = await getPackagingMepInputsForWeek(inputsKey);
       if (!cancelled) setPackagingInputs(inputs);
     })().catch(() => {});
     return () => { cancelled = true; };
-  }, [week, isCurrent]);
+  }, [week, isCurrent, fallbackWeek, entryDate]);
 
   const save = useCallback(async (productId: string, value: number, inputs?: PackagingMepInputs) => {
     if (!can("edit_remaining_stock")) {
@@ -46,13 +51,13 @@ export function useMiseEnPlace(weekStart?: string) {
       return;
     }
     try {
-      await setMiseEnPlaceStockForWeek(productId, value, week, inputs);
+      await setMiseEnPlaceStockForWeek(productId, value, week, inputs, entryDate);
       setMap((prev) => ({ ...prev, [productId]: value }));
       if (inputs) setPackagingInputs(prev => ({ ...prev, [productId]: inputs }));
     } catch (e: any) {
       toast.error(e?.message || "Enregistrement impossible");
     }
-  }, [week, can]);
+  }, [week, can, entryDate]);
 
   return { map, save, packagingInputs };
 }

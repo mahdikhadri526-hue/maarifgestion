@@ -303,8 +303,13 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
       : todayISO();
     return weekStartOf(new Date(`${ref}T00:00:00`));
   }, [mode, day, month, end]);
-  const { map: mepMapRaw, save: saveMep, packagingInputs } = useMiseEnPlace(mepWeek);
   const mepInventoryDay = inventoryDayOfWeek(mepWeek);
+  // En filtre « Jour », chaque saisie est rattachée au jour même (clé = date du jour) ;
+  // les anciennes saisies hebdomadaires restent lues le jour de comptage.
+  const mepDailyKey = mode === "day" && day ? day : undefined;
+  const mepLegacyFallback = mepDailyKey && mepDailyKey === formatISODate(mepInventoryDay) && mepDailyKey !== mepWeek ? mepWeek : undefined;
+  const mepStorageKey = mepDailyKey ?? mepWeek;
+  const { map: mepMapRaw, save: saveMep, packagingInputs } = useMiseEnPlace(mepStorageKey, mepDailyKey, mepLegacyFallback);
   // Les colonnes Mise en place / Sorties total / Stock total ne s'affichent
   // que si le jour de comptage tombe dans le filtre affiché (lecture seule,
   // sans aucun impact sur les données du tableau).
@@ -375,15 +380,14 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
   const mepMap = useMemo<Record<string, number>>(
     () => {
       if (mode !== "day") return mepPeriodTotals;
-      const inv = formatISODate(mepInventoryDay);
       return dailyMepValues(
-        mepMapRaw, !day || day === inv,
+        mepMapRaw, true,
         (levels ?? []).filter(row => row.category === "emballage").map(row => row.productId),
-        packagingMepDrafts.week === mepWeek ? packagingMepDrafts.values : {},
+        packagingMepDrafts.week === mepStorageKey ? packagingMepDrafts.values : {},
       );
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mepMapRaw, mepPeriodTotals, mode, day, mepWeek, levels, packagingMepDrafts]
+    [mepMapRaw, mepPeriodTotals, mode, day, mepStorageKey, levels, packagingMepDrafts]
   );
   // Pas de report : le stock initial du lendemain est le stock de la veille
   // (la mise en place reste uniquement dans sa colonne, sans toucher au SI).
@@ -576,21 +580,21 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
 
   const getPackagingInputs = (productId: string): PackagingMepInputs => {
     if (mode !== "day" || !packagingMepEditable) return { mepGrams: "", mepDirectPieces: "" };
-    return (packagingInputDraftRef.current.week === mepWeek ? packagingInputDraftRef.current.values[productId] : undefined)
+    return (packagingInputDraftRef.current.week === mepStorageKey ? packagingInputDraftRef.current.values[productId] : undefined)
       ?? packagingInputs[productId] ?? { mepGrams: "", mepDirectPieces: "" };
   };
   const updateEmballageMep = (productId: string, patch: Partial<RefRow>) => {
     if (!canEditStock || !canEditRemaining || !packagingMepEditable) return;
     const inputs = { ...getPackagingInputs(productId), ...patch };
-    const next = { week: mepWeek, values: { ...(packagingInputDraftRef.current.week === mepWeek ? packagingInputDraftRef.current.values : {}), [productId]: inputs } };
+    const next = { week: mepStorageKey, values: { ...(packagingInputDraftRef.current.week === mepStorageKey ? packagingInputDraftRef.current.values : {}), [productId]: inputs } };
     packagingInputDraftRef.current = next;
     setPackagingInputDrafts(next);
     if (patch.piecesPerKg !== undefined) updateRef(productId, { piecesPerKg: patch.piecesPerKg });
     const reference = { ...refMap[productId], ...inputs, piecesPerKg: patch.piecesPerKg ?? refMap[productId]?.piecesPerKg ?? "" };
     const total = emballageMepTotal(reference.mepGrams ?? "", reference.piecesPerKg ?? "", reference.mepDirectPieces ?? "");
     setPackagingMepDrafts(prev => ({
-      week: mepWeek,
-      values: { ...(prev.week === mepWeek ? prev.values : {}), [productId]: total },
+      week: mepStorageKey,
+      values: { ...(prev.week === mepStorageKey ? prev.values : {}), [productId]: total },
     }));
   };
 
@@ -2093,7 +2097,7 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
                       {renderReference("stockRestant", v.stockRestant)}
                     </td>
                   )}
-                  {showRefCols && (
+                  {showMepCols && (
                     <>
                       <td className="p-3 text-right">
                         {level.category === "emballage" ? (

@@ -42,7 +42,7 @@ describe("Material analysis mise en place", () => {
     expect(counted.actualDetails["bande-pp"].lines[0].miseEnPlace).toBe(12);
     const other = await loadMaterialAnalysis("2026-08-11", "2026-08-11");
     expect(other.actualDetails["bande-pp"].lines[0].miseEnPlace).toBe(0);
-    expect(getMiseEnPlaceTotalsForPeriod).not.toHaveBeenCalled();
+    expect(getMiseEnPlaceTotalsForPeriod).toHaveBeenCalledWith("2026-08-16", "2026-08-16");
   });
 
   it("also deducts mise en place for weekly stock articles without a reference conversion", () => {

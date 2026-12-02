@@ -97,12 +97,13 @@ export async function getPackagingMepInputsForWeek(weekStart: string): Promise<R
   }]));
 }
 
-export async function setMiseEnPlaceStockForWeek(productId: string, quantity: number, weekStart: string, inputs?: PackagingMepInputs) {
+export async function setMiseEnPlaceStockForWeek(productId: string, quantity: number, weekStart: string, inputs?: PackagingMepInputs, entryDate?: string) {
   const pdvId = requireCurrentPdvId();
   const { error } = await (supabase as any)
     .from("mise_en_place_stocks")
     .upsert(
       { pdv_id: pdvId, product_id: productId, quantity, week_start: weekStart,
+        ...(entryDate ? { entry_date: entryDate } : {}),
         ...(inputs ? { mep_grams: inputs.mepGrams, mep_direct_pieces: inputs.mepDirectPieces } : {}),
       },
       { onConflict: "pdv_id,product_id,week_start" }
@@ -121,7 +122,7 @@ export async function getMiseEnPlaceTotalsForPeriod(start: string | null, end: s
   const pdvId = requireCurrentPdvId();
   const { data, error } = await (supabase as any)
     .from("mise_en_place_stocks")
-    .select("product_id, quantity, week_start")
+    .select("product_id, quantity, week_start, entry_date")
     .eq("pdv_id", pdvId)
     .neq("week_start", SINGLE_WEEK);
   if (error) throw error;
@@ -133,15 +134,20 @@ export async function getMiseEnPlaceTotalsForPeriod(start: string | null, end: s
  * le jour de comptage de la semaine tombe dans [start, end] (bornes ISO
  * incluses, null = sans borne).
  */
+export function mepRowDate(row: { week_start: string; entry_date?: string | null }): string {
+  if (row.entry_date) return row.entry_date;
+  const inv = inventoryDayOfWeek(row.week_start);
+  return `${inv.getFullYear()}-${String(inv.getMonth() + 1).padStart(2, "0")}-${String(inv.getDate()).padStart(2, "0")}`;
+}
+
 export function mepTotalsFromRows(
-  rows: { product_id: string; quantity: number; week_start: string }[],
+  rows: { product_id: string; quantity: number; week_start: string; entry_date?: string | null }[],
   start: string | null,
   end: string | null,
 ): Record<string, number> {
   const totals: Record<string, number> = {};
   for (const row of rows) {
-    const inv = inventoryDayOfWeek(row.week_start);
-    const iso = `${inv.getFullYear()}-${String(inv.getMonth() + 1).padStart(2, "0")}-${String(inv.getDate()).padStart(2, "0")}`;
+    const iso = mepRowDate(row);
     if (start && iso < start) continue;
     if (end && iso > end) continue;
     totals[row.product_id] = (totals[row.product_id] ?? 0) + (Number(row.quantity) || 0);
