@@ -9,6 +9,7 @@ import { ArrowDownLeft, ArrowUpRight, Plus, ChevronDown, Undo2 } from "lucide-re
 import { cn, formatDateFR } from "@/lib/utils";
 import { useOperators } from "@/lib/roster";
 import { fetchFifoLotChoices } from "@/lib/glaceLotFifo";
+import { useTransferLocations } from "@/hooks/useTransferLocations";
 
 const TRANSFER_LOCATIONS = [
   "Dar Bouazza", "Corniche", "Almaz", "Sidi Maarouf", "Bouskoura", "Hassan 2",
@@ -75,6 +76,16 @@ function todayIso() {
 
 export function WeeklyTransfers({ ficheKey, weekStart, articles = [] }: Props) {
   const operators = useOperators();
+  const { locations: sharedLocations } = useTransferLocations();
+  const weeklyLocations = useMemo(() => {
+    const seen = new Set<string>();
+    return [...TRANSFER_LOCATIONS, ...sharedLocations].filter((l) => {
+      const k = l.trim().toLowerCase();
+      if (!k || seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  }, [sharedLocations]);
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<TransferRow[]>([]);
   const [loading, setLoading] = useState(false);
@@ -273,7 +284,7 @@ export function WeeklyTransfers({ ficheKey, weekStart, articles = [] }: Props) {
               <Select value={location} onValueChange={setLocation}>
                 <SelectTrigger><SelectValue placeholder="Choisir" /></SelectTrigger>
                 <SelectContent className="bg-popover z-50 max-h-64">
-                  {TRANSFER_LOCATIONS.filter((l) => (
+                  {weeklyLocations.filter((l) => (
                     direction === "recu" || !HIDDEN_TRANSFER_DESTINATIONS.has(l.trim().toLowerCase())
                   )).map((l) => (
                     <SelectItem key={l} value={l}>{l}</SelectItem>
