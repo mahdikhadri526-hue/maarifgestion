@@ -50,7 +50,7 @@ const PDV_ROLE_PRESETS: Record<AppRole, string[]> = {
 };
 
 export function PdvManagement({ onChanged }: { onChanged?: () => void }) {
-  const { pdvs, refreshPdvs, refresh, pdvId, hasAdminRole, isRegionalAdmin, permissions, can, user } = useAuth();
+  const { pdvs, refreshPdvs, refresh, pdvId, hasAdminRole, isRegionalAdmin, permissions, can, user, assignedPdvIds } = useAuth();
   const pendingWrites = useRef(new Set<string>());
   const [savingPermissions, setSavingPermissions] = useState(new Set<string>());
   const canEditPerms = hasAdminRole || isRegionalAdmin;
@@ -60,7 +60,8 @@ export function PdvManagement({ onChanged }: { onChanged?: () => void }) {
     : publishedPermissionGroups().map((g) => ({ ...g, keys: g.keys.filter((k) => can(k)) })).filter(
         (g) => g.keys.length > 0,
       );
-  const canTogglePerm = (_key: string) => hasAdminRole || isRegionalAdmin;
+  const canTogglePerm = (key: string, targetPdv?: string) =>
+    hasAdminRole || (isRegionalAdmin && can(key) && (!targetPdv || assignedPdvIds.includes(targetPdv)));
   const [pdvRoles, setPdvRoles] = useState<Record<string, AppRole>>({});
   const [pdvPerms, setPdvPerms] = useState<Record<string, Set<string>>>({});
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
@@ -147,7 +148,10 @@ export function PdvManagement({ onChanged }: { onChanged?: () => void }) {
   };
 
   const togglePdvPerm = async (id: string, key: string, current: boolean) => {
-    if (!canTogglePerm(key)) return;
+    if (!canTogglePerm(key, id)) {
+      toast.error("Ce point de vente n'est pas rattaché à votre compte régional.");
+      return;
+    }
     const writeKey = `${id}:${key}`;
     if (pendingWrites.current.has(writeKey)) return;
     pendingWrites.current.add(writeKey);
@@ -177,7 +181,7 @@ export function PdvManagement({ onChanged }: { onChanged?: () => void }) {
       return updated;
     });
     toast.success(next ? "Permission activée" : "Permission désactivée");
-    await refresh();
+    void refresh().catch(() => undefined);
     } catch (error) {
       toast.error("Impossible d’enregistrer la permission : " + (error instanceof Error ? error.message : "connexion interrompue"));
     } finally {
@@ -186,6 +190,26 @@ export function PdvManagement({ onChanged }: { onChanged?: () => void }) {
     }
   };
 
+
+  const [newCode, setNewCode] = useState("");
+  const [newName, setNewName] = useState("");
+  const [adding, setAdding] = useState(false);
+  const addPdv = async () => {
+    const code = newCode.trim().toUpperCase();
+    const name = newName.trim();
+    if (!code || !name) { toast.error("Indiquez le code et le nom du point de vente."); return; }
+    if (pdvs.some((p) => p.code.toUpperCase() === code)) { toast.error("Ce code existe déjà."); return; }
+    setAdding(true);
+    const { data, error } = await supabase.from("pdvs").insert({ code, name } as any).select("id").single();
+    if (error || !data) { setAdding(false); toast.error("Erreur : " + (error?.message ?? "ajout impossible")); return; }
+    await supabase.rpc("set_pdv_role_permissions", {
+      _pdv_id: (data as any).id, _role: "operator",
+      _keys: PDV_ROLE_PRESETS.operator, _all_keys: ALL_PERMISSIONS.map((p) => p.key),
+    });
+    setAdding(false); setNewCode(""); setNewName("");
+    toast.success("Point de vente ajouté");
+    await reload();
+  };
 
   const rename = async (id: string, newName: string) => {
     const { error } = await supabase.from("pdvs").update({ name: newName }).eq("id", id);
@@ -224,6 +248,15 @@ export function PdvManagement({ onChanged }: { onChanged?: () => void }) {
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
+        {hasAdminRole && (
+          <div className="flex items-center gap-2 p-2 border border-dashed rounded-lg flex-wrap">
+            <Input placeholder="Code (ex. PDV13)" value={newCode} onChange={(e) => setNewCode(e.target.value)} className="h-8 w-36" />
+            <Input placeholder="Nom du point de vente" value={newName} onChange={(e) => setNewName(e.target.value)} className="h-8 flex-1 min-w-[140px]" />
+            <Button size="sm" onClick={addPdv} disabled={adding || !newCode.trim() || !newName.trim()}>
+              <Plus className="h-4 w-4 mr-1" /> Ajouter un PDV
+            </Button>
+          </div>
+        )}
         {visiblePdvs.map((p) => (
           <div key={p.id} className="flex items-center gap-2 p-2 border rounded-lg flex-wrap">
             <Badge variant="secondary" className="shrink-0">{p.code}</Badge>
@@ -415,6 +448,9 @@ export function PdvManagement({ onChanged }: { onChanged?: () => void }) {
               {!canEditPerms && (
                 <p className="text-xs text-muted-foreground">Lecture seule — seul l'administrateur peut modifier.</p>
               )}
+              {isRegionalAdmin && !hasAdminRole && !assignedPdvIds.includes(editing.id) && (
+                <p className="text-xs text-destructive">Lecture seule — ce PDV n'est pas rattaché à votre compte régional (à rattacher depuis le compte admin).</p>
+              )}
               {isRegionalAdmin && (
                 <p className="text-xs text-muted-foreground">
                   Vous gérez les permissions de vos points de vente.
@@ -430,17 +466,18 @@ export function PdvManagement({ onChanged }: { onChanged?: () => void }) {
                     if (!perm) return null;
                     const has = pdvPerms[editing.id]?.has(key) ?? false;
                     return (
-                      <label key={key} className="flex items-center gap-3 p-2 rounded hover:bg-muted/50 cursor-pointer">
+                      <div key={key} className="flex items-center gap-3 p-2 rounded hover:bg-muted/50">
                         <Checkbox
+                          id={`perm-${editing.id}-${key}`}
                           checked={has}
-                          disabled={!canTogglePerm(key) || savingPermissions.has(`${editing.id}:${key}`)}
-                          onCheckedChange={() => togglePdvPerm(editing.id, key, has)}
+                          disabled={!canTogglePerm(key, editing.id) || savingPermissions.has(`${editing.id}:${key}`)}
+                          onCheckedChange={(value) => togglePdvPerm(editing.id, key, value !== true)}
                         />
                         <div className="flex-1">
                           <div className="text-sm font-medium">{perm.label}</div>
-                          <div className="text-xs text-muted-foreground">{key}</div>
+                          <label htmlFor={`perm-${editing.id}-${key}`} className="text-xs text-muted-foreground cursor-pointer">{key}</label>
                         </div>
-                      </label>
+                      </div>
                     );
                   })}
                 </div>
