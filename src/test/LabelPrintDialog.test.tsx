@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, waitFor, cleanup } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-const mocks = vi.hoisted(() => ({ print: vi.fn().mockResolvedValue(undefined), connect: vi.fn().mockResolvedValue(["Datamax-O'Neil I-4208"]), get: vi.fn(), rows: vi.fn(), loadProducts: vi.fn().mockResolvedValue([]), saveProduct: vi.fn() }));
+const mocks = vi.hoisted(() => ({ print: vi.fn().mockResolvedValue(undefined), connect: vi.fn().mockResolvedValue(["Datamax-O'Neil I-4208"]), get: vi.fn(), rows: vi.fn(), loadProducts: vi.fn().mockResolvedValue([]), saveProduct: vi.fn(), android: false }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ pdvId: "pdv-test", user: { id: "user-test", email: "khadri1982@gmail.com" }, hasAdminRole: true, can: () => true }) }));
 vi.mock("@/lib/labelProducts", async () => ({ ...(await vi.importActual<typeof import("@/lib/labelProducts")>("@/lib/labelProducts")), loadLabelProducts: mocks.loadProducts, saveLabelProduct: mocks.saveProduct }));
-vi.mock("@/lib/qzPrinting", () => ({ connectQz: mocks.connect, disconnectQz: vi.fn(), isQzConnected: () => true, printQzLabel: mocks.print }));
+vi.mock("@/lib/qzPrinting", () => ({ connectQz: mocks.connect, disconnectQz: vi.fn(), isQzConnected: () => true, printQzLabel: mocks.print, isAndroidDevice: () => mocks.android, qzConnectionError: (error: unknown) => String(error), QZ_ANDROID_HOST: "192.168.110.22", QZ_ANDROID_SECURE_PORT: 8181 }));
 vi.mock("@/lib/autocontrolData", () => ({ getAutocontrols: mocks.get }));
 vi.mock("@/lib/supabasePaginate", () => ({ fetchAllRows: mocks.rows }));
 vi.mock("@/lib/db", () => ({ supabase: {} }));
@@ -14,7 +14,7 @@ beforeAll(() => {
   HTMLElement.prototype.setPointerCapture = vi.fn();
   HTMLElement.prototype.releasePointerCapture = vi.fn();
 });
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); mocks.android = false; });
 function choose(label: string, option: string) {
   fireEvent.keyDown(screen.getByLabelText(label), { key: "ArrowDown" });
   fireEvent.click(screen.getByRole("option", { name: option }));

@@ -7,7 +7,7 @@ import { getAutocontrols, type AutocontrolEntry } from "@/lib/autocontrolData";
 import { useAuth } from "@/contexts/AuthContext";
 import { canDisplayAdminTable } from "@/lib/adminTableVisibility";
 import { loadLabelProducts, saveLabelProduct, labelProductFields, type LabelProduct } from "@/lib/labelProducts";
-import { connectQz, disconnectQz, isQzConnected, printQzLabel } from "@/lib/qzPrinting";
+import { connectQz, disconnectQz, isAndroidDevice, isQzConnected, printQzLabel, qzConnectionError, QZ_ANDROID_HOST, QZ_ANDROID_SECURE_PORT } from "@/lib/qzPrinting";
 import { declaredAllergens, defaultLabelTemplate, labelProduction, validateLabel, type LabelFields, type LabelMode } from "@/lib/labelPrinting";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -43,6 +43,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   const [printers, setPrinters] = useState<string[]>([]);
   const [printer, setPrinter] = useState("");
   const [connected, setConnected] = useState(isQzConnected);
+  const [android] = useState(isAndroidDevice);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -136,7 +137,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
       if (!found.length) toast.error("Aucune imprimante Windows détectée.");
     } catch (error) {
       setConnected(isQzConnected());
-      toast.error("Connexion QZ Tray impossible", { description: `Vérifiez que QZ Tray est ouvert sur cet ordinateur et acceptez sa demande d’accès. ${error instanceof Error ? error.message : String(error)}` });
+      toast.error("Connexion QZ Tray impossible", { description: android ? qzConnectionError(error) : `Vérifiez que QZ Tray est ouvert sur cet ordinateur et acceptez sa demande d’accès. ${error instanceof Error ? error.message : String(error)}` });
     } finally { setBusy(false); }
   }
 
@@ -157,10 +158,23 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
     <DialogContent aria-describedby={undefined} className="max-w-3xl max-h-[90dvh] overflow-y-auto">
       <DialogHeader><DialogTitle className="flex items-center gap-2"><Printer className="h-5 w-5" /> Étiquettes — Datamax-O’Neil I-4208</DialogTitle></DialogHeader>
       <div className="flex flex-wrap items-center gap-2">
-        <span className={connected ? "text-success text-sm" : "text-muted-foreground text-sm"}>{connected ? "QZ Tray connecté" : "QZ Tray déconnecté"}</span>
-        <Button variant="outline" size="sm" onClick={connect} disabled={busy}><Cable className="h-4 w-4 mr-2" />{connected ? "Actualiser les imprimantes" : "Connecter QZ Tray"}</Button>
+        <span role="status" className={connected ? "text-success text-sm" : "text-muted-foreground text-sm"}>{connected ? (android ? "PC Windows connecté" : "QZ Tray connecté") : "QZ Tray déconnecté"}</span>
+        <Button variant="outline" size="sm" onClick={connect} disabled={busy}><Cable className="h-4 w-4 mr-2" />{connected ? "Actualiser les imprimantes" : (android ? "Connecter au PC Windows" : "Connecter QZ Tray")}</Button>
         {connected && <Button variant="ghost" size="icon" title="Déconnecter QZ Tray" aria-label="Déconnecter QZ Tray" disabled={busy} onClick={async () => { try { await disconnectQz(); setConnected(false); } catch (error) { toast.error(error instanceof Error ? error.message : "Déconnexion impossible."); } }}><Unplug className="h-4 w-4" /></Button>}
       </div>
+      <details className="rounded-md border p-3 text-sm" open={android}>
+        <summary className="cursor-pointer font-medium">Impression depuis Android via le PC Windows</summary>
+        <div className="space-y-2 pt-3 text-muted-foreground">
+          <p>Connexion sécurisée : <strong className="text-foreground">wss://{QZ_ANDROID_HOST}:{QZ_ANDROID_SECURE_PORT}</strong>. QZ Tray reste uniquement sur le PC.</p>
+          <ol className="list-decimal space-y-1 pl-5">
+            <li>Sur Windows, <a className="text-primary underline" href="/qz-tray/configurer-android.ps1" download>télécharger le réglage automatique</a>, puis l’exécuter en tant qu’administrateur et redémarrer QZ Tray.</li>
+            <li>Dans QZ Tray, ouvrir Advanced → Troubleshooting → Browse Shared Folder. Copier <strong className="text-foreground">root-ca.crt</strong> sur Android et l’installer comme autorité de certification dans les réglages de sécurité.</li>
+            <li>Revenir ici, connecter le PC puis accepter l’autorisation du site dans QZ Tray sur Windows.</li>
+          </ol>
+          <p>Le certificat inclut localhost et l’adresse du PC : l’impression habituelle sur Windows est conservée. Ne désactivez aucune sécurité du navigateur.</p>
+          <a className="inline-block text-primary underline" href="https://qz.io/docs/print-server" target="_blank" rel="noreferrer">Documentation officielle QZ Tray — Print Server</a>
+        </div>
+      </details>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1"><Label htmlFor="label-printer">Imprimante Windows</Label><Select value={printer} onValueChange={setPrinter} disabled={!connected || busy}><SelectTrigger id="label-printer"><SelectValue placeholder="Sélectionner une imprimante" /></SelectTrigger><SelectContent>{printers.map(name => <SelectItem key={name} value={name}>{name}</SelectItem>)}</SelectContent></Select></div>
         <div className="space-y-1"><Label htmlFor="label-product">Produit</Label><Select value={productId} onValueChange={selectProduct} disabled={busy || catalogLoading}><SelectTrigger id="label-product"><SelectValue placeholder="Sélectionner un produit" /></SelectTrigger><SelectContent>{productId === "new" && <SelectItem value="new">Nouveau produit</SelectItem>}{savedProducts.map(product => <SelectItem key={product.id} value={`label:${product.id}`}>{product.name} — Étiquette enregistrée</SelectItem>)}{products.map(product => <SelectItem key={product.id} value={product.id}>{product.name}</SelectItem>)}</SelectContent></Select>{canManage && <Button variant="outline" size="sm" onClick={newProduct} disabled={busy}><Plus className="h-4 w-4 mr-1" /> Nouveau produit d’étiquette</Button>}</div>

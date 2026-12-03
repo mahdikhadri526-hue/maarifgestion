@@ -1,5 +1,6 @@
 - [x] Paquet serveur du 21/11/2026 : version publiée sans RH, récapitulatif intégral depuis le 30/10, recettes/liaisons/regroupements inclus ; 118 tests ciblés, imports et conflits testés sur PostgreSQL local, installateur et connexion du paquet vérifiés ; aucun accès/installation sur le serveur réel, simulation obligatoire fournie.
 # Roadmap
+- [ ] QZ Tray Android via le PC Windows 192.168.110.22:8181 : connexion sécurisée distante sans modifier le chemin localhost sur PC, certificat localhost+IP et pare-feu privé documentés/scriptés ; validation réelle Android/Datamax subordonnée à l’exécution sur le PC et au téléphone de l’utilisateur.
 - [x] Impression étiquettes : connexion locale QZ Tray sécurisée avec confirmation, imprimantes Windows, copies, recettes et fiches production ; sans dimensions/marges/positions imposées, 21 tests ciblés réussis et compilation valide.
 - [x] Préremplissage des allergènes à partir des informations de produits créés par l’utilisateur ; aucune déduction alimentaire automatique.
 - [ ] Vérification connectée et physique QZ Tray/Datamax I-4208 : session personnelle indisponible, compte temporaire refusé et poste Windows 11 inaccessible ici ; parcours formulaire/envoi vérifié avec services simulés seulement.
