@@ -2474,6 +2474,30 @@ export type Database = {
           },
         ]
       }
+      stuff_control_slot_settings: {
+        Row: {
+          pdv_id: string
+          slots: string[]
+        }
+        ComputedFields: never
+        Insert: {
+          pdv_id: string
+          slots?: string[]
+        }
+        Update: {
+          pdv_id?: string
+          slots?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stuff_control_slot_settings_pdv_id_fkey"
+            columns: ["pdv_id"]
+            isOneToOne: true
+            referencedRelation: "pdvs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       supplier_claims: {
         Row: {
           action_prise: string | null

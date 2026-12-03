@@ -15,8 +15,11 @@ import { useManagers } from "@/lib/roster";
 import { cn, formatDateFR } from "@/lib/utils";
 import { printStructuredPdf } from "@/lib/printExport";
 import { GLACE_PARFUMS, fetchGlaceFifoLots, fetchGlaceRecentLots } from "@/lib/glaceLotFifo";
+import { useAuth } from "@/contexts/AuthContext";
+import { StuffSlotsAdmin } from "@/components/StuffSlotsAdmin";
+import { loadStuffSlots, saveStuffSlots, visibleStuffSlots } from "@/lib/stuffControlSlots";
+import { Checkbox } from "@/components/ui/checkbox";
 
-const SLOTS = ["08h00", "10h00", "12h00", "14h00", "16h00", "18h00", "20h00", "22h00", "00h00"];
 const MAX_LINES = 12;
 const ZONES = ["Salle", "Emporter"] as const;
 type Zone = (typeof ZONES)[number];
@@ -58,6 +61,12 @@ const hhmm = (ts?: string | null) => {
 };
 
 export function GlaceStuffControl() {
+  const { pdvId, isAdmin } = useAuth();
+  const [settings, setSettings] = useState<{ pdvId: string; slots: string[] } | null>(null);
+  const [settingsError, setSettingsError] = useState(false);
+  const [showRemoved, setShowRemoved] = useState(false);
+  const activeSlots = useMemo(() => settings?.pdvId === pdvId ? settings.slots : [], [settings, pdvId]);
+  const slotsReady = !!pdvId && settings?.pdvId === pdvId;
   const today = new Date().toISOString().slice(0, 10);
   const [date, setDate] = useState(today);
   const [zone, setZone] = useState<Zone>("Salle");
@@ -67,6 +76,26 @@ export function GlaceStuffControl() {
   const [fifoLots, setFifoLots] = useState<Record<string, string>>({});
   const [recentLots, setRecentLots] = useState<Record<string, string[]>>({});
   const [lineCounts, setLineCounts] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    setSettingsError(false);
+    setShowRemoved(false);
+    const reload = async () => {
+      if (!pdvId) return;
+      try {
+        const slots = await loadStuffSlots(pdvId);
+        if (!cancelled) { setSettings({ pdvId, slots }); setSettingsError(false); }
+      } catch {
+        if (!cancelled) setSettingsError(true);
+      }
+    };
+    void reload();
+    window.addEventListener("focus", reload);
+    return () => { cancelled = true; window.removeEventListener("focus", reload); };
+  }, [pdvId]);
+
+  const slots = useMemo(() => visibleStuffSlots(activeSlots, Object.values(rows).map((r) => r.slot), showRemoved), [activeSlots, rows, showRemoved]);
 
   const linesOf = useCallback(
     (slot: string) => Array.from({ length: lineCounts[slot] ?? 1 }, (_, i) => i),
@@ -87,6 +116,7 @@ export function GlaceStuffControl() {
   }, [date]);
 
   const load = useCallback(async () => {
+    if (!pdvId) { setRows({}); setLineCounts({}); return; }
     setLoading(true);
     const { data, error } = await supabase
       .from("glace_stuff_controls" as any)
@@ -100,13 +130,8 @@ export function GlaceStuffControl() {
     }
     const next: Record<string, Row> = {};
     const counts: Record<string, number> = {};
-    for (const slot of SLOTS) {
-      counts[slot] = 1;
-      next[keyOf(slot, 0)] = emptyRow(slot, 0);
-    }
     for (const r of (data ?? []) as any[]) {
       const k = keyOf(r.slot, r.line_index);
-      if (!SLOTS.includes(r.slot)) continue;
       counts[r.slot] = Math.max(counts[r.slot] ?? 1, (r.line_index ?? 0) + 1);
       next[k] = {
         slot: r.slot,
@@ -123,7 +148,7 @@ export function GlaceStuffControl() {
     }
     setRows(next);
     setLineCounts(counts);
-  }, [date, zone]);
+  }, [date, zone, pdvId]);
 
   useEffect(() => {
     load();
@@ -131,6 +156,7 @@ export function GlaceStuffControl() {
 
   const save = useCallback(
     async (row: Row) => {
+      if (!slotsReady || !activeSlots.includes(row.slot)) return;
       const { error } = await supabase.from("glace_stuff_controls" as any).upsert(
         {
           control_date: date,
@@ -150,7 +176,7 @@ export function GlaceStuffControl() {
       );
       if (error) toast.error("Enregistrement impossible", { description: error.message });
     },
-    [date, zone],
+    [date, zone, slotsReady, activeSlots],
   );
 
   const update = (slot: string, line: number, patch: Partial<Row>, persist = true) => {
@@ -169,9 +195,9 @@ export function GlaceStuffControl() {
   const filledCount = useMemo(
     () =>
       Object.values(rows).filter(
-        (r) => r.parfum || r.lot_number || r.anomalie || r.non_conformite !== null || r.plastique !== null,
+        (r) => slots.includes(r.slot) && (r.parfum || r.lot_number || r.anomalie || r.non_conformite !== null || r.plastique !== null),
       ).length,
-    [rows],
+    [rows, slots],
   );
 
   const handlePrint = async () => {
@@ -194,7 +220,7 @@ export function GlaceStuffControl() {
             { header: "Action corrective", dataKey: "action", width: 30, halign: "center" },
             { header: "Signature manager", dataKey: "visa", width: 32 },
           ],
-          rows: SLOTS.flatMap((slot) =>
+          rows: slots.flatMap((slot) =>
             linesOf(slot).map((l) => {
               const r = get(slot, l);
               return {
@@ -270,7 +296,12 @@ export function GlaceStuffControl() {
             ))}
           </SelectContent>
         </Select>
-        <Button variant="outline" size="sm" onClick={handlePrint}>
+        {isAdmin && <StuffSlotsAdmin key={pdvId} slots={activeSlots} disabled={!slotsReady || settingsError} onSave={async (next) => {
+          if (!pdvId) throw new Error("Choisissez un point de vente.");
+          const saved = await saveStuffSlots(pdvId, next);
+          setSettings({ pdvId, slots: saved });
+        }} />}
+        <Button variant="outline" size="sm" onClick={handlePrint} disabled={!slotsReady || loading}>
           <Printer className="h-4 w-4 mr-1" /> Imprimer
         </Button>
       </div>
@@ -278,6 +309,14 @@ export function GlaceStuffControl() {
       <p className="px-4 py-2 text-xs text-muted-foreground border-b">
         Objectif : prévenir tout risque de contamination par des corps étrangers.
       </p>
+      <div className="px-4 py-2 border-b">
+        <label className="flex items-center gap-2 text-xs">
+          <Checkbox checked={showRemoved} onCheckedChange={(v) => setShowRemoved(v === true)} />
+          Afficher les contrôles des horaires retirés
+        </label>
+      </div>
+      {settingsError && <p className="p-3 text-sm text-destructive">Impossible de charger les horaires. Revenez sur cette page pour réessayer.</p>}
+      {slotsReady && slots.length === 0 && <p className="p-3 text-sm text-muted-foreground">Aucun horaire de contrôle.</p>}
 
       <div className="overflow-x-auto">
         <table className="w-full text-xs border-collapse min-w-[900px]">
@@ -295,11 +334,12 @@ export function GlaceStuffControl() {
             </tr>
           </thead>
           <tbody>
-            {SLOTS.map((slot) => {
+            {slots.map((slot) => {
               const slotLines = linesOf(slot);
+              const retired = !activeSlots.includes(slot);
               return slotLines.map((l) => {
                 const r = get(slot, l);
-                const blocked = get(slot, 0).non_conformite === false;
+                const blocked = retired || get(slot, 0).non_conformite === false;
                 return (
                   <tr key={keyOf(slot, l)} className={l === 0 ? "border-t-2 border-t-primary/30" : ""}>
                     {l === 0 && (
@@ -309,7 +349,8 @@ export function GlaceStuffControl() {
                       >
                         <div className="flex flex-col items-center gap-1">
                           <span>{slot}</span>
-                          {slotLines.length < MAX_LINES && (
+                          {retired && <span className="text-[10px] text-muted-foreground">Retiré</span>}
+                          {!retired && slotLines.length < MAX_LINES && (
                             <button
                               type="button"
                               onClick={() =>
@@ -333,6 +374,7 @@ export function GlaceStuffControl() {
                       <td rowSpan={slotLines.length} className="border p-2">
                         <YesNo
                           value={get(slot, 0).non_conformite}
+                          disabled={retired}
                           onChange={(v) => {
                             update(slot, 0, { non_conformite: v });
                             if (v === false) {
@@ -453,6 +495,7 @@ export function GlaceStuffControl() {
                         {managerOptions.length > 0 ? (
                           <Select
                             value={get(slot, 0).visa_manager}
+                            disabled={retired}
                             onValueChange={(v) => update(slot, 0, { visa_manager: v })}
                           >
                             <SelectTrigger className="h-8 text-xs">
@@ -471,6 +514,7 @@ export function GlaceStuffControl() {
                         ) : (
                           <Input
                             className="h-8 text-xs"
+                            disabled={retired}
                             value={get(slot, 0).visa_manager}
                             onChange={(e) => update(slot, 0, { visa_manager: e.target.value }, false)}
                             onBlur={() => save(get(slot, 0))}
