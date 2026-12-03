@@ -21,7 +21,7 @@ export function StuffSlotsAdmin({ slots, disabled, onSave }: {
   return <>
     <Button variant="outline" size="sm" disabled={disabled} onClick={() => setOpen(true)}><Clock className="h-4 w-4 mr-1" /> Gérer les horaires</Button>
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="max-w-sm">
+      <DialogContent className="max-w-sm" aria-describedby={undefined}>
         <DialogHeader><DialogTitle>Horaires du contrôle STUFF</DialogTitle></DialogHeader>
         <div className="max-h-[50vh] overflow-y-auto space-y-1">
           {slots.map((s) => <div key={s} className="flex items-center justify-between border-b py-1">
