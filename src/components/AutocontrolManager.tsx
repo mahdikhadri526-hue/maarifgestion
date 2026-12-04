@@ -365,7 +365,7 @@ const ctgIngredientsSchema = z.object({
     name: requiredText("Ingrédient", 80),
     quantity: requiredText("Quantité ingrédient", 80),
     lot: requiredText("N° lot ingrédient", 120),
-  })).length(DEFAULT_CTG_INGREDIENTS.length, "Tous les ingrédients doivent être remplis"),
+  })).min(1, "Tous les ingrédients doivent être remplis"),
 });
 
 const ctgManagerSchema = z.object({
