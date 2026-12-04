@@ -328,7 +328,7 @@ export function GlaceStuffControl() {
       <p className="px-4 py-2 text-xs text-muted-foreground border-b">
         Objectif : prévenir tout risque de contamination par des corps étrangers.
       </p>
-      <div className="px-4 py-2 border-b">
+      <div hidden className="px-4 py-2 border-b">
         <label className="flex items-center gap-2 text-xs mb-2">
           <Checkbox checked={showDisabledZones} onCheckedChange={(v) => setShowDisabledZones(v === true)} />
           Afficher les zones désactivées (lecture seule)
