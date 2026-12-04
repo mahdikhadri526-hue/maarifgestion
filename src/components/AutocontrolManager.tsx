@@ -99,7 +99,6 @@ const ARTICLE_OPTIONS_BY_FICHE: Partial<Record<FicheType, string[]>> = {
 const DEFAULT_CTG_INGREDIENTS = [
   "Farine",
   "Huile",
-  "Eau",
   "Sucre semoule",
   "Poudre vanille",
   "Sel",
