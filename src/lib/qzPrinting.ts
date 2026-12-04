@@ -1,4 +1,5 @@
 import * as qz from "qz-tray";
+import { supabase } from "@/lib/db";
 import { applyLabelLayout, type LabelLayout } from "@/lib/labelLayout";
 import { renderLabelTemplate, validateLabel, type LabelFields, type LabelMode } from "@/lib/labelPrinting";
 
@@ -6,8 +7,26 @@ export const QZ_ANDROID_HOST = "192.168.110.22";
 export const QZ_ANDROID_SECURE_PORT = 8181;
 
 let connecting: Promise<void> | null = null;
-// Unsigned mode keeps QZ Tray's approval prompts; no private key is shipped to the browser.
-qz.security.setCertificatePromise(resolve => resolve(""));
+// Signed mode: the public certificate and SHA-512 signatures come from the qz-sign function,
+// so the private key never reaches the browser. Without a configured certificate it falls back to unsigned prompts.
+let certificatePromise: Promise<string> | null = null;
+export function loadQzCertificate(): Promise<string> {
+  if (!certificatePromise) {
+    certificatePromise = supabase.functions.invoke("qz-sign", { body: { action: "certificate" } })
+      .then(({ data, error }) => (error ? "" : (data?.certificate as string | null) ?? ""))
+      .catch(() => "");
+  }
+  return certificatePromise;
+}
+export async function signQzRequest(toSign: string): Promise<string> {
+  if (!(await loadQzCertificate())) return "";
+  const { data, error } = await supabase.functions.invoke("qz-sign", { body: { action: "sign", toSign } });
+  if (error || !data?.signature) throw new Error("Signature QZ Tray impossible. Vérifiez le certificat configuré.");
+  return data.signature as string;
+}
+qz.security.setCertificatePromise((resolve, reject) => { loadQzCertificate().then(resolve, reject); });
+qz.security.setSignatureAlgorithm?.("SHA512");
+qz.security.setSignaturePromise?.(toSign => (resolve, reject) => { signQzRequest(toSign).then(resolve, reject); });
 
 export const isQzConnected = () => qz.websocket.isActive();
 export const isAndroidDevice = (userAgent = globalThis.navigator?.userAgent ?? "") => /Android/i.test(userAgent);
