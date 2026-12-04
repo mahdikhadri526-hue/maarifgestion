@@ -449,6 +449,13 @@
       "when": 1796287023907,
       "tag": "0063_stuff_control_slot_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1796401734696,
+      "tag": "0064_allow_custom_fridge_temperature_slots",
+      "breakpoints": true
     }
   ]
 }
