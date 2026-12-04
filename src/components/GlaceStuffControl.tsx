@@ -19,10 +19,12 @@ import { useAuth } from "@/contexts/AuthContext";
 import { StuffSlotsAdmin } from "@/components/StuffSlotsAdmin";
 import { loadStuffSlots, saveStuffSlots, visibleStuffSlots } from "@/lib/stuffControlSlots";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { STUFF_ZONES, loadStuffZones, saveStuffZone, type StuffZone } from "@/lib/stuffControlZones";
+import { StuffZonesAdmin } from "@/components/StuffZonesAdmin";
 
 const MAX_LINES = 12;
-const ZONES = ["Salle", "Emporter"] as const;
-type Zone = (typeof ZONES)[number];
+type Zone = StuffZone;
 const ANOMALIES = ["Fissure", "Cassure"] as const;
 
 type Row = {
@@ -62,6 +64,15 @@ const hhmm = (ts?: string | null) => {
 
 export function GlaceStuffControl() {
   const { pdvId, isAdmin } = useAuth();
+  const queryClient = useQueryClient();
+  const [showDisabledZones, setShowDisabledZones] = useState(false);
+  const zonesQueryKey = ["stuff-zones", pdvId];
+  const zonesQuery = useQuery({ queryKey: zonesQueryKey, enabled: !!pdvId,
+    refetchOnWindowFocus: "always",
+    queryFn: () => pdvId ? loadStuffZones(pdvId) : Promise.resolve([]),
+  });
+  const activeZones = zonesQuery.data ?? [];
+  const visibleZones = showDisabledZones ? [...STUFF_ZONES] : activeZones;
   const [settings, setSettings] = useState<{ pdvId: string; slots: string[] } | null>(null);
   const [settingsError, setSettingsError] = useState(false);
   const [showRemoved, setShowRemoved] = useState(false);
@@ -69,7 +80,9 @@ export function GlaceStuffControl() {
   const slotsReady = !!pdvId && settings?.pdvId === pdvId;
   const today = new Date().toISOString().slice(0, 10);
   const [date, setDate] = useState(today);
-  const [zone, setZone] = useState<Zone>("Salle");
+  const [selectedZone, setZone] = useState<Zone>("Salle");
+  const zone = visibleZones.includes(selectedZone) ? selectedZone : visibleZones[0];
+  const zoneInactive = !zone || !activeZones.includes(zone) || zonesQuery.isError;
   const [rows, setRows] = useState<Record<string, Row>>({});
   const [loading, setLoading] = useState(false);
   const managerOptions = useManagers();
@@ -81,6 +94,7 @@ export function GlaceStuffControl() {
     let cancelled = false;
     setSettingsError(false);
     setShowRemoved(false);
+    setShowDisabledZones(false);
     const reload = async () => {
       if (!pdvId) return;
       try {
@@ -116,7 +130,7 @@ export function GlaceStuffControl() {
   }, [date]);
 
   const load = useCallback(async () => {
-    if (!pdvId) { setRows({}); setLineCounts({}); return; }
+    if (!pdvId || !zone) { setRows({}); setLineCounts({}); return; }
     setLoading(true);
     const { data, error } = await supabase
       .from("glace_stuff_controls" as any)
@@ -156,7 +170,7 @@ export function GlaceStuffControl() {
 
   const save = useCallback(
     async (row: Row) => {
-      if (!slotsReady || !activeSlots.includes(row.slot)) return;
+      if (!slotsReady || zoneInactive || !activeSlots.includes(row.slot)) return;
       const { error } = await supabase.from("glace_stuff_controls" as any).upsert(
         {
           control_date: date,
@@ -176,7 +190,7 @@ export function GlaceStuffControl() {
       );
       if (error) toast.error("Enregistrement impossible", { description: error.message });
     },
-    [date, zone, slotsReady, activeSlots],
+    [date, zone, slotsReady, activeSlots, zoneInactive],
   );
 
   const update = (slot: string, line: number, patch: Partial<Row>, persist = true) => {
@@ -284,24 +298,29 @@ export function GlaceStuffControl() {
           onChange={(e) => setDate(e.target.value)}
           className="h-9 w-[150px]"
         />
-        <Select value={zone} onValueChange={(v) => setZone(v as Zone)}>
+        <Select value={zone ?? ""} onValueChange={(v) => setZone(v as Zone)} disabled={!visibleZones.length}>
           <SelectTrigger className="h-9 w-[130px]">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {ZONES.map((z) => (
+            {visibleZones.map((z) => (
               <SelectItem key={z} value={z}>
                 {z}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
+        {isAdmin && <StuffZonesAdmin activeZones={activeZones} disabled={!pdvId || zonesQuery.isPending || zonesQuery.isError} onSave={async (z, active) => {
+          if (!pdvId) throw new Error("Choisissez un point de vente.");
+          await saveStuffZone(pdvId, z, active);
+          await queryClient.invalidateQueries({ queryKey: zonesQueryKey });
+        }} />}
         {isAdmin && <StuffSlotsAdmin key={pdvId} slots={activeSlots} disabled={!slotsReady || settingsError} onSave={async (next) => {
           if (!pdvId) throw new Error("Choisissez un point de vente.");
           const saved = await saveStuffSlots(pdvId, next);
           setSettings({ pdvId, slots: saved });
         }} />}
-        <Button variant="outline" size="sm" onClick={handlePrint} disabled={!slotsReady || loading}>
+        <Button variant="outline" size="sm" onClick={handlePrint} disabled={!slotsReady || loading || !zone}>
           <Printer className="h-4 w-4 mr-1" /> Imprimer
         </Button>
       </div>
@@ -310,12 +329,18 @@ export function GlaceStuffControl() {
         Objectif : prévenir tout risque de contamination par des corps étrangers.
       </p>
       <div className="px-4 py-2 border-b">
+        <label className="flex items-center gap-2 text-xs mb-2">
+          <Checkbox checked={showDisabledZones} onCheckedChange={(v) => setShowDisabledZones(v === true)} />
+          Afficher les zones désactivées (lecture seule)
+        </label>
         <label className="flex items-center gap-2 text-xs">
           <Checkbox checked={showRemoved} onCheckedChange={(v) => setShowRemoved(v === true)} />
           Afficher les contrôles des horaires retirés
         </label>
       </div>
       {settingsError && <p className="p-3 text-sm text-destructive">Impossible de charger les horaires. Revenez sur cette page pour réessayer.</p>}
+      {zonesQuery.isError && <p className="p-3 text-sm text-destructive">Impossible de charger les zones.</p>}
+      {!zonesQuery.isPending && !zonesQuery.isError && !zone && <p className="p-3 text-sm text-muted-foreground">Aucune zone active.</p>}
       {slotsReady && slots.length === 0 && <p className="p-3 text-sm text-muted-foreground">Aucun horaire de contrôle.</p>}
 
       <div className="overflow-x-auto">
@@ -334,9 +359,9 @@ export function GlaceStuffControl() {
             </tr>
           </thead>
           <tbody>
-            {slots.map((slot) => {
+            {(zone ? slots : []).map((slot) => {
               const slotLines = linesOf(slot);
-              const retired = !activeSlots.includes(slot);
+              const retired = zoneInactive || !activeSlots.includes(slot);
               return slotLines.map((l) => {
                 const r = get(slot, l);
                 const blocked = retired || get(slot, 0).non_conformite === false;
