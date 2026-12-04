@@ -456,6 +456,13 @@
       "when": 1796401734696,
       "tag": "0064_allow_custom_fridge_temperature_slots",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1796421284186,
+      "tag": "0065_ctg_ingredients_without_water",
+      "breakpoints": true
     }
   ]
 }
