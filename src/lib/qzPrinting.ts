@@ -1,4 +1,5 @@
 import * as qz from "qz-tray";
+import { applyLabelLayout, type LabelLayout } from "@/lib/labelLayout";
 import { renderLabelTemplate, validateLabel, type LabelFields, type LabelMode } from "@/lib/labelPrinting";
 
 export const QZ_ANDROID_HOST = "192.168.110.22";
@@ -44,14 +45,18 @@ export async function disconnectQz(): Promise<void> {
   if (qz.websocket.isActive()) await qz.websocket.disconnect();
 }
 
-export async function printQzLabel(printer: string, fields: LabelFields, quantity: number, template: string, mode: LabelMode): Promise<void> {
+export async function printQzLabel(printer: string, fields: LabelFields, quantity: number, template: string, mode: LabelMode, layout?: LabelLayout): Promise<void> {
   const error = validateLabel(fields, quantity);
   if (error) throw new Error(error);
   if (!printer.trim()) throw new Error("Sélectionnez une imprimante.");
   if (!qz.websocket.isActive()) throw new Error("QZ Tray est déconnecté. Reconnectez-le avant d’imprimer.");
-  const content = renderLabelTemplate(template, fields, mode);
-  // No size, margins, coordinates or density are imposed here.
-  const config = qz.configs.create(printer, { copies: quantity, jobName: `Étiquette — ${fields.nom}` });
+  const rendered = renderLabelTemplate(template, fields, mode);
+  // Layout only applies to HTML when the user saved settings; DPL commands stay untouched.
+  const useLayout = mode === "html" && !!layout;
+  const content = useLayout ? applyLabelLayout(rendered, layout!) : rendered;
+  const config = qz.configs.create(printer, useLayout
+    ? { copies: quantity, jobName: `Étiquette — ${fields.nom}`, size: { width: layout!.width, height: layout!.height }, units: "mm", margins: 0, scaleContent: false }
+    : { copies: quantity, jobName: `Étiquette — ${fields.nom}` });
   const data: qz.PrintData = mode === "dpl"
     ? { type: "raw", format: "command", flavor: "plain", data: content }
     : { type: "pixel", format: "html", flavor: "plain", data: content };

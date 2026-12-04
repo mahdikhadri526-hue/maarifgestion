@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { format } from "date-fns";
+import { LabelLayoutPanel } from "@/components/LabelLayoutPanel";
+import { defaultLabelLayout, loadLabelLayout, type LabelLayout } from "@/lib/labelLayout";
 import { Cable, Loader2, Plus, Printer, Save, Unplug } from "lucide-react";
 import { supabase } from "@/lib/db";
 import { fetchAllRows } from "@/lib/supabasePaginate";
@@ -50,6 +52,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   const [mode, setMode] = useState<LabelMode>("html");
   const [htmlTemplate, setHtmlTemplate] = useState(defaultLabelTemplate);
   const [dplTemplate, setDplTemplate] = useState("");
+  const [layout, setLayout] = useState<LabelLayout>(defaultLabelLayout);
   const generation = useRef(0);
   const canReadProduction = can("view_autocontrol");
 
@@ -73,6 +76,24 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
     }).finally(() => { if (active) setCatalogLoading(false); });
     return () => { active = false; };
   }, [open, pdvId, user?.id]);
+
+  useEffect(() => {
+    if (!open || !user?.id) return;
+    let active = true;
+    loadLabelLayout(user.id).then(saved => { if (active) setLayout(saved); }).catch(() => {});
+    return () => { active = false; };
+  }, [open, user?.id]);
+
+  async function testPrint() {
+    setBusy(true);
+    try {
+      const sample = invalid ? { nom: fields.nom || "Test étiquette", production: format(new Date(), "yyyy-MM-dd"), dlc: format(new Date(), "yyyy-MM-dd"), lot: fields.lot || "TEST", ingredients: fields.ingredients || "Ingrédients", allergenes: fields.allergenes || "Allergènes" } : fields;
+      await printQzLabel(printer, sample, 1, template, mode, layout);
+      toast.success("Étiquette de test envoyée");
+    } catch (error) {
+      toast.error("Test non envoyé", { description: error instanceof Error ? error.message : String(error) });
+    } finally { setBusy(false); }
+  }
 
   async function selectProduct(id: string) {
     const current = ++generation.current;
@@ -144,7 +165,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   async function print() {
     setBusy(true);
     try {
-      await printQzLabel(printer, fields, Number(quantity), mode === "html" ? htmlTemplate : dplTemplate, mode);
+      await printQzLabel(printer, fields, Number(quantity), mode === "html" ? htmlTemplate : dplTemplate, mode, layout);
       toast.success("Étiquettes envoyées à l’imprimante", { description: `${quantity} × ${fields.nom}` });
     } catch (error) {
       toast.error("Impression non envoyée", { description: error instanceof Error ? error.message : String(error) });
@@ -197,6 +218,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
         <Select value={mode} onValueChange={value => setMode(value as LabelMode)} disabled={busy}><SelectTrigger aria-label="Format d’impression"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="html">Pilote Windows — HTML</SelectItem><SelectItem value="dpl">Datamax — DPL</SelectItem></SelectContent></Select>
         <Label htmlFor="label-template">Modèle {mode.toUpperCase()}</Label><Textarea id="label-template" className="font-mono text-xs min-h-48" value={template} onChange={event => mode === "html" ? setHtmlTemplate(event.target.value) : setDplTemplate(event.target.value)} disabled={busy} />
       </div></details>
+      <LabelLayoutPanel layout={layout} onChange={setLayout} userId={user?.id} fields={fields} template={htmlTemplate} mode={mode} busy={busy} canTest={connected && !!printer && !!template.trim()} onTest={testPrint} />
       {productId && invalid && <p role="status" className="text-sm text-muted-foreground">{invalid}</p>}
       <Button onClick={print} disabled={busy || loading || !!loadError || !connected || !printer || !!invalid || !template.trim()}><Printer className="h-4 w-4 mr-2" />{busy ? "Veuillez patienter…" : "Imprimer les étiquettes"}</Button>
     </DialogContent>

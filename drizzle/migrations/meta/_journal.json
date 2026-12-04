@@ -463,6 +463,13 @@
       "when": 1796421284186,
       "tag": "0065_ctg_ingredients_without_water",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1796426809368,
+      "tag": "0066_label_print_settings",
+      "breakpoints": true
     }
   ]
 }
