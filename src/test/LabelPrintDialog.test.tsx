@@ -7,6 +7,7 @@ vi.mock("@/lib/qzPrinting", () => ({ connectQz: mocks.connect, disconnectQz: vi.
 vi.mock("@/lib/autocontrolData", () => ({ getAutocontrols: mocks.get }));
 vi.mock("@/lib/supabasePaginate", () => ({ fetchAllRows: mocks.rows }));
 vi.mock("@/lib/db", () => ({ supabase: {} }));
+vi.mock("@/lib/labelLayout", async () => ({ ...(await vi.importActual<typeof import("@/lib/labelLayout")>("@/lib/labelLayout")), loadLabelLayout: vi.fn().mockResolvedValue((await vi.importActual<typeof import("@/lib/labelLayout")>("@/lib/labelLayout")).defaultLabelLayout), saveLabelLayout: vi.fn() }));
 import { LabelPrintDialog } from "@/components/LabelPrintDialog";
 beforeAll(() => {
   HTMLElement.prototype.scrollIntoView = vi.fn();
@@ -55,6 +56,6 @@ describe("Formulaire étiquettes", () => {
     expect(screen.getByLabelText("Lot")).toHaveValue("LOT30");
     fireEvent.change(screen.getByLabelText("Nombre d’étiquettes"), { target: { value: "2" } });
     fireEvent.click(screen.getByRole("button", { name: "Imprimer les étiquettes" }));
-    await waitFor(() => expect(mocks.print).toHaveBeenCalledWith("Datamax-O'Neil I-4208", { nom: "Crêpe", production: "2026-11-30", dlc: "2026-12-01", lot: "LOT30", ingredients: "Farine", allergenes: "Gluten" }, 2, expect.any(String), "html"));
+    await waitFor(() => expect(mocks.print).toHaveBeenCalledWith("Datamax-O'Neil I-4208", { nom: "Crêpe", production: "2026-11-30", dlc: "2026-12-01", lot: "LOT30", ingredients: "Farine", allergenes: "Gluten" }, 2, expect.any(String), "html", expect.objectContaining({ width: expect.any(Number) })));
   });
 });
