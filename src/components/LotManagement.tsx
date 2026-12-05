@@ -13,6 +13,34 @@ import { useEffect } from "react";
 import { getAutocontrols, AutocontrolEntry } from "@/lib/autocontrolData";
 import { supabase } from "@/lib/db";
 import { useStockCategories } from "@/hooks/useStockCategories";
+import { useMiseEnPlace } from "@/components/MiseEnPlaceCell";
+
+const ALERT_BASIS_KEY = "stock-alert-basis";
+type AlertBasis = "restant" | "total";
+function useAlertBasis(): [AlertBasis, (b: AlertBasis) => void] {
+  const [basis, setBasis] = useState<AlertBasis>(() =>
+    (typeof localStorage !== "undefined" && localStorage.getItem(ALERT_BASIS_KEY) === "total") ? "total" : "restant");
+  useEffect(() => {
+    const h = () => setBasis(localStorage.getItem(ALERT_BASIS_KEY) === "total" ? "total" : "restant");
+    window.addEventListener("stock-alert-basis", h);
+    return () => window.removeEventListener("stock-alert-basis", h);
+  }, []);
+  const update = (b: AlertBasis) => { localStorage.setItem(ALERT_BASIS_KEY, b); window.dispatchEvent(new Event("stock-alert-basis")); };
+  return [basis, update];
+}
+
+function AlertBasisToggle({ basis, onChange }: { basis: AlertBasis; onChange: (b: AlertBasis) => void }) {
+  return (
+    <div className="flex flex-wrap gap-3 text-xs mb-3">
+      {(["restant", "total"] as AlertBasis[]).map((b) => (
+        <label key={b} className="flex items-center gap-1.5 cursor-pointer">
+          <input type="checkbox" checked={basis === b} onChange={() => onChange(b)} className="h-4 w-4 accent-primary" />
+          {b === "restant" ? "Basé sur le stock restant" : "Basé sur le stock total"}
+        </label>
+      ))}
+    </div>
+  );
+}
 
 // --- Persistance partagée (Supabase) du marquage "Commande passée" ---
 async function fetchOrderPlaced(): Promise<Record<string, string>> {
@@ -171,9 +199,13 @@ export function StockOutAlerts() {
   const { data: levels, loading } = useStockLevels();
   const { state: placed, mark, unmark } = useOrderPlaced();
   const isAdmin = true; // Marquage "Commande passée" ouvert à tous les PDV
+  const [basis, setBasis] = useAlertBasis();
+  const { map: mep } = useMiseEnPlace();
   if (loading || !levels) return null;
-  const outOfStock = visibleProductRows(levels).filter((l) => stockCategories.matches(l.productId, l.category) && l.stockRestant <= 0 && !isExcludedFromRupture(l.productName));
-  if (outOfStock.length === 0) return null;
+  const outOfStock = visibleProductRows(levels)
+    .map((l) => ({ ...l, stockRestant: basis === "total" ? l.stockRestant + (mep[l.productId] || 0) : l.stockRestant }))
+    .filter((l) => stockCategories.matches(l.productId, l.category) && l.stockRestant <= 0 && !isExcludedFromRupture(l.productName));
+  if (outOfStock.length === 0) return <AlertBasisToggle basis={basis} onChange={setBasis} />;
 
   return (
     <div className="bg-destructive/5 border border-destructive/30 rounded-xl p-4 animate-fade-in">
@@ -183,6 +215,7 @@ export function StockOutAlerts() {
           Rupture de Stock ({outOfStock.length}) — Merci de passer votre commande
         </h3>
       </div>
+      <AlertBasisToggle basis={basis} onChange={setBasis} />
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         {outOfStock.map((l) => (
           <div
@@ -253,13 +286,17 @@ export function LowStockAlerts() {
     return () => { active = false; supabase.removeChannel(ch); };
   }, []);
 
+  const [basis, setBasis] = useAlertBasis();
+  const { map: mep } = useMiseEnPlace();
   if (loading || !levels) return null;
-  const low = visibleProductRows(levels).filter((l) => {
+  const low = visibleProductRows(levels)
+    .map((l) => ({ ...l, stockRestant: basis === "total" ? l.stockRestant + (mep[l.productId] || 0) : l.stockRestant }))
+    .filter((l) => {
     if (!stockCategories.matches(l.productId, l.category)) return false;
     const min = minStocks[l.productId] || 0;
     return min > 0 && l.stockRestant > 0 && l.stockRestant <= min;
   });
-  if (low.length === 0) return null;
+  if (low.length === 0) return <AlertBasisToggle basis={basis} onChange={setBasis} />;
 
   return (
     <div className="bg-amber-500/5 border border-amber-500/30 rounded-xl p-4 animate-fade-in">
@@ -269,6 +306,7 @@ export function LowStockAlerts() {
           Stock minimum atteint ({low.length}) — Anticiper la commande
         </h3>
       </div>
+      <AlertBasisToggle basis={basis} onChange={setBasis} />
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         {low.map((l) => {
           const min = minStocks[l.productId] || 0;
@@ -285,7 +323,7 @@ export function LowStockAlerts() {
                   </p>
                 </div>
                 <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-400 whitespace-nowrap flex-shrink-0">
-                  Restant: {l.stockRestant}
+                  {basis === "total" ? "Total" : "Restant"}: {l.stockRestant}
                 </span>
               </div>
               <div className="flex justify-end">
