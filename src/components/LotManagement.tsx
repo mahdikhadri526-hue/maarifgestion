@@ -14,6 +14,28 @@ import { getAutocontrols, AutocontrolEntry } from "@/lib/autocontrolData";
 import { supabase } from "@/lib/db";
 import { useStockCategories } from "@/hooks/useStockCategories";
 import { useMiseEnPlace } from "@/components/MiseEnPlaceCell";
+import { weekStartOf, inventoryDayOfWeek } from "@/lib/miseEnPlaceData";
+
+const ALERT_DAY_KEY = "stock-alert-day";
+const isoLocal = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+function useAlertDay(): [string, (d: string) => void] {
+  const read = () => (typeof localStorage !== "undefined" && localStorage.getItem(ALERT_DAY_KEY)) || isoLocal(new Date());
+  const [day, setDay] = useState<string>(read);
+  useEffect(() => {
+    const h = () => setDay(read());
+    window.addEventListener("stock-alert-day", h);
+    return () => window.removeEventListener("stock-alert-day", h);
+  }, []);
+  const update = (d: string) => { if (!d) return; localStorage.setItem(ALERT_DAY_KEY, d); window.dispatchEvent(new Event("stock-alert-day")); };
+  return [day, update];
+}
+/** Stock mise en place saisi pour le jour choisi (même lecture que Stock restant en filtre Jour). */
+function useDayMep(day: string) {
+  const week = weekStartOf(new Date(`${day}T00:00:00`));
+  const inv = isoLocal(inventoryDayOfWeek(week));
+  const fallback = day === inv && day !== week ? week : undefined;
+  return useMiseEnPlace(day, day, fallback).map;
+}
 
 const ALERT_BASIS_KEY = "stock-alert-basis";
 type AlertBasis = "restant" | "total";
@@ -30,6 +52,7 @@ function useAlertBasis(): [AlertBasis, (b: AlertBasis) => void] {
 }
 
 function AlertBasisToggle({ basis, onChange }: { basis: AlertBasis; onChange: (b: AlertBasis) => void }) {
+  const [day, setDay] = useAlertDay();
   return (
     <div className="flex flex-wrap gap-3 text-xs mb-3">
       {(["restant", "total"] as AlertBasis[]).map((b) => (
@@ -38,6 +61,12 @@ function AlertBasisToggle({ basis, onChange }: { basis: AlertBasis; onChange: (b
           {b === "restant" ? "Basé sur le stock restant" : "Basé sur le stock total"}
         </label>
       ))}
+      {basis === "total" && (
+        <label className="flex items-center gap-1.5">
+          Mise en place du
+          <input type="date" value={day} onChange={(e) => setDay(e.target.value)} className="h-7 rounded border px-1 text-xs" />
+        </label>
+      )}
     </div>
   );
 }
@@ -200,7 +229,8 @@ export function StockOutAlerts() {
   const { state: placed, mark, unmark } = useOrderPlaced();
   const isAdmin = true; // Marquage "Commande passée" ouvert à tous les PDV
   const [basis, setBasis] = useAlertBasis();
-  const { map: mep } = useMiseEnPlace();
+  const [alertDay] = useAlertDay();
+  const mep = useDayMep(alertDay);
   if (loading || !levels) return null;
   const outOfStock = visibleProductRows(levels)
     .map((l) => ({ ...l, stockRestant: basis === "total" ? l.stockRestant + (mep[l.productId] || 0) : l.stockRestant }))
@@ -287,7 +317,8 @@ export function LowStockAlerts() {
   }, []);
 
   const [basis, setBasis] = useAlertBasis();
-  const { map: mep } = useMiseEnPlace();
+  const [alertDay] = useAlertDay();
+  const mep = useDayMep(alertDay);
   if (loading || !levels) return null;
   const low = visibleProductRows(levels)
     .map((l) => ({ ...l, stockRestant: basis === "total" ? l.stockRestant + (mep[l.productId] || 0) : l.stockRestant }))

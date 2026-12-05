@@ -231,7 +231,7 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
 
   // Le stock restant courant est la vue principale : elle utilise directement
   // les agrégats rapides. Les commandes conservent leur filtre mensuel.
-  const [mode, setMode] = useState<FilterMode>(variant === "stock" ? "all" : "month");
+  const [mode, setMode] = useState<FilterMode>(variant === "stock" ? "day" : "month");
   const [day, setDay] = useState<string>(todayISO());
   const [month, setMonth] = useState<string>(currentMonthISO());
   const [start, setStart] = useState<string>("");
@@ -1680,9 +1680,6 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
         {/* Filtres par date */}
         <div className="mt-3 flex flex-col gap-2">
           <div className="flex flex-wrap gap-2">
-            {variant !== "order" && (
-              <Button size="sm" variant={mode === "all" ? "default" : "outline"} onClick={() => setMode("all")}>Tout</Button>
-            )}
             <Button size="sm" variant={mode === "day" ? "default" : "outline"} onClick={() => setMode("day")}>Jour</Button>
             <Button size="sm" variant={mode === "month" ? "default" : "outline"} onClick={() => setMode("month")}>Mois</Button>
             <Button size="sm" variant={mode === "period" ? "default" : "outline"} onClick={() => setMode("period")}>Période</Button>
