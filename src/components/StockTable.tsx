@@ -57,7 +57,7 @@ import { supabase } from "@/lib/db";
 import { cn, formatDateFR } from "@/lib/utils";
 import { stockReferenceQuantity, sumStockReferenceSources } from "@/lib/stockReference";
 import { dailyMepValues, emballageMepTotal, mepPiecesFromGrams } from "@/lib/emballageMep";
-import { sortiesTotalFromBalance, stockTotalFromRemaining, loadPreviousStockTotals } from "@/lib/stockInitialTotal";
+import { sortiesTotalFromBalance, stockTotalFromRemaining, loadPreviousStockTotals, stockCarryPeriodForFilter } from "@/lib/stockInitialTotal";
 import { downloadStructuredPdf } from "@/lib/printExport";
 import { WEEKLY_FRUIT_ARTICLES as FRUIT_ARTICLES, WEEKLY_NETTOYANT_ARTICLES as NETTOYANT_ARTICLES, WEEKLY_ALL_ARTICLES as ALL_WEEKLY_ARTICLES } from "@/lib/weeklyArticles";
 import { applyWeeklyArticleSettings, isWeeklyArticleVisible, type WeeklyCategory } from "@/lib/weeklyArticleSettings";
@@ -349,7 +349,7 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
       [AMANDES_AGG_ID]: [AMANDES_WEEKLY_ARTICLE],
       [SIROP_AGG_ID]: [SIROP_CARAMEL_WEEKLY_ARTICLE],
       ...Object.fromEntries([...TARTE_ARTICLES, ...FRUIT_ARTICLES, ...NETTOYANT_ARTICLES, ...GLACE_ARTICLES].map(article => [stockRecipeIngredientId(article), [article]])),
-      }, mode === "day" ? "day" : "month", openings);
+      }, stockCarryPeriodForFilter(mode), openings);
       if (!cancelled) setPreviousStockTotals(values);
     })
       .catch(() => { if (!cancelled) toast.error("Impossible de lire le dernier stock total précédent"); })

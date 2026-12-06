@@ -9,6 +9,11 @@ import { loadStockTotalOpenings, type StockTotalOpening } from "@/lib/stockTotal
 export type StockCount = { product_id: string; quantity: number; week_start: string; entry_date?: string | null };
 export type StockCarryPeriod = "day" | "month";
 
+/** Custom ranges start from the preceding day's total, not a monthly carry. */
+export function stockCarryPeriodForFilter(mode: "all" | "day" | "month" | "period"): StockCarryPeriod {
+  return mode === "month" ? "month" : "day";
+}
+
 /** Total columns only; no writes or changes to ordinary remaining stock. */
 export function calculateStockTotals(initialTotal: number | undefined, purchases: number, outputs: number, miseEnPlace: number) {
   const stockTotal = initialTotal === undefined

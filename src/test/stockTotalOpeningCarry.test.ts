@@ -16,7 +16,7 @@ vi.mock("@/lib/stockData", () => ({
   movementFlow: (row: { type: string }, qty: number) => ({ e: row.type === "entree" ? qty : 0, s: row.type === "sortie" ? qty : 0 }),
   getGlaceAggregateForRange: fixtures.glace, getToppingsBreakdown: fixtures.toppings,
 }));
-import { loadPreviousStockTotals, calculateStockTotals, chainWeeklyStockTotals } from "@/lib/stockInitialTotal";
+import { loadPreviousStockTotals, calculateStockTotals, chainWeeklyStockTotals, stockCarryPeriodForFilter, sortiesTotalFromBalance, stockTotalFromRemaining } from "@/lib/stockInitialTotal";
 const opening = { product_id: "ali-1", category: "alimentaire" as const, opening_date: "2026-11-22", quantity: 100, performed_by: "Ali" };
 
 describe("Dated total-stock opening carry-forward", () => {
@@ -59,6 +59,24 @@ describe("Dated total-stock opening carry-forward", () => {
   });
   it("keeps periods preceding the operation unchanged", async () => {
     expect((await loadPreviousStockTotals("2026-11-21", {}, "day", [opening]))["ali-1"]).toBe(7);
+  });
+  it("returns the same 90 outputs for Jour 06/12 and Période 06/12–06/12", async () => {
+    fixtures.initial = { "ali-1": 100 };
+    fixtures.movements = [];
+    fixtures.counts = [
+      { product_id: "ali-1", week_start: "2026-12-01", entry_date: "2026-12-01", quantity: 5 },
+      { product_id: "ali-1", week_start: "2026-12-02", entry_date: "2026-12-02", quantity: 10 },
+      { product_id: "ali-1", week_start: "2026-12-05", entry_date: "2026-12-05", quantity: 100 },
+      { product_id: "ali-1", week_start: "2026-12-06", entry_date: "2026-12-06", quantity: 10 },
+    ];
+    const decemberOpening = { ...opening, opening_date: "2026-12-01", quantity: 120 };
+    for (const mode of ["day", "period"] as const) {
+      const totals = await loadPreviousStockTotals("2026-12-06", {}, stockCarryPeriodForFilter(mode), [decemberOpening]);
+      expect(totals["ali-1"]).toBe(200);
+      const finalTotal = stockTotalFromRemaining(100, 10);
+      expect(sortiesTotalFromBalance(totals["ali-1"], 0, finalTotal, 0, 10)).toBe(90);
+    }
+    expect(stockCarryPeriodForFilter("month")).toBe("month");
   });
   it("carries the new initial total into the next month using only post-opening data", async () => {
     expect((await loadPreviousStockTotals("2026-12-01", {}, "month", [opening]))["ali-1"]).toBe(108);
