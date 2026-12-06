@@ -88,7 +88,12 @@ export function chainWeeklyStockTotals(
   opening?: Pick<StockTotalOpening, "opening_date" | "quantity">,
 ) {
   // Normalize before filtering: the next day's count closes the previous day's outputs.
-  const activeOpening = opening && opening.opening_date <= periodStart ? opening : undefined;
+  const candidateOpening = opening && opening.opening_date <= periodStart ? opening : undefined;
+  const activeOpening = candidateOpening && period === "day" && counts.some(row => {
+    if (row.product_id !== productId || row.week_start === "2000-01-03") return false;
+    const date = mepRowDate(row);
+    return date > candidateOpening.opening_date && date < periodStart;
+  }) ? undefined : candidateOpening;
   const included = (date: string) => date < periodStart && (!activeOpening || date >= activeOpening.opening_date);
   const daily = buildWeeklyDailyStocks(records, articles).filter(row => included(row.date));
   const meps = counts.filter(row => row.product_id === productId && row.week_start !== "2000-01-03")
@@ -138,7 +143,15 @@ export async function loadPreviousStockTotals(periodStart: string, weeklyGroups:
       : id === "__the_aromatise_agg__" ? products.filter(product => /tchaba/i.test(product.name)).map(product => product.id)
       : id === "__sirop_agg__" ? ["ali-9"] : [id];
     const articles = weeklyGroups[id];
-    const opening = openingById.get(id);
+    const savedOpening = openingById.get(id);
+    // Après un nouveau comptage quotidien, le total physiquement constaté
+    // (Stock restant + MEP) devient la référence : l'ancienne ouverture ne doit
+    // pas réapparaître dans le report du lendemain.
+    const opening = savedOpening && period === "day" && counts.some(row => {
+      if (row.product_id !== id || row.week_start === "2000-01-03") return false;
+      const date = mepRowDate(row);
+      return date > savedOpening.opening_date && date < periodStart;
+    }) ? undefined : savedOpening;
     if (articles) {
       const combined = id === "__sirop_agg__";
       const previousTotal = chainWeeklyStockTotals(weekly, articles, periodStart, counts, id,

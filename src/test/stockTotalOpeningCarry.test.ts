@@ -22,6 +22,7 @@ const opening = { product_id: "ali-1", category: "alimentaire" as const, opening
 describe("Dated total-stock opening carry-forward", () => {
   beforeEach(() => {
     fixtures.products = [{ id: "ali-1", name: "Café" }];
+    fixtures.initial = { "ali-1": 7 };
     fixtures.counts = [];
     fixtures.weekly = [];
     fixtures.movements = [
@@ -42,6 +43,19 @@ describe("Dated total-stock opening carry-forward", () => {
   });
   it("carries the corrected total into the next day rather than replaying old negative balances", async () => {
     expect((await loadPreviousStockTotals("2026-11-23", {}, "day", [opening]))["ali-1"]).toBe(111);
+  });
+  it("reprend le stock total réellement compté la veille après une ouverture", async () => {
+    fixtures.initial = { "ali-1": 100 };
+    fixtures.movements = [];
+    fixtures.counts = [
+      { product_id: "ali-1", week_start: "2026-12-01", entry_date: "2026-12-01", quantity: 5 },
+      { product_id: "ali-1", week_start: "2026-12-02", entry_date: "2026-12-02", quantity: 10 },
+      { product_id: "ali-1", week_start: "2026-12-05", entry_date: "2026-12-05", quantity: 100 },
+    ];
+    const decemberOpening = { ...opening, opening_date: "2026-12-01", quantity: 120 };
+    // Le 05/12 : Stock restant 100 + MEP 100 = Stock total 200.
+    // Le 06/12 doit reprendre 200, sans les 15 kg d'écart de l'ancienne ouverture.
+    expect((await loadPreviousStockTotals("2026-12-06", {}, "day", [decemberOpening]))["ali-1"]).toBe(200);
   });
   it("keeps periods preceding the operation unchanged", async () => {
     expect((await loadPreviousStockTotals("2026-11-21", {}, "day", [opening]))["ali-1"]).toBe(7);
