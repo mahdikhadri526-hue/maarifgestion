@@ -68,10 +68,12 @@ function computeMaterialStockActuals(
     row.stockRestant = roundStockQuantity(row.stockInitial + row.entrees - row.sorties);
   }
   /** Sorties total = stock initial total + entrées − stock total, same rule as Stock restant. */
+  const weeklyIds = new Set<string>();
   const balance = (id: string, outputs: number, miseEnPlace: number) => {
     const row = totals[id];
     if (!row) return roundStockQuantity((Number(outputs) || 0) - (Number(miseEnPlace) || 0));
-    return sortiesTotalFromBalance(initialTotals[id], row.entrees,
+    // Suivi hebdo : SI total = Stock initial, comme dans Stock restant.
+    return sortiesTotalFromBalance(weeklyIds.has(id) ? row.stockInitial : initialTotals[id], row.entrees,
       stockTotalFromRemaining(row.stockRestant, miseEnPlace), outputs, miseEnPlace);
   };
   const actuals: Record<string, MaterialActual> = {};
@@ -104,6 +106,7 @@ function computeMaterialStockActuals(
   for (const level of levels) add(level.productId, level.productName, level.category, totals[level.productId].sorties, level.unit);
   for (const row of stockRecipePeriodTotals(weeklyRows, start, end)) {
     totals[row.id] = row;
+    weeklyIds.add(row.id);
     // These are already the native quantities displayed by the Stock restant article rows.
     const ref = refs.get(row.id);
     const nativeUnit = stockUnits[row.id] ?? (row.group === "Crème fraîche" ? "kg" : "STOCK");
