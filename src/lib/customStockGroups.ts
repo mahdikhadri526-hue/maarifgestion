@@ -4,7 +4,7 @@ import { getStockLevels, getMovements, getInitialStocks, getProductUnits, getPro
 import { buildWeeklyAggregateTotals, type WeeklyTrackingOrderRecord } from "@/lib/stockWeeklyAggregates";
 import { stockRecipeIngredients, getStockRecipeAggregates } from "@/lib/stockRecipeIngredients";
 import { WEEKLY_ALL_ARTICLES } from "@/lib/weeklyArticles";
-import { calculateStockTotals, stockTotalFromRemaining } from "@/lib/stockInitialTotal";
+import { sortiesTotalFromBalance, stockTotalFromRemaining } from "@/lib/stockInitialTotal";
 import { stockReferenceQuantity, sumStockReferenceSources } from "@/lib/stockReference";
 import type { MaterialActual } from "@/lib/materialVariance";
 import type { MaterialActualDetail, MaterialActualLine } from "@/lib/materialStockActuals";
@@ -43,7 +43,7 @@ export function combineStockSources(ids: string[], sources: GroupSource[], mep: 
   };
   const completePrevious = rows.every(row => previous[row.id] !== undefined);
   return { unit, rows, stockInitial: sum(row => row.stockInitial), entrees: sum(row => row.entrees), sorties: sum(row => row.sorties), stockRestant: sum(row => row.stockRestant),
-    miseEnPlace: sum(row => mep[row.id] ?? 0), sortiesTotal: sum(row => calculateStockTotals(previous[row.id], row.entrees, row.sorties, mep[row.id] ?? 0).sortiesTotal),
+    miseEnPlace: sum(row => mep[row.id] ?? 0), sortiesTotal: sum(row => sortiesTotalFromBalance(previous[row.id], row.entrees, stockTotalFromRemaining(row.stockRestant, mep[row.id] ?? 0), row.sorties, mep[row.id] ?? 0)),
     initialTotal: completePrevious ? sum(row => previous[row.id]) : undefined,
     stockTotal: sum(row => stockTotalFromRemaining(row.stockRestant, mep[row.id] ?? 0)) };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/db", () => ({ supabase: {} }));
-import { calculateStockTotals, sumPreviousCounts, chainWeeklyStockTotals } from "@/lib/stockInitialTotal";
+import { calculateStockTotals, sortiesTotalFromBalance, sumPreviousCounts, chainWeeklyStockTotals } from "@/lib/stockInitialTotal";
 import { stockReferenceQuantity } from "@/lib/stockReference";
 
 describe("Previous stock counting presentation", () => {
@@ -44,6 +44,21 @@ describe("Stock remaining total columns", () => {
     expect(totals.stockTotal).toBe(20);
     expect(stockReferenceQuantity(totals.sortiesTotal, "0.116")).toBe(3.48);
     expect(stockReferenceQuantity(totals.stockTotal ?? 0, "0.116")).toBe(2.32);
+  });
+});
+
+describe("Sorties total equals stock initial total plus entries minus stock total", () => {
+  it("subtracts the displayed stock total from stock initial total plus entries", () => {
+    expect(sortiesTotalFromBalance(100, 20, 95)).toBe(25);
+    expect(sortiesTotalFromBalance(10, 5, 10)).toBe(5);
+  });
+  it("follows the stock total built from stock remaining plus mise en place", () => {
+    const stockTotal = stockTotalFromRemaining(9, 2);
+    expect(sortiesTotalFromBalance(12, 4, stockTotal)).toBe(5);
+  });
+  it("keeps the old arithmetic instead of inventing a value when the initial total is unknown", () => {
+    expect(sortiesTotalFromBalance(undefined, 20, undefined, 40, 10)).toBe(30);
+    expect(sortiesTotalFromBalance(100, 20, undefined, 40, 10)).toBe(30);
   });
 });
 import { chainDailyStockTotals } from "@/lib/stockInitialTotal";

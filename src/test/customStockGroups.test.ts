@@ -25,6 +25,10 @@ describe("Custom stock groups preserve source calculations", () => {
   it("sums signed source outputs and source totals independently", () => {
     expect(combineStockSources(["a", "b"], sources, { a: 10 }, { a: 7, b: 5 })).toMatchObject({ miseEnPlace: 10, sortiesTotal: 0, initialTotal: 12, stockTotal: 11 });
   });
+  it("takes sorties total from stock initial total plus entries minus stock total", () => {
+    expect(combineStockSources(["a"], sources, { a: 1 }, { a: 20 })).toMatchObject({ stockTotal: 0, sortiesTotal: 20 });
+    expect(combineStockSources(["a"], sources, { a: 1 })).toMatchObject({ stockTotal: 0, sortiesTotal: 7 });
+  });
   it("does not invent an unavailable previous stock total", () => {
     expect(combineStockSources(["a", "b"], sources, {}, { a: 7 }).stockTotal).toBeUndefined();
   });
