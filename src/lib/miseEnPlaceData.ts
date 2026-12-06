@@ -123,14 +123,26 @@ export async function setMiseEnPlaceStockForWeek(productId: string, quantity: nu
  * donc le Stock total d'une période est celui de son dernier jour (borné à
  * aujourd'hui), comme en filtre Jour. Les saisies ne sont jamais additionnées.
  */
-export function mepClosingDate(end: string, today = new Date()): string {
+export function mepClosingDate(end: string, today = new Date(), latestEntryDate?: string | null): string {
   const t = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-  return end > t ? t : end;
+  if (end <= t) return end;
+  // Une saisie déjà faite après aujourd'hui (jusqu'à la fin de période) reste
+  // la clôture, comme en filtre Jour sur ce même jour.
+  return latestEntryDate && latestEntryDate > t ? (latestEntryDate > end ? end : latestEntryDate) : t;
 }
 
 export async function getMiseEnPlaceClosingForPeriod(end: string): Promise<Record<string, number>> {
-  const day = mepClosingDate(end);
-  return getMiseEnPlaceTotalsForPeriod(day, day);
+  const pdvId = requireCurrentPdvId();
+  const { data, error } = await (supabase as any)
+    .from("mise_en_place_stocks")
+    .select("product_id, quantity, week_start, entry_date")
+    .eq("pdv_id", pdvId)
+    .neq("week_start", SINGLE_WEEK);
+  if (error) throw error;
+  const rows = (data || []) as { product_id: string; quantity: number; week_start: string; entry_date?: string | null }[];
+  const latest = rows.map(mepRowDate).filter(date => date <= end).sort().pop() ?? null;
+  const day = mepClosingDate(end, new Date(), latest);
+  return mepTotalsFromRows(rows, day, day);
 }
 
 export async function getMiseEnPlaceTotalsForPeriod(start: string | null, end: string | null): Promise<Record<string, number>> {
