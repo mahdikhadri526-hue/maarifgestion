@@ -61,10 +61,11 @@ export function sumGroupReferenceColumn(
 export function customGroupMaterialActual(
   group: CustomStockGroup, sources: GroupSource[], mep: Record<string, number>,
   references: Record<string, { conversion: string; unitRef: string }>,
+  previous: Record<string, number> = {},
 ): MaterialActual {
   const rows = [...new Set(group.source_ids)].map(id => sources.find(row => row.id === id)).filter((row): row is GroupSource => !!row);
   const quantities = Object.fromEntries(rows.map(row => [
-    row.id, combineStockSources([row.id], sources, mep).sortiesTotal,
+    row.id, combineStockSources([row.id], sources, mep, previous).sortiesTotal,
   ]));
   const reference = sumGroupReferenceColumn(group.source_ids, quantities, references, references[groupIngredientId(group)]);
   return {
@@ -78,12 +79,13 @@ export function customGroupMaterialActual(
 export function customGroupMaterialActualDetail(
   group: CustomStockGroup, sources: GroupSource[], mep: Record<string, number>,
   references: Record<string, { conversion: string; unitRef: string }>,
+  previous: Record<string, number> = {},
 ): MaterialActualDetail {
   const sameNativeUnit = group.source_ids.every(id => normalizedGroupUnit(sources.find(row => row.id === id)?.unit ?? "") === normalizedGroupUnit(sources.find(row => row.id === group.source_ids[0])?.unit ?? ""));
-  const total = combineStockSources(group.source_ids, sources, mep, {}, sameNativeUnit ? undefined : references, references[groupIngredientId(group)]);
+  const total = combineStockSources(group.source_ids, sources, mep, previous, sameNativeUnit ? undefined : references, references[groupIngredientId(group)]);
   const groupReference = references[groupIngredientId(group)];
   const lines: MaterialActualLine[] = total.rows.map(row => {
-    const sortiesTotal = combineStockSources([row.id], sources, mep).sortiesTotal;
+    const sortiesTotal = combineStockSources([row.id], sources, mep, previous).sortiesTotal;
     const own = references[row.id];
     const ref = own?.unitRef.trim() && own.conversion.trim() ? own : groupReference?.unitRef.trim() && groupReference.conversion.trim() ? groupReference : own;
     const converted = ref?.unitRef.trim() ? stockReferenceQuantity(sortiesTotal, ref.conversion) : null;

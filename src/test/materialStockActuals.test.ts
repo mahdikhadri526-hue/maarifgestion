@@ -25,8 +25,14 @@ describe("Material stock output coverage", () => {
     const actuals = buildMaterialStockActuals([level("pdv-only")], [movement("pdv-only", 12), movement("pdv-only", 90, "2026-10-31")], "2026-11-01", "2026-11-13", [reference("pdv-only")], {}, [], {});
     expect(actuals["pdv-only"].quantity).toBe(12);
   });
-  it("shows stock outputs without a linked current recipe, without inventing theoretical usage", () => {
-    const result = computeMaterialVariance([], [], {}, { missing: { name: "Matière", category: "alimentaire", quantity: 12, unit: "pièce" } });
+  it("takes the real usage from stock initial total plus entries minus stock total", () => {
+    const overrides = { cacao: { stockInitial: 100, entrees: 20, sorties: 30, stockRestant: 90 } };
+    const withInitialTotal = buildMaterialStockActuals([level("cacao")], [], "2026-11-01", "2026-11-13", [reference("cacao")], { cacao: 5 }, [], overrides, {}, { cacao: 120 });
+    expect(withInitialTotal.cacao.quantity).toBe(45);
+    const withoutInitialTotal = buildMaterialStockActuals([level("cacao")], [], "2026-11-01", "2026-11-13", [reference("cacao")], { cacao: 5 }, [], overrides);
+    expect(withoutInitialTotal.cacao.quantity).toBe(25);
+  });
+  it("shows stock outputs without a linked current recipe, without inventing theoretical usage", () => {    const result = computeMaterialVariance([], [], {}, { missing: { name: "Matière", category: "alimentaire", quantity: 12, unit: "pièce" } });
     expect(result).toHaveLength(1);
     expect(result[0].actual).toBe(12);
     expect(result[0].theoretical).toBeNull();

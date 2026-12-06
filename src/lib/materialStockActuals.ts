@@ -1,5 +1,6 @@
 import { stockReferenceQuantity, sumStockReferenceSources } from "@/lib/stockReference";
 import { roundStockQuantity, movementFlow, type StockLevel, type StockMovement } from "@/lib/stockData";
+import { sortiesTotalFromBalance, stockTotalFromRemaining } from "@/lib/stockTotalFormulas";
 import { buildWeeklyAggregateTotals, MACARON_AGG_ID, MACARON_ARTICLES, AMANDES_AGG_ID, AMANDES_WEEKLY_ARTICLE, SIROP_AGG_ID, SIROP_CARAMEL_WEEKLY_ARTICLE, SIROP_CHOCOLAT_ALI_ID, type WeeklyTrackingOrderRecord } from "@/lib/stockWeeklyAggregates";
 import { getStockRecipeAggregates, stockRecipePeriodTotals } from "@/lib/stockRecipeIngredients";
 import type { MaterialActual } from "@/lib/materialVariance";
@@ -30,11 +31,15 @@ export interface MaterialActualDetail {
   conversionMissing: boolean;
 }
 
+const EMPTY_TOTALS: MaterialStockTotals = { stockInitial: 0, entrees: 0, sorties: 0, stockRestant: 0 };
+
 function computeMaterialStockActuals(
   levels: StockLevel[], movements: StockMovement[], start: string, end: string,
   references: MaterialStockReference[], mep: Record<string, number>, weeklyRows: WeeklyTrackingOrderRecord[],
   overrides: Record<string, MaterialStockTotals>,
   stockUnits: Record<string, string> = {},
+  initialTotals: Record<string, number> = {},
+  initialStocks: Record<string, number> = {},
 ): { actuals: Record<string, MaterialActual>; details: Record<string, MaterialActualDetail> } {
   const refs = new Map(references.map(row => [row.product_id, row]));
   const totals: Record<string, MaterialStockTotals> = {};
@@ -47,12 +52,30 @@ function computeMaterialStockActuals(
     { const f = movementFlow(movement, quantity); row.entrees += f.e; row.sorties += f.s; }
   }
   Object.assign(totals, overrides);
+  // Ordinary products keep their own stock initial, so the period stock restant
+  // matches the one displayed by Stock restant and the sorties total balance.
+  const overridden = new Set(Object.keys(overrides));
+  for (const level of levels) {
+    const row = totals[level.productId];
+    if (!row || overridden.has(level.productId)) continue;
+    if (!row.stockInitial && !row.stockRestant) {
+      row.stockInitial = Number(initialStocks[level.productId]) || 0;
+      row.stockRestant = roundStockQuantity(row.stockInitial + row.entrees - row.sorties);
+    }
+  }
+  /** Sorties total = stock initial total + entrées − stock total, same rule as Stock restant. */
+  const balance = (id: string, outputs: number, miseEnPlace: number) => {
+    const row = totals[id];
+    if (!row) return roundStockQuantity((Number(outputs) || 0) - (Number(miseEnPlace) || 0));
+    return sortiesTotalFromBalance(initialTotals[id], row.entrees,
+      stockTotalFromRemaining(row.stockRestant, miseEnPlace), outputs, miseEnPlace);
+  };
   const actuals: Record<string, MaterialActual> = {};
   const details: Record<string, MaterialActualDetail> = {};
   const add = (id: string, name: string, category: string, outputs: number, nativeUnit: string,
-    sources?: { name: string; sorties: number }[]) => {
+    sources?: { name: string; sorties: number; id?: string }[]) => {
     const miseEnPlace = mep[id] ?? 0;
-    const quantity = roundStockQuantity(outputs - miseEnPlace);
+    const quantity = balance(id, outputs, miseEnPlace);
     const ref = refs.get(id);
     const converted = stockReferenceQuantity(quantity, ref?.conversion ?? "");
     actuals[id] = { name, category, quantity: converted ?? quantity,
@@ -62,7 +85,9 @@ function computeMaterialStockActuals(
       name: source.name,
       sorties: roundStockQuantity(source.sorties),
       miseEnPlace: index === 0 ? miseEnPlace : 0,
-      sortiesTotal: roundStockQuantity(source.sorties - (index === 0 ? miseEnPlace : 0)),
+      sortiesTotal: source.id
+        ? balance(source.id, source.sorties, mep[source.id] ?? 0)
+        : roundStockQuantity(source.sorties - (index === 0 ? miseEnPlace : 0)),
       nativeUnit,
       conversion: "",
       converted: null,
@@ -81,7 +106,7 @@ function computeMaterialStockActuals(
     if (ref) add(row.id, row.name, row.category, row.sorties, nativeUnit);
     else {
       const miseEnPlace = mep[row.id] ?? 0;
-      const sortiesTotal = roundStockQuantity(row.sorties - miseEnPlace);
+      const sortiesTotal = balance(row.id, row.sorties, miseEnPlace);
       actuals[row.id] = { name: row.name, category: row.category, quantity: sortiesTotal,
         unit: nativeUnit };
       details[row.id] = { lines: [{ name: row.name, sorties: row.sorties, miseEnPlace, sortiesTotal, nativeUnit, conversion: "", converted: null, unitRef: nativeUnit }],
@@ -92,13 +117,13 @@ function computeMaterialStockActuals(
     const nativeUnit = levels.find(row => aggregate.sourceIds.includes(row.productId))?.unit ?? "STOCK";
     const sources = aggregate.sourceIds.map(id => {
       const level = levels.find(row => row.productId === id);
-      return { name: level?.productName ?? id, sorties: totals[id]?.sorties ?? 0 };
+      return { id, name: level?.productName ?? id, sorties: totals[id]?.sorties ?? 0 };
     });
     add(aggregate.id, aggregate.name, aggregate.category, sources.reduce((sum, source) => sum + source.sorties, 0), nativeUnit, sources);
     const ids = aggregate.sourceIds.filter(id => levels.some(row => row.productId === id));
     if (ids.length) {
       const referenceMap = Object.fromEntries(references.map(row => [row.product_id, { conversion: row.conversion, unitRef: row.unit_ref }]));
-      const quantities = Object.fromEntries(ids.map(id => [id, roundStockQuantity((totals[id]?.sorties ?? 0) - (mep[id] ?? 0))]));
+      const quantities = Object.fromEntries(ids.map(id => [id, balance(id, totals[id]?.sorties ?? 0, mep[id] ?? 0)]));
       const value = sumStockReferenceSources(ids, quantities, referenceMap, referenceMap[aggregate.id]);
       actuals[aggregate.id] = { name: aggregate.name, category: aggregate.category, quantity: value?.quantity ?? null,
         unit: value?.unit ?? "", conversionMissing: value === null };
@@ -115,10 +140,22 @@ function computeMaterialStockActuals(
     }
   }
   const weekly = (articles: readonly string[]) => buildWeeklyAggregateTotals(weeklyRows, articles, date => date >= start && date <= end, false, false, start);
-  add(MACARON_AGG_ID, "MACARON (tous parfums)", "alimentaire", weekly(MACARON_ARTICLES).sorties, "PIECE");
-  add(AMANDES_AGG_ID, "Amandes caramélisées", "alimentaire", weekly([AMANDES_WEEKLY_ARTICLE]).sorties, "kg");
-  add(SIROP_AGG_ID, "Sirop caramel/chocolat", "alimentaire", weekly([SIROP_CARAMEL_WEEKLY_ARTICLE]).sorties + (totals[SIROP_CHOCOLAT_ALI_ID]?.sorties ?? 0), "kg",
-    [{ name: SIROP_CARAMEL_WEEKLY_ARTICLE, sorties: weekly([SIROP_CARAMEL_WEEKLY_ARTICLE]).sorties }, { name: "Sirop chocolat", sorties: totals[SIROP_CHOCOLAT_ALI_ID]?.sorties ?? 0 }]);
+  const macaronTotals = weekly(MACARON_ARTICLES);
+  totals[MACARON_AGG_ID] = macaronTotals;
+  add(MACARON_AGG_ID, "MACARON (tous parfums)", "alimentaire", macaronTotals.sorties, "PIECE");
+  const amandesTotals = weekly([AMANDES_WEEKLY_ARTICLE]);
+  totals[AMANDES_AGG_ID] = amandesTotals;
+  add(AMANDES_AGG_ID, "Amandes caramélisées", "alimentaire", amandesTotals.sorties, "kg");
+  const siropCaramel = weekly([SIROP_CARAMEL_WEEKLY_ARTICLE]);
+  const siropChocolat = totals[SIROP_CHOCOLAT_ALI_ID] ?? EMPTY_TOTALS;
+  totals[SIROP_AGG_ID] = {
+    stockInitial: roundStockQuantity(siropCaramel.stockInitial + siropChocolat.stockInitial),
+    entrees: roundStockQuantity(siropCaramel.entrees + siropChocolat.entrees),
+    sorties: roundStockQuantity(siropCaramel.sorties + siropChocolat.sorties),
+    stockRestant: roundStockQuantity(siropCaramel.stockRestant + siropChocolat.stockRestant),
+  };
+  add(SIROP_AGG_ID, "Sirop caramel/chocolat", "alimentaire", siropCaramel.sorties + siropChocolat.sorties, "kg",
+    [{ name: SIROP_CARAMEL_WEEKLY_ARTICLE, sorties: siropCaramel.sorties }, { name: "Sirop chocolat", sorties: siropChocolat.sorties }]);
   return { actuals, details };
 }
 
@@ -128,8 +165,11 @@ export function buildMaterialStockActuals(
   references: MaterialStockReference[], mep: Record<string, number>, weeklyRows: WeeklyTrackingOrderRecord[],
   overrides: Record<string, MaterialStockTotals>,
   stockUnits: Record<string, string> = {},
+  initialTotals: Record<string, number> = {},
+  initialStocks: Record<string, number> = {},
 ): Record<string, MaterialActual> {
-  return computeMaterialStockActuals(levels, movements, start, end, references, mep, weeklyRows, overrides, stockUnits).actuals;
+  return computeMaterialStockActuals(levels, movements, start, end, references, mep, weeklyRows, overrides,
+    stockUnits, initialTotals, initialStocks).actuals;
 }
 
 /** Same calculation as buildMaterialStockActuals, plus the per-ingredient breakdown. */
@@ -138,6 +178,9 @@ export function buildMaterialActualDetails(
   references: MaterialStockReference[], mep: Record<string, number>, weeklyRows: WeeklyTrackingOrderRecord[],
   overrides: Record<string, MaterialStockTotals>,
   stockUnits: Record<string, string> = {},
+  initialTotals: Record<string, number> = {},
+  initialStocks: Record<string, number> = {},
 ): { actuals: Record<string, MaterialActual>; details: Record<string, MaterialActualDetail> } {
-  return computeMaterialStockActuals(levels, movements, start, end, references, mep, weeklyRows, overrides, stockUnits);
+  return computeMaterialStockActuals(levels, movements, start, end, references, mep, weeklyRows, overrides,
+    stockUnits, initialTotals, initialStocks);
 }

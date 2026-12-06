@@ -89,4 +89,8 @@ describe("material group actuals use Sorties total Réf., not native Sorties tot
     expect(customGroupMaterialActual(group, sources, { a: 10 }, refs).quantity).toBe(0);
     expect(customGroupMaterialActual(group, sources, { a: 11 }, refs).quantity).toBe(-2);
   });
+  it("takes the group real from stock initial total plus entries minus stock total", () => {
+    const refs = { a: { conversion: "2", unitRef: "kg" }, b: { conversion: "3", unitRef: "kg" } };
+    expect(customGroupMaterialActual(group, sources, { a: 1, b: 1 }, refs, { a: 20, b: 20 })).toMatchObject({ quantity: 88, unit: "kg" });
+  });
 });

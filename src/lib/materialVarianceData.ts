@@ -2,12 +2,14 @@ import { supabase } from "@/lib/db";
 import { fetchAllRows } from "@/lib/supabasePaginate";
 import { requireCurrentPdvId } from "@/lib/pdvStore";
 import { latestRecipeVersions } from "@/lib/recipeVersions";
-import { getMovements, getStockLevels, getProductUnits, getGlaceAggregateForRange, getToppingsBreakdown, roundStockQuantity } from "@/lib/stockData";
+import { getMovements, getStockLevels, getProductUnits, getInitialStocks, getGlaceAggregateForRange, getToppingsBreakdown, roundStockQuantity } from "@/lib/stockData";
 import { getMiseEnPlaceStocksForWeek, getMiseEnPlaceStocks, getMiseEnPlaceTotalsForPeriod, weekStartOf, inventoryDayOfWeek } from "@/lib/miseEnPlaceData";
 import { formatISODate } from "@/lib/stockWeeklyAggregates";
 import { materialSalesSection, type MaterialRecipe, type MaterialIngredient } from "@/lib/materialVariance";
 import { stockRecipeIngredients } from "@/lib/stockRecipeIngredients";
-import { MACARON_ARTICLES, SIROP_CARAMEL_WEEKLY_ARTICLE, AMANDES_WEEKLY_ARTICLE, type WeeklyTrackingOrderRecord } from "@/lib/stockWeeklyAggregates";
+import { MACARON_ARTICLES, MACARON_AGG_ID, SIROP_CARAMEL_WEEKLY_ARTICLE, SIROP_AGG_ID, AMANDES_WEEKLY_ARTICLE, AMANDES_AGG_ID, type WeeklyTrackingOrderRecord } from "@/lib/stockWeeklyAggregates";
+import { loadPreviousStockTotals } from "@/lib/stockInitialTotal";
+import { loadStockTotalOpenings } from "@/lib/stockTotalOpening";
 import { buildMaterialActualDetails, type MaterialActualDetail } from "@/lib/materialStockActuals";
 import { loadCustomStockGroups, loadGroupSources, customGroupMaterialActual, customGroupMaterialActualDetail, groupIngredientId } from "@/lib/customStockGroups";
 
@@ -36,6 +38,21 @@ export async function loadMaterialAnalysis(start: string, end: string) {
     if (week === weekStartOf() && !Object.keys(mep).length) mep = await getMiseEnPlaceStocks(true);
     if (inventoryDate < start || inventoryDate > end) mep = {};
   }
+  // Stock initial total par produit : le réel des écarts suit la même règle que
+  // la colonne Sorties total de Stock restant. Sans cette valeur, le calcul
+  // retombe sur Sorties − Mise en place au lieu d'inventer un stock initial total.
+  let initialTotals: Record<string, number> = {};
+  try {
+    const openings = await loadStockTotalOpenings();
+    initialTotals = await loadPreviousStockTotals(start, {
+      [MACARON_AGG_ID]: MACARON_ARTICLES,
+      [AMANDES_AGG_ID]: [AMANDES_WEEKLY_ARTICLE],
+      [SIROP_AGG_ID]: [SIROP_CARAMEL_WEEKLY_ARTICLE],
+      ...Object.fromEntries(stockRecipeIngredients.map(row => [row.id, [row.name]])),
+    }, "day", openings);
+  } catch { initialTotals = {}; }
+  let initialStocks: Record<string, number> = {};
+  try { initialStocks = await getInitialStocks(); } catch { initialStocks = {}; }
   // Shared stock APIs preserve the ice cream and TOPPINGS period formulas.
   const special = await Promise.all(levels.map(async product => {
     if (product.productName === "GLACE") return { id: product.productId, totals: await getGlaceAggregateForRange(start, end) };
@@ -47,7 +64,7 @@ export async function loadMaterialAnalysis(start: string, end: string) {
     return null;
   }));
   const { actuals, details: actualDetails } = buildMaterialActualDetails(levels, movements, start, end, references, mep, stockArticleRows,
-    Object.fromEntries(special.flatMap(row => row ? [[row.id, row.totals]] : [])), stockUnits);
+    Object.fromEntries(special.flatMap(row => row ? [[row.id, row.totals]] : [])), stockUnits, initialTotals, initialStocks);
   const exports = (await loadCustomStockGroups()).filter(row => row.exported);
   if (exports.length) {
     const sources = await loadGroupSources(start, end);
@@ -57,8 +74,8 @@ export async function loadMaterialAnalysis(start: string, end: string) {
       // Existing individual outputs remain untouched; only add missing references.
       if (group.source_ids.length === 1 && actuals[id]) continue;
       try {
-        actuals[id] = customGroupMaterialActual(group, sources, mep, groupReferences);
-        actualDetails[id] = customGroupMaterialActualDetail(group, sources, mep, groupReferences);
+        actuals[id] = customGroupMaterialActual(group, sources, mep, groupReferences, initialTotals);
+        actualDetails[id] = customGroupMaterialActualDetail(group, sources, mep, groupReferences, initialTotals);
       } catch {
         actuals[id] = { name: group.name, category: "alimentaire", quantity: null, unit: "", conversionMissing: true };
       }
