@@ -3,7 +3,10 @@ import { buildMaterialStockActuals } from "@/lib/materialStockActuals";
 import { computeMaterialVariance } from "@/lib/materialVariance";
 import type { StockLevel, StockMovement } from "@/lib/stockData";
 
-vi.mock("@/lib/stockData", () => ({ roundStockQuantity: (n: number) => Number(n.toFixed(2)) }));
+vi.mock("@/lib/stockData", () => ({
+  roundStockQuantity: (n: number) => Number(n.toFixed(2)),
+  movementFlow: (row: { type: string }, qty: number) => ({ e: row.type === "entree" ? qty : 0, s: row.type === "entree" ? 0 : qty }),
+}));
 const level = (id: string, name = id): StockLevel => ({ productId: id, productName: name, category: "alimentaire", conditionnement: "", unit: "PIECE", stockInitial: 0, totalEntrees: 0, totalSorties: 0, stockRestant: 0 });
 const movement = (id: string, quantity: number, date = "2026-11-02"): StockMovement => ({ id: `${id}-${date}`, productId: id, productName: id, category: "alimentaire", type: "sortie", quantity, date });
 const reference = (id: string, conversion = "1") => ({ product_id: id, conversion, unit_ref: "pièce" });

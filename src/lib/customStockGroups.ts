@@ -92,7 +92,7 @@ export function customGroupMaterialActualDetail(
     return { name: row.name, sorties: row.sorties, miseEnPlace: mep[row.id] ?? 0, sortiesTotal,
       nativeUnit: row.unit, conversion: ref?.conversion ?? "", converted, unitRef: ref?.unitRef ?? row.unit };
   });
-  const actual = customGroupMaterialActual(group, sources, mep, references);
+  const actual = customGroupMaterialActual(group, sources, mep, references, previous);
   return { lines, totalSorties: total.sortiesTotal, nativeUnit: total.unit, conversion: "",
     total: actual.quantity, unit: actual.unit, conversionMissing: actual.conversionMissing ?? false };
 }

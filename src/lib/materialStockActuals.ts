@@ -87,7 +87,7 @@ function computeMaterialStockActuals(
       miseEnPlace: index === 0 ? miseEnPlace : 0,
       sortiesTotal: source.id
         ? balance(source.id, source.sorties, mep[source.id] ?? 0)
-        : roundStockQuantity(source.sorties - (index === 0 ? miseEnPlace : 0)),
+        : sources ? roundStockQuantity(source.sorties - (index === 0 ? miseEnPlace : 0)) : quantity,
       nativeUnit,
       conversion: "",
       converted: null,

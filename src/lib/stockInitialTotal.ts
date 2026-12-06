@@ -11,10 +11,12 @@ export type StockCarryPeriod = "day" | "month";
 
 /** Total columns only; no writes or changes to ordinary remaining stock. */
 export function calculateStockTotals(initialTotal: number | undefined, purchases: number, outputs: number, miseEnPlace: number) {
-  const sortiesTotal = roundStockQuantity(outputs - miseEnPlace);
   const stockTotal = initialTotal === undefined
     ? undefined
-    : roundStockQuantity(initialTotal + purchases - Math.abs(sortiesTotal));
+    : roundStockQuantity(initialTotal + purchases - outputs + miseEnPlace);
+  const sortiesTotal = initialTotal === undefined || stockTotal === undefined
+    ? roundStockQuantity(outputs - miseEnPlace)
+    : roundStockQuantity(initialTotal + purchases - stockTotal);
   return { sortiesTotal, stockTotal };
 }
 
@@ -38,26 +40,32 @@ export function sumPreviousCounts(rows: StockCount[], periodStart: string) {
 }
 
 /**
- * Enchaîne jour par jour : stock total du jour = stock total de la veille +
- * entrées − |sorties − mise en place|, identique à la colonne Stock total
- * affichée pour chaque journée.
+ * Reporte le stock restant sans y incorporer la mise en place, puis calcule
+ * Stock total = Stock restant + Mise en place pour chaque jour ou mois.
+ * Une ouverture est déjà un stock total : sa MEP du jour d'ouverture est
+ * retirée une seule fois pour retrouver le stock restant de départ.
  */
 export function chainDailyStockTotals(
   start: number,
   moves: { date: string; type: string; qty: number; source?: string | null }[],
   meps: { date: string; qty: number }[],
   period: StockCarryPeriod = "day",
+  openingDate?: string,
 ) {
   const days = new Map<string, { e: number; s: number; m: number }>();
   const get = (date: string) => { const d = period === "month" ? date.slice(0, 7) : date; let v = days.get(d); if (!v) { v = { e: 0, s: 0, m: 0 }; days.set(d, v); } return v; };
   for (const mv of moves) { const v = get(mv.date); const f = movementFlow(mv, mv.qty); v.e += f.e; v.s += f.s; }
   for (const mp of meps) get(mp.date).m += mp.qty;
+  const openingMep = openingDate
+    ? meps.filter(row => row.date === openingDate).reduce((sum, row) => sum + row.qty, 0)
+    : 0;
+  let remaining = roundStockQuantity(start - openingMep);
   let total = start;
   for (const d of [...days.keys()].sort()) {
     const v = days.get(d);
     if (!v) continue;
-    const next = calculateStockTotals(total, v.e, v.s, v.m).stockTotal;
-    if (next !== undefined) total = next;
+    remaining = roundStockQuantity(remaining + v.e - v.s);
+    total = roundStockQuantity(remaining + v.m);
   }
   return roundStockQuantity(total);
 }
@@ -86,20 +94,19 @@ export function chainWeeklyStockTotals(
   }
   const initial = activeOpening ? Number(activeOpening.quantity)
     : extraInitial + [...firstByArticle.values()].reduce((sum, value) => sum + value, 0);
-  return chainDailyStockTotals(initial, moves, meps, period);
+  return chainDailyStockTotals(initial, moves, meps, period, activeOpening?.opening_date);
 }
 
 /**
  * Dernier stock total avant la période, par produit (lecture seule : ne
- * réécrit jamais le stock initial ni les mouvements). Même règle que la
- * colonne Stock total : initial + entrées − |sorties − mise en place|,
- * cumulée sur toute l'historique antérieur à la période.
+ * réécrit jamais le stock initial ni les mouvements). Le stock restant est
+ * reporté sans MEP ; le stock total ajoute ensuite la MEP de la période.
  */
 export async function loadPreviousStockTotals(periodStart: string, weeklyGroups: Record<string, readonly string[]>, period: StockCarryPeriod = "day", knownOpenings?: StockTotalOpening[]) {
   const pdvId = requireCurrentPdvId();
   const [counts, openings] = await Promise.all([
     fetchAllRows<StockCount>(() => supabase.from("mise_en_place_stocks")
-      .select("product_id,quantity,week_start,entry_date").eq("pdv_id", pdvId).lt("week_start", periodStart)),
+      .select("product_id,quantity,week_start,entry_date").eq("pdv_id", pdvId)),
     knownOpenings ? Promise.resolve(knownOpenings) : loadStockTotalOpenings(),
   ]);
   const openingById = new Map(openings.filter(row => row.opening_date <= periodStart).map(row => [row.product_id, row]));
@@ -144,10 +151,12 @@ export async function loadPreviousStockTotals(periodStart: string, weeklyGroups:
         result[id] = chainDailyStockTotals(Number(opening.quantity), movements
           .filter(row => sourceIds.includes(row.productId) && within(row.date.slice(0, 10)))
           .map(row => ({ date: row.date.slice(0, 10), type: row.type, source: row.source,
-            qty: movementPiecesToDisplay(row.quantity, units[row.productId] || "PIECE", configs[row.productId], row.productId) })), meps, period);
+            qty: movementPiecesToDisplay(row.quantity, units[row.productId] || "PIECE", configs[row.productId], row.productId) })), meps, period, opening.opening_date);
         return;
       }
       // Aggregate only intervals after the new opening; old counts remain untouched.
+      const openingMep = meps.filter(row => row.date === opening.opening_date).reduce((sum, row) => sum + row.qty, 0);
+      let remaining = roundStockQuantity(Number(opening.quantity) - openingMep);
       let total = Number(opening.quantity);
       const cursor = new Date(`${opening.opening_date}T00:00:00`);
       while (formatISODate(cursor) < periodStart) {
@@ -167,8 +176,8 @@ export async function loadPreviousStockTotals(periodStart: string, weeklyGroups:
           outputs = parts.reduce((sum, row) => sum + row.sorties, 0);
         }
         const mep = meps.filter(row => row.date >= from && row.date <= to).reduce((sum, row) => sum + row.qty, 0);
-        const value = calculateStockTotals(total, purchases, outputs, mep).stockTotal;
-        if (value !== undefined) total = value;
+        remaining = roundStockQuantity(remaining + purchases - outputs);
+        total = roundStockQuantity(remaining + mep);
         cursor.setTime(next.getTime());
       }
       result[id] = roundStockQuantity(total);
@@ -213,12 +222,13 @@ export async function loadPreviousStockTotals(periodStart: string, weeklyGroups:
     }
     if (period === "month") {
       // Rebuild completed months with the same aggregate outputs displayed by
-      // StockTable. Applying abs() once per day would change monthly balances.
+      // StockTable, without carrying MEP into the following month's remaining stock.
       const dates = [
         ...movements.map(row => row.date.slice(0, 10)),
         ...weekly.map(row => row.week_start),
         ...counts.filter(row => row.week_start !== "2000-01-03").map(row => mepRowDate(row)),
       ].filter(date => date < periodStart).sort();
+      let remaining = stockInitial;
       let total = stockInitial;
       const firstDate = dates[0];
       if (firstDate) {
@@ -242,15 +252,17 @@ export async function loadPreviousStockTotals(periodStart: string, weeklyGroups:
           }
           const periodMep = counts.filter(row => row.product_id === id && row.week_start !== "2000-01-03" && within(mepRowDate(row)))
             .reduce((sum, row) => sum + (Number(row.quantity) || 0), 0);
-          const value = calculateStockTotals(total, purchases, outputs, periodMep).stockTotal;
-          if (value !== undefined) total = value;
+          remaining = roundStockQuantity(remaining + purchases - outputs);
+          total = roundStockQuantity(remaining + periodMep);
           cursor.setMonth(cursor.getMonth() + 1);
         }
       }
       result[id] = total;
       return;
     }
-    result[id] = roundStockQuantity(stockInitial + entrees - Math.abs(sorties - mep));
+    const previousDayMep = counts.filter(row => row.product_id === id && row.week_start !== "2000-01-03" && mepRowDate(row) === prevDay)
+      .reduce((sum, row) => sum + (Number(row.quantity) || 0), 0);
+    result[id] = roundStockQuantity(stockInitial + entrees - sorties + previousDayMep);
   }));
   return result;
 }

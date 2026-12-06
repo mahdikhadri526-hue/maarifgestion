@@ -30,11 +30,11 @@ describe("Stock remaining total columns", () => {
   it("calculates stock total from the previous initial total plus purchases minus total outputs", () => {
     expect(calculateStockTotals(100, 20, 40, 10).stockTotal).toBe(90);
   });
-  it("deducts the magnitude of negative total outputs without changing their displayed sign", () => {
-    expect(calculateStockTotals(100, 0, 5, 10)).toEqual({ sortiesTotal: -5, stockTotal: 95 });
+  it("applies the signed balance instead of taking the magnitude of negative total outputs", () => {
+    expect(calculateStockTotals(100, 0, 5, 10)).toEqual({ sortiesTotal: -5, stockTotal: 105 });
   });
-  it("returns minus one for Café Brésil with initial total seven, zero entries and total outputs minus eight", () => {
-    expect(calculateStockTotals(7, 0, 0, 8)).toEqual({ sortiesTotal: -8, stockTotal: -1 });
+  it("adds mise en place to Café Brésil stock total without changing the signed total outputs", () => {
+    expect(calculateStockTotals(7, 0, 0, 8)).toEqual({ sortiesTotal: -8, stockTotal: 15 });
   });
   it("does not invent initial total when no previous count exists", () => {
     expect(calculateStockTotals(undefined, 20, 40, 10)).toEqual({ sortiesTotal: 30, stockTotal: undefined });
@@ -51,6 +51,8 @@ describe("Sorties total equals stock initial total plus entries minus stock tota
   it("subtracts the displayed stock total from stock initial total plus entries", () => {
     expect(sortiesTotalFromBalance(100, 20, 95)).toBe(25);
     expect(sortiesTotalFromBalance(10, 5, 10)).toBe(5);
+    const totals = calculateStockTotals(100, 0, 5, 10);
+    expect(totals.sortiesTotal).toBe(100 + 0 - (totals.stockTotal ?? 0));
   });
   it("follows the stock total built from stock remaining plus mise en place", () => {
     const stockTotal = stockTotalFromRemaining(9, 2);
@@ -73,7 +75,7 @@ describe("chainDailyStockTotals", () => {
     const augustFinal = calculateStockTotals(1850, 100, 130, 70).stockTotal;
     expect(augustFinal).toBe(1890);
     expect(chainDailyStockTotals(1850, moves, meps, "month")).toBe(1890);
-    expect(chainDailyStockTotals(1850, moves, meps)).toBe(1850);
+    expect(chainDailyStockTotals(1850, moves, meps)).toBe(1820);
   });
   it("chains completed months and the partial month before a custom period without including future data", () => {
     expect(chainDailyStockTotals(100, [
@@ -82,13 +84,19 @@ describe("chainDailyStockTotals", () => {
       { date: "2026-08-03", type: "sortie", qty: 25 },
     ], [{ date: "2026-08-02", qty: 20 }], "month")).toBe(80);
   });
-  it("enchaîne le stock total jour par jour", () => {
-    // J1: 7 + 0 - |2 - 10| = -1 ; J2: -1 + 15 - |4 - 0| = 10
+  it("enchaîne le stock restant sans reporter la MEP dans le stock du lendemain", () => {
+    // J1 : restant 5, total 15 ; J2 : restant 5 + 15 - 4 = 16, total 16.
     expect(chainDailyStockTotals(7, [
       { date: "2026-11-14", type: "sortie", qty: 2 },
       { date: "2026-11-15", type: "entree", qty: 15 },
       { date: "2026-11-15", type: "sortie", qty: 4 },
-    ], [{ date: "2026-11-14", qty: 10 }])).toBe(10);
+    ], [{ date: "2026-11-14", qty: 10 }])).toBe(16);
+  });
+  it("retire une seule fois la MEP déjà incluse dans une ouverture de stock total", () => {
+    expect(chainDailyStockTotals(100, [
+      { date: "2026-11-22", type: "sortie", qty: 4 },
+      { date: "2026-11-23", type: "sortie", qty: 3 },
+    ], [{ date: "2026-11-22", qty: 10 }], "day", "2026-11-22")).toBe(83);
   });
 });
 
@@ -106,9 +114,9 @@ describe("weekly category total carry-forward", () => {
     ];
     const snapshot = structuredClone(rows);
     const previous = chainWeeklyStockTotals(rows, [article], "2026-11-16", [{ product_id: article, week_start: "2026-11-09", quantity: 10 }], article);
-    // Saturday: 7 - 2 = 5; Sunday: 5 + 15 - |4 - 10| = 14.
-    expect(previous).toBe(14);
-    expect(calculateStockTotals(previous, 5, 3, 1)).toEqual({ sortiesTotal: 2, stockTotal: 17 });
+    // Saturday: remaining 5, total 5; Sunday: remaining 16, MEP 10, total 26.
+    expect(previous).toBe(26);
+    expect(calculateStockTotals(previous, 5, 3, 1)).toEqual({ sortiesTotal: 2, stockTotal: 29 });
     expect(rows).toEqual(snapshot);
   });
   it("keeps tomorrow's count as output context but excludes tomorrow's purchases", () => {
