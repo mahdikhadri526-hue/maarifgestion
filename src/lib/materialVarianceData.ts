@@ -3,7 +3,7 @@ import { fetchAllRows } from "@/lib/supabasePaginate";
 import { requireCurrentPdvId } from "@/lib/pdvStore";
 import { latestRecipeVersions } from "@/lib/recipeVersions";
 import { getMovements, getStockLevels, getProductUnits, getInitialStocks, getGlaceAggregateForRange, getToppingsBreakdown, roundStockQuantity } from "@/lib/stockData";
-import { getMiseEnPlaceStocksForWeek, getMiseEnPlaceStocks, getMiseEnPlaceTotalsForPeriod, weekStartOf, inventoryDayOfWeek } from "@/lib/miseEnPlaceData";
+import { getMiseEnPlaceStocksForWeek, getMiseEnPlaceStocks, getMiseEnPlaceClosingForPeriod, weekStartOf, inventoryDayOfWeek } from "@/lib/miseEnPlaceData";
 import { formatISODate } from "@/lib/stockWeeklyAggregates";
 import { materialSalesSection, type MaterialRecipe, type MaterialIngredient } from "@/lib/materialVariance";
 import { stockRecipeIngredients } from "@/lib/stockRecipeIngredients";
@@ -25,7 +25,7 @@ export async function loadMaterialAnalysis(start: string, end: string) {
     getMovements(), getStockLevels(),
     fetchAllRows<{ product_id: string; conversion: string; unit_ref: string }>(() => supabase.from("stock_ref_conversions").select("product_id,conversion,unit_ref"), { orderBy: "product_id" }),
     fetchAllRows<{ item: string; qty: number }>(() => supabase.from("ecart_lines").select("item,qty").eq("pdv_id", pdvId).eq("entry_date", start).eq("section", materialSalesSection(end))),
-    getMiseEnPlaceTotalsForPeriod(start, end),
+    getMiseEnPlaceClosingForPeriod(end),
     fetchAllRows<WeeklyTrackingOrderRecord>(() => supabase.from("weekly_tracking")
       .select("article,sorties,entrees,stock_initial,day_of_week,week_start,row_index")
       .eq("fiche_type", "Mouvement glaces & tartes").in("article", [...new Set([...stockRecipeIngredients.map(row => row.name), ...MACARON_ARTICLES, SIROP_CARAMEL_WEEKLY_ARTICLE, AMANDES_WEEKLY_ARTICLE])])
@@ -50,7 +50,7 @@ export async function loadMaterialAnalysis(start: string, end: string) {
       [AMANDES_AGG_ID]: [AMANDES_WEEKLY_ARTICLE],
       [SIROP_AGG_ID]: [SIROP_CARAMEL_WEEKLY_ARTICLE],
       ...Object.fromEntries(stockRecipeIngredients.map(row => [row.id, [row.name]])),
-    }, start === end ? "day" : "month", openings);
+    }, "day", openings);
   } catch { initialTotals = {}; }
   let initialStocks: Record<string, number> = {};
   try { initialStocks = await getInitialStocks(); } catch { initialStocks = {}; }

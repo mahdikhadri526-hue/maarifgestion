@@ -43,7 +43,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Search, Save, History, Trash2, FileDown, Eye, EyeOff, Pencil } from "lucide-react";
 import { useMiseEnPlace, MiseEnPlaceInput } from "@/components/MiseEnPlaceCell";
-import { weekStartOf, inventoryDayOfWeek, getMiseEnPlaceTotalsForPeriod, canEditMiseEnPlace, canEditPackagingMep, type PackagingMepInputs } from "@/lib/miseEnPlaceData";
+import { weekStartOf, inventoryDayOfWeek, getMiseEnPlaceClosingForPeriod, canEditMiseEnPlace, canEditPackagingMep, type PackagingMepInputs } from "@/lib/miseEnPlaceData";
 import { getOperators } from "@/lib/operators";
 import { useOperators } from "@/lib/roster";
 import { toast } from "sonner";
@@ -369,7 +369,7 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
     let cancelled = false;
     setMepPeriodTotals({});
     if (variant !== "stock" || !showMepCols || mode === "day") return;
-    getMiseEnPlaceTotalsForPeriod(mepPeriodStart, mepPeriodEnd)
+    (mepPeriodEnd ? getMiseEnPlaceClosingForPeriod(mepPeriodEnd) : Promise.resolve({} as Record<string, number>))
       .then(values => { if (!cancelled) setMepPeriodTotals(values); })
       .catch(() => { if (!cancelled) toast.error("Impossible de lire les totaux de mise en place"); });
     return () => { cancelled = true; };
@@ -2173,7 +2173,7 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
                   )}
                    <td className="p-3 text-right font-mono text-sm font-bold">
                      <span className={sortiesTotal < 0 ? "text-destructive" : "text-accent-foreground"}>
-                       {sortiesTotal}
+                       {fmtQty(level.productId, sortiesTotal)}
                      </span>
                    </td>
                    {showRefCols && (
@@ -2182,7 +2182,7 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
                      </td>
                    )}
                    <td className="p-3 text-right font-mono text-sm font-bold text-primary">
-                     {previousStockLoading ? "…" : stockTotal === undefined ? "—" : stockTotal}
+                     {previousStockLoading ? "…" : stockTotal === undefined ? "—" : fmtQty(level.productId, stockTotal)}
                    </td>
                    {showRefCols && (
                      <td className="p-3 text-right font-mono text-sm font-bold text-muted-foreground">

@@ -101,11 +101,11 @@ describe("chainDailyStockTotals", () => {
 });
 
 describe("weekly category total carry-forward", () => {
-  it("carries the monthly final total for weekly categories using summed monthly outputs and counts", () => {
+  it("starts a month from the last day's total: an older weekly count is not added", () => {
     expect(chainWeeklyStockTotals([
       { article: "Tarte 6", week_start: "2026-08-03", day_of_week: "Lundi", stock_initial: 100, entrees: 0, sorties: 5 },
       { article: "Tarte 6", week_start: "2026-08-03", day_of_week: "Mardi", stock_initial: null, entrees: 0, sorties: 25 },
-    ], ["Tarte 6"], "2026-09-01", [{ product_id: "Tarte 6", week_start: "2026-08-03", quantity: 20 }], "Tarte 6", 0, [], "month")).toBe(90);
+    ], ["Tarte 6"], "2026-09-01", [{ product_id: "Tarte 6", week_start: "2026-08-03", quantity: 20 }], "Tarte 6", 0, [], "month")).toBe(70);
   });
   it.each(["Tarte 6", "Orange fruits", "Vanille", "Crème fraîche (mousse fouettée)", "Détergent"])("uses the same daily totals for %s without changing inputs", article => {
     const rows = [

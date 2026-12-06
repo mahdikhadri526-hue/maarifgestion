@@ -118,6 +118,21 @@ export async function setMiseEnPlaceStockForWeek(productId: string, quantity: nu
  * rattachée au mois qui se termine via inventoryDayOfWeek. La valeur unique héritée
  * (semaine fixe) est exclue. Lecture seule : aucune donnée n'est modifiée.
  */
+/**
+ * Mise en place de clôture d'une période : la MEP est un comptage ponctuel,
+ * donc le Stock total d'une période est celui de son dernier jour (borné à
+ * aujourd'hui), comme en filtre Jour. Les saisies ne sont jamais additionnées.
+ */
+export function mepClosingDate(end: string, today = new Date()): string {
+  const t = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  return end > t ? t : end;
+}
+
+export async function getMiseEnPlaceClosingForPeriod(end: string): Promise<Record<string, number>> {
+  const day = mepClosingDate(end);
+  return getMiseEnPlaceTotalsForPeriod(day, day);
+}
+
 export async function getMiseEnPlaceTotalsForPeriod(start: string | null, end: string | null): Promise<Record<string, number>> {
   const pdvId = requireCurrentPdvId();
   const { data, error } = await (supabase as any)

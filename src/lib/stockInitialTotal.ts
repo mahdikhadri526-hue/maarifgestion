@@ -1,7 +1,7 @@
 import { supabase } from "@/lib/db";
 import { requireCurrentPdvId } from "@/lib/pdvStore";
 import { inventoryDayOfWeek, mepRowDate } from "@/lib/miseEnPlaceData";
-import { formatISODate, buildWeeklyDailyStocks, type WeeklyTrackingOrderRecord } from "@/lib/stockWeeklyAggregates";
+import { formatISODate, buildWeeklyDailyStocks, buildWeeklyAggregateTotals, type WeeklyTrackingOrderRecord } from "@/lib/stockWeeklyAggregates";
 import { getMovements, getInitialStocks, getProductUnits, getProductUnitConfigs, movementPiecesToDisplay, getGlaceAggregateForRange, getToppingsBreakdown, getProducts, roundStockQuantity, movementFlow } from "@/lib/stockData";
 import { fetchAllRows } from "@/lib/supabasePaginate";
 import { loadStockTotalOpenings, type StockTotalOpening } from "@/lib/stockTotalOpening";
@@ -9,9 +9,13 @@ import { loadStockTotalOpenings, type StockTotalOpening } from "@/lib/stockTotal
 export type StockCount = { product_id: string; quantity: number; week_start: string; entry_date?: string | null };
 export type StockCarryPeriod = "day" | "month";
 
-/** Custom ranges start from the preceding day's total, not a monthly carry. */
-export function stockCarryPeriodForFilter(mode: "all" | "day" | "month" | "period"): StockCarryPeriod {
-  return mode === "month" ? "month" : "day";
+/**
+ * Jour, Mois et Période partent tous du Stock total de la veille du premier
+ * jour affiché : un mois commence donc au stock total du dernier jour du mois
+ * précédent (jamais une somme de mises en place du mois).
+ */
+export function stockCarryPeriodForFilter(_mode: "all" | "day" | "month" | "period"): StockCarryPeriod {
+  return "day";
 }
 
 /** Total columns only; no writes or changes to ordinary remaining stock. */
@@ -99,6 +103,21 @@ export function chainWeeklyStockTotals(
     const date = mepRowDate(row);
     return date > candidateOpening.opening_date && date < periodStart;
   }) ? undefined : candidateOpening;
+  if (!activeOpening) {
+    // Sans ouverture : Stock total affiché la veille = Stock restant de la fiche
+    // ce jour-là (même calcul que la ligne affichée) + MEP de cette seule veille.
+    const prev = formatISODate(new Date(new Date(`${periodStart}T00:00:00`).getTime() - 86400000));
+    const before = buildWeeklyDailyStocks(records, articles).filter(row => row.date < periodStart);
+    const prevMeps = counts.filter(row => row.product_id === productId && row.week_start !== "2000-01-03" && mepRowDate(row) === prev);
+    const earlierMoves = extraMoves.filter(row => row.date < periodStart);
+    if (!before.length && !prevMeps.length && !earlierMoves.length && extraInitial === 0) return undefined;
+    const weeklyRemaining = before.length
+      ? buildWeeklyAggregateTotals(records, articles, date => date === prev, false, false, prev).stockRestant : 0;
+    let extra = extraInitial;
+    for (const mv of earlierMoves) { const f = movementFlow(mv, mv.qty); extra += f.e - f.s; }
+    const mep = prevMeps.reduce((sum, row) => sum + (Number(row.quantity) || 0), 0);
+    return roundStockQuantity(weeklyRemaining + extra + mep);
+  }
   const included = (date: string) => date < periodStart && (!activeOpening || date >= activeOpening.opening_date);
   const daily = buildWeeklyDailyStocks(records, articles).filter(row => included(row.date));
   const meps = counts.filter(row => row.product_id === productId && row.week_start !== "2000-01-03")
@@ -141,6 +160,10 @@ export async function loadPreviousStockTotals(periodStart: string, weeklyGroups:
   const ids = new Set<string>([...Object.keys(initial), ...Object.keys(countSums), ...Object.keys(weeklyGroups)]);
   for (const id of openingById.keys()) ids.add(id);
   for (const movement of movements) ids.add(movement.productId);
+  // Chaque ligne affichée reçoit un Stock initial total (0 sans historique),
+  // y compris les totaux Nespresso / Nutella-Nestlé / Thé aromatisé.
+  for (const product of products) ids.add(product.id);
+  for (const aggId of ["__nespresso_agg__", "__nutella_nestle_agg__", "__the_aromatise_agg__"]) ids.add(aggId);
   const result: Record<string, number> = {};
   await Promise.all([...ids].map(async (id) => {
     const sourceIds = id === "__nespresso_agg__" ? ["ali-29", "ali-30", "ali-31", "ali-32"]
@@ -149,14 +172,14 @@ export async function loadPreviousStockTotals(periodStart: string, weeklyGroups:
       : id === "__sirop_agg__" ? ["ali-9"] : [id];
     const articles = weeklyGroups[id];
     const savedOpening = openingById.get(id);
-    // Après un nouveau comptage quotidien, le total physiquement constaté
-    // (Stock restant + MEP) devient la référence : l'ancienne ouverture ne doit
-    // pas réapparaître dans le report du lendemain.
-    const opening = savedOpening && period === "day" && counts.some(row => {
-      if (row.product_id !== id || row.week_start === "2000-01-03") return false;
-      const date = mepRowDate(row);
-      return date > savedOpening.opening_date && date < periodStart;
-    }) ? undefined : savedOpening;
+    // Une ouverture fixe le Stock initial total de SON jour uniquement. Les jours
+    // suivants reprennent toujours le Stock total affiché la veille
+    // (Stock restant + MEP), pour que Stock total = Stock initial total du lendemain.
+    if (savedOpening && savedOpening.opening_date === periodStart) {
+      result[id] = roundStockQuantity(Number(savedOpening.quantity));
+      return;
+    }
+    const opening = undefined as StockTotalOpening | undefined;
     if (articles) {
       const combined = id === "__sirop_agg__";
       const previousTotal = chainWeeklyStockTotals(weekly, articles, periodStart, counts, id,
@@ -165,7 +188,7 @@ export async function loadPreviousStockTotals(periodStart: string, weeklyGroups:
           date: row.date.slice(0, 10), type: row.type,
           qty: movementPiecesToDisplay(row.quantity, units[row.productId] || "PIECE", configs[row.productId], row.productId),
         })) : [], period, opening);
-      if (previousTotal !== undefined) result[id] = previousTotal;
+      result[id] = previousTotal ?? 0;
       return;
     }
     if (opening) {
@@ -227,13 +250,14 @@ export async function loadPreviousStockTotals(periodStart: string, weeklyGroups:
       sorties = agg.sorties;
     }
     if (name === "TOPPINGS") {
-      const parts = await getToppingsBreakdown(date => date < periodStart, date => date < periodStart, {});
-      stockInitial = parts.reduce((sum, row) => sum + row.stockInitial, 0);
-      entrees = parts.reduce((sum, row) => sum + row.entrees, 0);
-      sorties = parts.reduce((sum, row) => sum + row.sorties, 0);
+      // Même lecture que la ligne affichée pour la veille : son Stock restant.
+      const parts = await getToppingsBreakdown(date => date === prevDay, date => date < prevDay, {});
+      stockInitial = parts.reduce((sum, row) => sum + row.stockRestant, 0);
+      entrees = 0;
+      sorties = 0;
     }
     const mep = countSums[id] ?? 0;
-    if (!stockInitial && !entrees && !sorties && !mep) return;
+    if (!stockInitial && !entrees && !sorties && !mep) { result[id] = 0; return; }
     if (name !== "GLACE" && name !== "TOPPINGS" && !articles) {
       result[id] = chainDailyStockTotals(stockInitial, movements
         .filter(movement => sourceIds.includes(movement.productId) && movement.date.slice(0, 10) < periodStart)

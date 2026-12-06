@@ -41,8 +41,9 @@ describe("Dated total-stock opening carry-forward", () => {
     expect(calculateStockTotals(totals["ali-1"], 15, 4, 0)).toEqual({ sortiesTotal: 4, stockTotal: 111 });
     expect(fixtures.movements).toEqual(snapshot);
   });
-  it("carries the corrected total into the next day rather than replaying old negative balances", async () => {
-    expect((await loadPreviousStockTotals("2026-11-23", {}, "day", [opening]))["ali-1"]).toBe(111);
+  it("le lendemain d'une ouverture reprend le Stock total affiché la veille (Stock restant + MEP)", async () => {
+    // Stock restant affiché le 22/11 : 7 − 20 + 15 − 4 = −2, sans MEP.
+    expect((await loadPreviousStockTotals("2026-11-23", {}, "day", [opening]))["ali-1"]).toBe(-2);
   });
   it("reprend le stock total réellement compté la veille après une ouverture", async () => {
     fixtures.initial = { "ali-1": 100 };
@@ -76,10 +77,18 @@ describe("Dated total-stock opening carry-forward", () => {
       const finalTotal = stockTotalFromRemaining(100, 10);
       expect(sortiesTotalFromBalance(totals["ali-1"], 0, finalTotal, 0, 10)).toBe(90);
     }
-    expect(stockCarryPeriodForFilter("month")).toBe("month");
+    expect(stockCarryPeriodForFilter("month")).toBe("day");
   });
-  it("carries the new initial total into the next month using only post-opening data", async () => {
-    expect((await loadPreviousStockTotals("2026-12-01", {}, "month", [opening]))["ali-1"]).toBe(108);
+  it("Mois et Jour partent du même Stock total de la veille du 1er", async () => {
+    fixtures.counts = [
+      { product_id: "ali-1", week_start: "2026-11-16", entry_date: "2026-11-22", quantity: 50 },
+      { product_id: "ali-1", week_start: "2026-11-23", entry_date: "2026-11-30", quantity: 6 },
+    ];
+    const day = (await loadPreviousStockTotals("2026-12-01", {}, stockCarryPeriodForFilter("day"), [opening]))["ali-1"];
+    const month = (await loadPreviousStockTotals("2026-12-01", {}, stockCarryPeriodForFilter("month"), [opening]))["ali-1"];
+    // Stock restant fin novembre −5 + MEP du 30/11 (6) ; la MEP du 22/11 n'est pas cumulée.
+    expect(day).toBe(1);
+    expect(month).toBe(day);
   });
   it("does not apply another article's opening", async () => {
     expect((await loadPreviousStockTotals("2026-11-22", {}, "day", [{ ...opening, product_id: "emb-1", category: "emballage" }]))["ali-1"]).toBe(-13);
@@ -96,10 +105,11 @@ describe("Dated total-stock opening carry-forward", () => {
     expect(chainWeeklyStockTotals(rows, ["Orange"], "2026-11-23", [], "ali-1", 0, [], "day", opening)).toBe(111);
     expect(rows).toEqual(snapshot);
   });
-  it("replays GLACE only after its opening and preserves the shared outputs", async () => {
+  it("GLACE : l'ouverture vaut pour son jour, puis le report suit les sorties partagées", async () => {
     fixtures.products = [{ id: "ali-1", name: "GLACE" }];
-    fixtures.glace.mockResolvedValue({ entrees: 15, sorties: 4 });
-    expect((await loadPreviousStockTotals("2026-11-23", {}, "day", [opening]))["ali-1"]).toBe(111);
-    expect(fixtures.glace).toHaveBeenCalledWith("2026-11-22", "2026-11-22");
+    fixtures.glace.mockResolvedValue({ stockInitial: 7, entrees: 15, sorties: 24 });
+    expect((await loadPreviousStockTotals("2026-11-22", {}, "day", [opening]))["ali-1"]).toBe(100);
+    expect((await loadPreviousStockTotals("2026-11-23", {}, "day", [opening]))["ali-1"]).toBe(-2);
+    expect(fixtures.glace).toHaveBeenCalledWith(undefined, "2026-11-22");
   });
 });
