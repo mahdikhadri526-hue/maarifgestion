@@ -41,8 +41,14 @@ export async function setMiseEnPlaceStock(productId: string, quantity: number) {
   const { error } = await (supabase as any)
     .from("mise_en_place_stocks")
     .upsert(
-      { pdv_id: pdvId, product_id: productId, quantity, week_start: SINGLE_WEEK },
-      { onConflict: "pdv_id,product_id,week_start" }
+      {
+        pdv_id: pdvId,
+        product_id: productId,
+        quantity,
+        week_start: SINGLE_WEEK,
+        entry_date: mepRowDate({ week_start: SINGLE_WEEK }),
+      },
+      { onConflict: "pdv_id,product_id,entry_date" }
     );
   if (error) throw error;
 }
@@ -109,10 +115,12 @@ export async function setMiseEnPlaceStockForWeek(productId: string, quantity: nu
     .from("mise_en_place_stocks")
     .upsert(
       { pdv_id: pdvId, product_id: productId, quantity, week_start: weekStart,
-        ...(entryDate ? { entry_date: entryDate } : {}),
+        // Chaque jour possède sa propre ligne. Seule une correction du même
+        // produit au même jour peut la mettre à jour, jamais un autre jour.
+        entry_date: entryDate ?? mepRowDate({ week_start: weekStart }),
         ...(inputs ? { mep_grams: inputs.mepGrams, mep_direct_pieces: inputs.mepDirectPieces } : {}),
       },
-      { onConflict: "pdv_id,product_id,week_start" }
+      { onConflict: "pdv_id,product_id,entry_date" }
     );
   if (error) throw error;
 }

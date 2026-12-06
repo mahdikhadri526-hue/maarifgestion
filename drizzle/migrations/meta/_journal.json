@@ -470,6 +470,13 @@
       "when": 1796426809368,
       "tag": "0066_label_print_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1796559815110,
+      "tag": "0067_keep_daily_mise_en_place_entries",
+      "breakpoints": true
     }
   ]
 }
