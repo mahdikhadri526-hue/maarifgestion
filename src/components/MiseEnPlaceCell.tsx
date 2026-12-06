@@ -29,17 +29,19 @@ export function useMiseEnPlace(weekStart?: string, entryDate?: string, fallbackW
     setMap({});
     setPackagingInputs({});
     (async () => {
-      let r = await getMiseEnPlaceStocksForWeek(week);
+      let r = await getMiseEnPlaceStocksForWeek(week, entryDate);
       let inputsKey = week;
+      let inputsDate = entryDate;
       if (fallbackWeek && Object.keys(r).length === 0) {
         r = await getMiseEnPlaceStocksForWeek(fallbackWeek);
         inputsKey = fallbackWeek;
+        inputsDate = undefined;
       }
       if (!entryDate && isCurrent && Object.keys(r).length === 0) {
         r = await getMiseEnPlaceStocks(true);
       }
       if (!cancelled) setMap(r);
-      const inputs = await getPackagingMepInputsForWeek(inputsKey);
+      const inputs = await getPackagingMepInputsForWeek(inputsKey, inputsDate);
       if (!cancelled) setPackagingInputs(inputs);
     })().catch(() => {});
     return () => { cancelled = true; };

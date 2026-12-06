@@ -70,13 +70,17 @@ export async function getMiseEnPlaceStocksUpToWeek(weekStart: string): Promise<R
 }
 
 /** Valeurs enregistrées pour une semaine précise (lundi ISO). */
-export async function getMiseEnPlaceStocksForWeek(weekStart: string): Promise<Record<string, number>> {
+export async function getMiseEnPlaceStocksForWeek(weekStart: string, entryDate?: string): Promise<Record<string, number>> {
   const pdvId = requireCurrentPdvId();
-  const { data, error } = await (supabase as any)
+  let q = (supabase as any)
     .from("mise_en_place_stocks")
     .select("product_id, quantity")
     .eq("pdv_id", pdvId)
     .eq("week_start", weekStart);
+  // Saisie du jour : seules les lignes datées de ce jour. Une ancienne ligne
+  // hebdomadaire dont la clé est ce lundi appartient à son jour de comptage.
+  if (entryDate) q = q.eq("entry_date", entryDate);
+  const { data, error } = await q;
   if (error) throw error;
   const map: Record<string, number> = {};
   for (const row of (data || []) as any[]) {
@@ -87,10 +91,12 @@ export async function getMiseEnPlaceStocksForWeek(weekStart: string): Promise<Re
 
 export type PackagingMepInputs = { mepGrams: string; mepDirectPieces: string };
 
-export async function getPackagingMepInputsForWeek(weekStart: string): Promise<Record<string, PackagingMepInputs>> {
-  const { data, error } = await supabase.from("mise_en_place_stocks")
+export async function getPackagingMepInputsForWeek(weekStart: string, entryDate?: string): Promise<Record<string, PackagingMepInputs>> {
+  let q = supabase.from("mise_en_place_stocks")
     .select("product_id, mep_grams, mep_direct_pieces")
     .eq("pdv_id", requireCurrentPdvId()).eq("week_start", weekStart);
+  if (entryDate) q = q.eq("entry_date", entryDate);
+  const { data, error } = await q;
   if (error) throw error;
   return Object.fromEntries((data ?? []).map(row => [row.product_id, {
     mepGrams: row.mep_grams ?? "", mepDirectPieces: row.mep_direct_pieces ?? "",
