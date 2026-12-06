@@ -42,7 +42,7 @@ export function MaterialActualDetails({ row, detail, period, onClose }: {
         </div>
         <div className="border-t pt-3 space-y-1 text-sm">
           <div className="flex flex-wrap justify-between gap-2">
-            <span>Sorties total (Sorties − Mise en place)</span>
+            <span>Sorties total</span>
             <span className="tabular-nums">{format(detail.totalSorties)} {detail.nativeUnit}</span>
           </div>
           {detail.conversion && <div className="flex flex-wrap justify-between gap-2">

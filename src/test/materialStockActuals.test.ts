@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildMaterialStockActuals } from "@/lib/materialStockActuals";
+import { buildMaterialStockActuals, buildMaterialActualDetails } from "@/lib/materialStockActuals";
 import { computeMaterialVariance } from "@/lib/materialVariance";
 import type { StockLevel, StockMovement } from "@/lib/stockData";
 
@@ -34,6 +34,22 @@ describe("Material stock output coverage", () => {
     expect(withInitialTotal.cacao.quantity).toBe(45);
     const withoutInitialTotal = buildMaterialStockActuals([level("cacao")], [], "2026-11-01", "2026-11-13", [reference("cacao")], { cacao: 5 }, [], overrides);
     expect(withoutInitialTotal.cacao.quantity).toBe(25);
+  });
+  it("imports Café Brésil outputs of 90 on 06/12, carrying prior movements into the remaining stock", () => {
+    const coffee = level("ali-7", "CAFE BRESIL");
+    const history = [
+      { ...movement("ali-7", 110, "2026-12-01"), type: "entree" as const },
+      movement("ali-7", 4, "2026-12-05"),
+      movement("ali-7", 999, "2026-12-07"),
+    ];
+    const snapshot = structuredClone(history);
+    const { actuals, details } = buildMaterialActualDetails([coffee], history, "2026-12-06", "2026-12-06",
+      [{ product_id: "ali-7", conversion: "1", unit_ref: "kg" }], { "ali-7": 10 }, [], {}, {},
+      { "ali-7": 200 }, { "ali-7": -6 });
+    expect(actuals["ali-7"].quantity).toBe(90);
+    expect(details["ali-7"].totalSorties).toBe(90);
+    expect(details["ali-7"].lines[0].sortiesTotal).toBe(90);
+    expect(history).toEqual(snapshot);
   });
   it("shows stock outputs without a linked current recipe, without inventing theoretical usage", () => {    const result = computeMaterialVariance([], [], {}, { missing: { name: "Matière", category: "alimentaire", quantity: 12, unit: "pièce" } });
     expect(result).toHaveLength(1);

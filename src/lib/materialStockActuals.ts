@@ -43,12 +43,18 @@ function computeMaterialStockActuals(
 ): { actuals: Record<string, MaterialActual>; details: Record<string, MaterialActualDetail> } {
   const refs = new Map(references.map(row => [row.product_id, row]));
   const totals: Record<string, MaterialStockTotals> = {};
+  const priorNet: Record<string, number> = {};
   for (const level of levels) totals[level.productId] = { stockInitial: 0, entrees: 0, sorties: 0, stockRestant: 0 };
   for (const movement of movements) {
     const date = movement.date.slice(0, 10);
     const row = totals[movement.productId];
-    if (!row || date < start || date > end) continue;
+    if (!row || date > end) continue;
     const quantity = roundStockQuantity(movement.quantity);
+    if (date < start) {
+      const flow = movementFlow(movement, quantity);
+      priorNet[movement.productId] = (priorNet[movement.productId] ?? 0) + flow.e - flow.s;
+      continue;
+    }
     { const f = movementFlow(movement, quantity); row.entrees += f.e; row.sorties += f.s; }
   }
   Object.assign(totals, overrides);
@@ -58,10 +64,8 @@ function computeMaterialStockActuals(
   for (const level of levels) {
     const row = totals[level.productId];
     if (!row || overridden.has(level.productId)) continue;
-    if (!row.stockInitial && !row.stockRestant) {
-      row.stockInitial = Number(initialStocks[level.productId]) || 0;
-      row.stockRestant = roundStockQuantity(row.stockInitial + row.entrees - row.sorties);
-    }
+    row.stockInitial = roundStockQuantity((Number(initialStocks[level.productId]) || 0) + (priorNet[level.productId] ?? 0));
+    row.stockRestant = roundStockQuantity(row.stockInitial + row.entrees - row.sorties);
   }
   /** Sorties total = stock initial total + entrées − stock total, same rule as Stock restant. */
   const balance = (id: string, outputs: number, miseEnPlace: number) => {
