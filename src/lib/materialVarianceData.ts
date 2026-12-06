@@ -49,7 +49,7 @@ export async function loadMaterialAnalysis(start: string, end: string) {
       [AMANDES_AGG_ID]: [AMANDES_WEEKLY_ARTICLE],
       [SIROP_AGG_ID]: [SIROP_CARAMEL_WEEKLY_ARTICLE],
       ...Object.fromEntries(stockRecipeIngredients.map(row => [row.id, [row.name]])),
-    }, "day", openings);
+    }, start === end ? "day" : "month", openings);
   } catch { initialTotals = {}; }
   let initialStocks: Record<string, number> = {};
   try { initialStocks = await getInitialStocks(); } catch { initialStocks = {}; }
