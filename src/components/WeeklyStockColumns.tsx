@@ -32,7 +32,7 @@ export function WeeklyStockColumns({ rows, categoryLabel, showRefCols, showMepCo
     </tr></thead>
     <tbody>{rows.map(row => {
       const id = stockRecipeIngredientId(row.article);
-      const initialTotal = previousTotals[id];
+      const initialTotal: number = row.stockInitial; // Suivi hebdo : SI total = SI
       const mep = mepMap[id] ?? 0;
       const stockTotal = stockTotalFromRemaining(row.stockRestant, mep);
       const sortiesTotal = sortiesTotalFromBalance(initialTotal, row.entrees, stockTotal, row.sorties, mep);
