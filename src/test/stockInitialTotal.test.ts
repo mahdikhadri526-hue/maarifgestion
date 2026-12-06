@@ -136,3 +136,14 @@ import { it as itTotal, expect as expectTotal } from "vitest";
 itTotal("stock total = stock restant + stock mise en place", () => {
   expectTotal(stockTotalFromRemaining(9, 2)).toBe(11);
 });
+
+describe("stock initial total = stock total de la veille", () => {
+  it("n'ajoute que la mise en place de la veille", async () => {
+    const { chainDailyStockTotals } = await import("@/lib/stockInitialTotal");
+    const moves = [{ date: "2026-11-10", type: "entree", qty: 10 }, { date: "2026-11-11", type: "sortie", qty: 4 }];
+    // Veille (11/11) : restant 6 + MEP 2 = 8
+    expect(chainDailyStockTotals(0, moves, [{ date: "2026-11-11", qty: 2 }], "day", undefined, "2026-11-12")).toBe(8);
+    // MEP du 10/11 seulement : le stock total du 11/11 = 6
+    expect(chainDailyStockTotals(0, moves, [{ date: "2026-11-10", qty: 2 }], "day", undefined, "2026-11-12")).toBe(6);
+  });
+});

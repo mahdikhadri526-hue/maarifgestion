@@ -51,6 +51,7 @@ export function chainDailyStockTotals(
   meps: { date: string; qty: number }[],
   period: StockCarryPeriod = "day",
   openingDate?: string,
+  periodStart?: string,
 ) {
   const days = new Map<string, { e: number; s: number; m: number }>();
   const get = (date: string) => { const d = period === "month" ? date.slice(0, 7) : date; let v = days.get(d); if (!v) { v = { e: 0, s: 0, m: 0 }; days.set(d, v); } return v; };
@@ -66,6 +67,14 @@ export function chainDailyStockTotals(
     if (!v) continue;
     remaining = roundStockQuantity(remaining + v.e - v.s);
     total = roundStockQuantity(remaining + v.m);
+  }
+  // Stock initial total = Stock total de la veille (ou du mois précédent) :
+  // Stock restant reporté + MEP de cette seule veille, jamais une MEP plus ancienne.
+  if (periodStart) {
+    const prev = new Date(`${periodStart}T00:00:00`);
+    prev.setDate(prev.getDate() - 1);
+    const key = period === "month" ? formatISODate(prev).slice(0, 7) : formatISODate(prev);
+    if (!openingDate || openingDate < periodStart) total = roundStockQuantity(remaining + (days.get(key)?.m ?? 0));
   }
   return roundStockQuantity(total);
 }
@@ -94,7 +103,7 @@ export function chainWeeklyStockTotals(
   }
   const initial = activeOpening ? Number(activeOpening.quantity)
     : extraInitial + [...firstByArticle.values()].reduce((sum, value) => sum + value, 0);
-  return chainDailyStockTotals(initial, moves, meps, period, activeOpening?.opening_date);
+  return chainDailyStockTotals(initial, moves, meps, period, activeOpening?.opening_date, periodStart);
 }
 
 /**
@@ -151,7 +160,7 @@ export async function loadPreviousStockTotals(periodStart: string, weeklyGroups:
         result[id] = chainDailyStockTotals(Number(opening.quantity), movements
           .filter(row => sourceIds.includes(row.productId) && within(row.date.slice(0, 10)))
           .map(row => ({ date: row.date.slice(0, 10), type: row.type, source: row.source,
-            qty: movementPiecesToDisplay(row.quantity, units[row.productId] || "PIECE", configs[row.productId], row.productId) })), meps, period, opening.opening_date);
+            qty: movementPiecesToDisplay(row.quantity, units[row.productId] || "PIECE", configs[row.productId], row.productId) })), meps, period, opening.opening_date, periodStart);
         return;
       }
       // Aggregate only intervals after the new opening; old counts remain untouched.
@@ -217,7 +226,7 @@ export async function loadPreviousStockTotals(periodStart: string, weeklyGroups:
           qty: movementPiecesToDisplay(movement.quantity, units[movement.productId] || "PIECE", configs[movement.productId], movement.productId),
         })), counts.filter(row => row.product_id === id && row.week_start !== "2000-01-03")
         .map(row => ({ date: mepRowDate(row), qty: Number(row.quantity) || 0 }))
-        .filter(row => row.date < periodStart), period);
+        .filter(row => row.date < periodStart), period, undefined, periodStart);
       return;
     }
     if (period === "month") {
