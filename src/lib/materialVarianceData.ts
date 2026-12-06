@@ -35,8 +35,9 @@ export async function loadMaterialAnalysis(start: string, end: string) {
   const inventoryDate = formatISODate(inventoryDayOfWeek(week));
   let mep = weeklyMep;
   if (start === end) {
-    if (week === weekStartOf() && !Object.keys(mep).length) mep = await getMiseEnPlaceStocks(true);
-    if (inventoryDate < start || inventoryDate > end) mep = {};
+    // Les saisies datées du jour (entry_date) sont déjà filtrées par période ;
+    // l'ancien repli hebdomadaire ne vaut que pour le jour de comptage.
+    if (week === weekStartOf() && !Object.keys(mep).length && inventoryDate >= start && inventoryDate <= end) mep = await getMiseEnPlaceStocks(true);
   }
   // Stock initial total par produit : le réel des écarts suit la même règle que
   // la colonne Sorties total de Stock restant. Sans cette valeur, le calcul
