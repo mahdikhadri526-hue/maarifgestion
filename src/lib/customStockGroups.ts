@@ -10,7 +10,7 @@ import type { MaterialActual } from "@/lib/materialVariance";
 import type { MaterialActualDetail, MaterialActualLine } from "@/lib/materialStockActuals";
 
 export type CustomStockGroup = { id: string; pdv_id: string; name: string; source_ids: string[]; exported: boolean };
-export type GroupSource = { id: string; name: string; category: string; unit: string; stockInitial: number; entrees: number; sorties: number; stockRestant: number };
+export type GroupSource = { id: string; name: string; category: string; unit: string; stockInitial: number; entrees: number; sorties: number; stockRestant: number; weekly?: boolean };
 export const groupIngredientId = (group: CustomStockGroup) => group.source_ids.length === 1 ? group.source_ids[0] : group.id;
 export const normalizedGroupUnit = (value: string) => {
   const unit = value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();
@@ -41,10 +41,12 @@ export function combineStockSources(ids: string[], sources: GroupSource[], mep: 
     }
     return Number(rows.reduce((total, row) => total + read(row), 0).toFixed(4));
   };
-  const completePrevious = rows.every(row => previous[row.id] !== undefined);
+  // Sources du Suivi hebdo (et GLACE) : SI total = Stock initial, comme dans Stock restant.
+  const initialTotalOf = (row: GroupSource) => row.weekly ? row.stockInitial : previous[row.id];
+  const completePrevious = rows.every(row => initialTotalOf(row) !== undefined);
   return { unit, rows, stockInitial: sum(row => row.stockInitial), entrees: sum(row => row.entrees), sorties: sum(row => row.sorties), stockRestant: sum(row => row.stockRestant),
-    miseEnPlace: sum(row => mep[row.id] ?? 0), sortiesTotal: sum(row => sortiesTotalFromBalance(previous[row.id], row.entrees, stockTotalFromRemaining(row.stockRestant, mep[row.id] ?? 0), row.sorties, mep[row.id] ?? 0)),
-    initialTotal: completePrevious ? sum(row => previous[row.id]) : undefined,
+    miseEnPlace: sum(row => mep[row.id] ?? 0), sortiesTotal: sum(row => sortiesTotalFromBalance(initialTotalOf(row), row.entrees, stockTotalFromRemaining(row.stockRestant, mep[row.id] ?? 0), row.sorties, mep[row.id] ?? 0)),
+    initialTotal: completePrevious ? sum(row => initialTotalOf(row)) : undefined,
     stockTotal: sum(row => stockTotalFromRemaining(row.stockRestant, mep[row.id] ?? 0)) };
 }
 
@@ -140,7 +142,7 @@ export async function loadGroupSources(start?: string, end?: string): Promise<Gr
     return { id: level.productId, name: level.productName, category: level.category, unit: units[level.productId] ?? level.unit, stockInitial, entrees, sorties, stockRestant };
   });
   await Promise.all(sources.map(async row => {
-    if (row.name === "GLACE") Object.assign(row, await getGlaceAggregateForRange(start, end));
+    if (row.name === "GLACE") Object.assign(row, await getGlaceAggregateForRange(start, end), { weekly: true });
     if (row.name === "TOPPINGS") {
       const parts = await getToppingsBreakdown(start || end ? match : null, date => !!start && date < start, {});
       for (const key of ["stockInitial", "entrees", "sorties", "stockRestant"] as const) row[key] = parts.reduce((sum, part) => sum + part[key], 0);
@@ -151,7 +153,7 @@ export async function loadGroupSources(start?: string, end?: string): Promise<Gr
     const known = stockRecipeIngredients.find(row => row.name === name);
     const id = known?.id ?? name;
     if (sources.some(row => row.id === id)) continue;
-    sources.push({ id, name, category: "alimentaire", unit: units[id] ?? (known?.group === "Crème fraîche" ? "KILO" : "STOCK"), ...buildWeeklyAggregateTotals(weekly, [name], match, !start && !end, false, start) });
+    sources.push({ id, name, category: "alimentaire", unit: units[id] ?? (known?.group === "Crème fraîche" ? "KILO" : "STOCK"), ...buildWeeklyAggregateTotals(weekly, [name], match, !start && !end, false, start), weekly: true });
   }
   for (const aggregate of getStockRecipeAggregates(levels.map(row => ({ id: row.productId, name: row.productName })))) {
     try {
