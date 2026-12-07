@@ -65,7 +65,8 @@ describe("Material stock output coverage", () => {
     expect(actuals.missing.conversionMissing).toBe(true);
   });
   it("preserves explicit shared sorties, signed mise en place and reference conversion", () => {
-    const actuals = buildMaterialStockActuals([level("ice", "GLACE")], [], "2026-11-01", "2026-11-13", [reference("ice", "2")], { ice: 3 }, [], { ice: { stockInitial: 99, entrees: 0, stockRestant: 99, sorties: 8 } });
+    const actuals = buildMaterialStockActuals([level("ice", "GLACE")], [], "2026-11-01", "2026-11-13", [reference("ice", "2")], { ice: 3 }, [], { ice: { stockInitial: 99, entrees: 0, stockRestant: 91, sorties: 8 } }, {}, { ice: 500 });
+    // GLACE (Suivi hebdo) : SI total = Stock initial, jamais le report ; (8 − 3) × 2.
     expect(actuals.ice.quantity).toBe(10);
   });
   it("includes Macaron, Amandes and Sirop with adjacent-count context and the chocolate component", () => {

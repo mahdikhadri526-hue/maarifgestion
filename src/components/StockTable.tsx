@@ -1936,8 +1936,12 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
                 const v0 = getRowValues(level);
                 const v = v0;
                 const stockTotal = stockTotalFromRemaining(Number(v.stockRestant) || 0, mepMap[level.productId] ?? 0);
+                // Lignes issues entièrement du Suivi hebdo : SI total = Stock initial.
+                const fromWeekly = (level.productName === "GLACE" && level.category === "alimentaire")
+                  || level.productId === MACARON_AGG_ID || level.productId === CHANTILLY_AGG_ID || level.productId === AMANDES_AGG_ID;
+                const initialTotal: number | undefined = fromWeekly ? Number(v.stockInitial) || 0 : previousStockTotals[level.productId];
                 const sortiesTotal = sortiesTotalFromBalance(
-                  previousStockTotals[level.productId],
+                  initialTotal,
                   Number(v.entrees) || 0,
                   stockTotal,
                   Number(v.sorties) || 0,
@@ -2048,7 +2052,7 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
                   {showMepCols && <td className="p-3 text-right font-mono text-sm text-primary font-semibold">
                     <div className="flex items-center justify-end gap-1">
                       <span title={opening ? `Stock de départ défini le ${formatDateFR(opening.opening_date)} par ${opening.performed_by}` : undefined}>
-                        {previousStockLoading ? "…" : previousStockTotals[level.productId] === undefined ? "—" : fmtQty(level.productId, previousStockTotals[level.productId])}
+                        {previousStockLoading ? "…" : initialTotal === undefined ? "—" : fmtQty(level.productId, initialTotal)}
                       </span>
                       <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" disabled={previousStockLoading || !canOpenInitial}
                         aria-label={`Définir le stock total de départ ${level.productName}`}
@@ -2061,7 +2065,7 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
                     </div>
                   </td>}
                   {showMepCols && showRefCols && <td className="p-3 text-right font-mono text-sm text-muted-foreground">
-                    {previousStockLoading ? "…" : renderReference("initialTotal", previousStockTotals[level.productId])}
+                    {previousStockLoading ? "…" : renderReference("initialTotal", initialTotal)}
                   </td>}
                   <td className="p-3 text-right font-mono text-sm text-success">{fmtQty(level.productId, v.entrees)}</td>
                   {showRefCols && (

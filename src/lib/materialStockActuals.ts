@@ -68,7 +68,9 @@ function computeMaterialStockActuals(
     row.stockRestant = roundStockQuantity(row.stockInitial + row.entrees - row.sorties);
   }
   /** Sorties total = stock initial total + entrées − stock total, same rule as Stock restant. */
-  const weeklyIds = new Set<string>();
+  const weeklyIds = new Set<string>([MACARON_AGG_ID, AMANDES_AGG_ID]);
+  // GLACE vient entièrement du Suivi hebdo : même règle (SI total = Stock initial).
+  for (const level of levels) if (level.productName === "GLACE" && overridden.has(level.productId)) weeklyIds.add(level.productId);
   const balance = (id: string, outputs: number, miseEnPlace: number) => {
     const row = totals[id];
     if (!row) return roundStockQuantity((Number(outputs) || 0) - (Number(miseEnPlace) || 0));
