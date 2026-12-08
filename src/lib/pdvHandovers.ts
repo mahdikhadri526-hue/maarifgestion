@@ -41,6 +41,32 @@ export function isHandoverAudioAvailable(
   );
 }
 
+export const PDV_HANDOVER_VISIBLE_DAYS = 2;
+
+export function isHandoverWithinLastDays(
+  occurredAt: string,
+  now = new Date(),
+  days = PDV_HANDOVER_VISIBLE_DAYS,
+): boolean {
+  const date = new Date(occurredAt);
+  if (Number.isNaN(date.getTime())) return false;
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  start.setDate(start.getDate() - (Math.max(1, days) - 1));
+  return date.getTime() >= start.getTime();
+}
+
+export function splitHandoversByRecency(
+  handovers: PdvHandover[],
+  now = new Date(),
+): { recent: PdvHandover[]; older: PdvHandover[] } {
+  const recent: PdvHandover[] = [];
+  const older: PdvHandover[] = [];
+  for (const handover of handovers) {
+    (isHandoverWithinLastDays(handover.occurred_at, now) ? recent : older).push(handover);
+  }
+  return { recent, older };
+}
+
 export function validateHandoverInput(input: {
   managerName: string;
   occurredAt: string;

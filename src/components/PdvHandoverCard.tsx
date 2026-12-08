@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeftRight, Clock3, FileText, Loader2, Mic, Plus, RotateCcw, Square, Volume2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeftRight, ChevronDown, ChevronUp, Clock3, FileText, Loader2, Mic, Plus, RotateCcw, Square, Volume2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useManagers } from "@/lib/roster";
@@ -10,6 +10,7 @@ import {
   localHandoverDateTime,
   saveVoicePdvHandover,
   saveWrittenPdvHandover,
+  splitHandoversByRecency,
   validateHandoverInput,
   type PdvHandover,
   type PdvHandoverKind,
@@ -71,6 +72,7 @@ export function PdvHandoverCard() {
   const [occurredAt, setOccurredAt] = useState(() => localHandoverDateTime());
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const [showOlder, setShowOlder] = useState(false);
   const [recording, setRecording] = useState(false);
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
   const [recordedUrl, setRecordedUrl] = useState<string | null>(null);
@@ -98,6 +100,9 @@ export function PdvHandoverCard() {
   }, [pdvId]);
 
   useEffect(() => { void load(); }, [load]);
+
+  const { recent, older } = useMemo(() => splitHandoversByRecency(handovers), [handovers]);
+  const visibleHandovers = showOlder ? handovers : recent;
 
   const resetRecording = useCallback(() => {
     if (recordedUrl) URL.revokeObjectURL(recordedUrl);
@@ -261,23 +266,36 @@ export function PdvHandoverCard() {
         ) : null}
 
         <div className={showForm ? "mt-5" : ""}>
-          <h4 className="mb-3 flex items-center gap-2 text-sm font-semibold"><Clock3 className="h-4 w-4 text-primary" />Dernières passations</h4>
+          <h4 className="mb-3 flex items-center gap-2 text-sm font-semibold"><Clock3 className="h-4 w-4 text-primary" />Passations du jour et de la veille</h4>
           {loading ? (
             <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Chargement…</div>
           ) : handovers.length === 0 ? (
             <p className="rounded-lg border border-dashed py-5 text-center text-sm text-muted-foreground">Aucune passation enregistrée pour ce PDV.</p>
           ) : (
-            <div className="max-h-[32rem] space-y-3 overflow-y-auto pr-1">
-              {handovers.map((handover) => (
-                <article key={handover.id} className="rounded-lg border bg-background p-3 sm:p-4">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant={handover.kind === "voice" ? "default" : "secondary"}>{handover.kind === "voice" ? <Mic className="mr-1 h-3 w-3" /> : <FileText className="mr-1 h-3 w-3" />}{handover.kind === "voice" ? "Vocale" : "Écrite"}</Badge>
-                    <span className="text-sm font-semibold">{handover.manager_name}</span>
-                    <time className="ml-auto text-xs text-muted-foreground" dateTime={handover.occurred_at}>{dateTimeFormat.format(new Date(handover.occurred_at))}</time>
-                  </div>
-                  {handover.kind === "written" ? <p className="mt-3 whitespace-pre-wrap break-words text-sm">{handover.message}</p> : <HandoverAudio handover={handover} />}
-                </article>
-              ))}
+            <div className="space-y-3">
+              {visibleHandovers.length === 0 ? (
+                <p className="rounded-lg border border-dashed py-4 text-center text-sm text-muted-foreground">Aucune passation aujourd’hui ni hier.</p>
+              ) : (
+                <div className="max-h-[32rem] space-y-3 overflow-y-auto pr-1">
+                  {visibleHandovers.map((handover) => (
+                    <article key={handover.id} className="rounded-lg border bg-background p-3 sm:p-4">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant={handover.kind === "voice" ? "default" : "secondary"}>{handover.kind === "voice" ? <Mic className="mr-1 h-3 w-3" /> : <FileText className="mr-1 h-3 w-3" />}{handover.kind === "voice" ? "Vocale" : "Écrite"}</Badge>
+                        <span className="text-sm font-semibold">{handover.manager_name}</span>
+                        <time className="ml-auto text-xs text-muted-foreground" dateTime={handover.occurred_at}>{dateTimeFormat.format(new Date(handover.occurred_at))}</time>
+                      </div>
+                      {handover.kind === "written" ? <p className="mt-3 whitespace-pre-wrap break-words text-sm">{handover.message}</p> : <HandoverAudio handover={handover} />}
+                    </article>
+                  ))}
+                </div>
+              )}
+              {older.length > 0 && (
+                <div className="flex justify-center">
+                  <Button type="button" variant="outline" size="sm" onClick={() => setShowOlder((current) => !current)} aria-expanded={showOlder}>
+                    {showOlder ? <ChevronUp /> : <ChevronDown />}{showOlder ? "Afficher moins" : `Afficher plus (${older.length})`}
+                  </Button>
+                </div>
+              )}
             </div>
           )}
         </div>
