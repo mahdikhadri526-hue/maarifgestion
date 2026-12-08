@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import {
+  handoverAudioExpiry,
+  isHandoverAudioAvailable,
+  localHandoverDateTime,
+  validateHandoverInput,
+} from "@/lib/pdvHandovers";
+
+const validWritten = { managerName: "Manager Maarif", occurredAt: "2026-12-08T07:45", kind: "written" as const, message: "Contrôle terminé" };
+
+describe("Passation du PDV", () => {
+  it("conserve l’audio exactement 15 jours après sa création", () => {
+    expect(handoverAudioExpiry(new Date("2026-12-08T07:45:00Z")).toISOString()).toBe("2026-12-23T07:45:00.000Z");
+  });
+
+  it("ne rend plus l’audio disponible à son échéance mais conserve la ligne", () => {
+    const handover = { audio_path: "pdv/user/vocal.webm", expires_at: "2026-12-23T07:45:00Z" };
+    expect(isHandoverAudioAvailable(handover, new Date("2026-12-23T07:44:59Z"))).toBe(true);
+    expect(isHandoverAudioAvailable(handover, new Date("2026-12-23T07:45:00Z"))).toBe(false);
+    expect(isHandoverAudioAvailable({ audio_path: null, expires_at: handover.expires_at }, new Date("2026-12-08T07:45:00Z"))).toBe(false);
+  });
+
+  it("exige le manager et la date/heure", () => {
+    expect(validateHandoverInput({ ...validWritten, managerName: " " })).toBe("Sélectionnez le manager.");
+    expect(validateHandoverInput({ ...validWritten, occurredAt: "" })).toBe("Indiquez une date et une heure valides.");
+  });
+
+  it("exige un texte pour une passation écrite", () => {
+    expect(validateHandoverInput({ ...validWritten, message: "  " })).toBe("Rédigez la passation avant de l’enregistrer.");
+    expect(validateHandoverInput(validWritten)).toBeNull();
+  });
+
+  it("exige un enregistrement pour une passation vocale", () => {
+    expect(validateHandoverInput({ managerName: "Manager Maarif", occurredAt: "2026-12-08T07:45", kind: "voice" })).toBe("Enregistrez un vocal avant de l’enregistrer.");
+  });
+
+  it("ne bloque pas une passation écrite à cause d’un ancien vocal volumineux", () => {
+    const oversized = new Blob([new Uint8Array(20 * 1024 * 1024 + 1)], { type: "audio/webm" });
+    expect(validateHandoverInput({ ...validWritten, audioBlob: oversized })).toBeNull();
+    expect(validateHandoverInput({ managerName: "Manager Maarif", occurredAt: "2026-12-08T07:45", kind: "voice", audioBlob: oversized })).toBe("Le vocal ne doit pas dépasser 20 Mo.");
+  });
+
+  it("produit une date et heure locale compatible avec le champ de saisie", () => {
+    expect(localHandoverDateTime(new Date(2026, 11, 8, 7, 45))).toBe("2026-12-08T07:45");
+  });
+});

@@ -26,6 +26,7 @@ const UserManagement = lazy(() => import("@/components/auth/UserManagement").the
 const AnomalyCenter = lazy(() => import("@/components/anomalies/AnomalyCenter").then((m) => ({ default: m.AnomalyCenter })));
 import { LayoutDashboard, History, PlusCircle, Database, FileText, BarChart3, ClipboardList, Boxes, ClipboardCheck, CalendarDays, ArrowRight, Thermometer, ChefHat, Sparkles, Snowflake, Scale, CalendarClock, Wrench, ScanFace, Users } from "lucide-react";
 import { PepTodayCard } from "@/components/pep/PepTodayCard";
+import { PdvHandoverCard } from "@/components/PdvHandoverCard";
 import { TechAlertsCard } from "@/components/tech/TechAlertsCard";
 import { ManagerVerifyAlert } from "@/components/tech/ManagerVerifyAlert";
 import { isTechEnabled, isPreviewHost, TECH_ACCOUNT_EMAILS } from "@/lib/techFeature";
@@ -218,9 +219,8 @@ const Index = () => {
             <p className="text-sm text-muted-foreground">Votre compte n'a accès à aucune section. Contactez l'administrateur.</p>
           </div>
         )}
-        {tab === "dashboard" && (<div key={refreshKey}>
-          <>
-            {/* Hero Section */}
+        {tab === "dashboard" && (<>
+          {/* Hero Section */}
             <div className="relative bg-gradient-to-br from-primary/10 via-primary/5 to-transparent rounded-2xl border p-6 sm:p-8 overflow-hidden">
               <div className="absolute top-0 right-0 w-40 h-40 bg-primary/5 rounded-full -translate-y-1/2 translate-x-1/2" />
               <div className="absolute bottom-0 left-0 w-24 h-24 bg-primary/5 rounded-full translate-y-1/2 -translate-x-1/2" />
@@ -239,6 +239,11 @@ const Index = () => {
               </div>
             </div>
 
+          {/* Passation entre managers — première rubrique sous l’accueil */}
+          {!isTechAccount && <PdvHandoverCard />}
+
+          {/* Les actualisations du catalogue ne doivent pas fermer une passation en cours. */}
+          <div key={refreshKey}>
             {/* Fiches autocontrôle en attente — masquées pour le compte technique */}
             {!isTechAccount && <PendingAutocontrolAlerts onOpen={() => setTab("autocontrole")} />}
 
@@ -303,7 +308,7 @@ const Index = () => {
             )}
 
 
-          </></div>
+          </div></>
         )}
 
         {tab !== "dashboard" && (

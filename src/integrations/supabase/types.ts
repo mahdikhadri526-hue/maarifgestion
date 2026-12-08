@@ -1479,6 +1479,60 @@ export type Database = {
           },
         ]
       }
+      pdv_handovers: {
+        Row: {
+          audio_duration_seconds: number | null
+          audio_mime_type: string | null
+          audio_path: string | null
+          created_at: string
+          created_by: string
+          expires_at: string | null
+          id: string
+          kind: string
+          manager_name: string
+          message: string | null
+          occurred_at: string
+          pdv_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          audio_duration_seconds?: number | null
+          audio_mime_type?: string | null
+          audio_path?: string | null
+          created_at?: string
+          created_by: string
+          expires_at?: string | null
+          id?: string
+          kind: string
+          manager_name: string
+          message?: string | null
+          occurred_at?: string
+          pdv_id: string
+        }
+        Update: {
+          audio_duration_seconds?: number | null
+          audio_mime_type?: string | null
+          audio_path?: string | null
+          created_at?: string
+          created_by?: string
+          expires_at?: string | null
+          id?: string
+          kind?: string
+          manager_name?: string
+          message?: string | null
+          occurred_at?: string
+          pdv_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pdv_handovers_pdv_id_fkey"
+            columns: ["pdv_id"]
+            isOneToOne: false
+            referencedRelation: "pdvs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pdv_permissions: {
         Row: {
           allowed: boolean

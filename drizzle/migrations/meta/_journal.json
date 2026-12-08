@@ -477,6 +477,27 @@
       "when": 1796559815110,
       "tag": "0067_keep_daily_mise_en_place_entries",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1796716131968,
+      "tag": "0068_create_pdv_handovers",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1796716149751,
+      "tag": "0069_retain_pdv_voice_handover_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1796716414236,
+      "tag": "0070_fix_pdv_handover_audio_upload_path",
+      "breakpoints": true
     }
   ]
 }

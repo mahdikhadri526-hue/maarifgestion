@@ -1,0 +1,287 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowLeftRight, Clock3, FileText, Loader2, Mic, Plus, RotateCcw, Square, Volume2 } from "lucide-react";
+import { toast } from "sonner";
+import { useAuth } from "@/contexts/AuthContext";
+import { useManagers } from "@/lib/roster";
+import {
+  getPdvHandoverAudioUrl,
+  isHandoverAudioAvailable,
+  loadPdvHandovers,
+  localHandoverDateTime,
+  saveVoicePdvHandover,
+  saveWrittenPdvHandover,
+  validateHandoverInput,
+  type PdvHandover,
+  type PdvHandoverKind,
+} from "@/lib/pdvHandovers";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+
+const dateTimeFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" });
+const durationFormat = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+
+function HandoverAudio({ handover }: { handover: PdvHandover }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const available = isHandoverAudioAvailable(handover);
+
+  const listen = async () => {
+    if (!handover.audio_path) return;
+    setLoading(true);
+    try {
+      setUrl(await getPdvHandoverAudioUrl(handover.audio_path));
+    } catch {
+      toast.error("Le vocal n’a pas pu être ouvert.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!handover.audio_path) {
+    return <p className="mt-3 text-xs text-muted-foreground">Enregistrement audio supprimé après 15 jours ; les informations de la passation sont conservées.</p>;
+  }
+  if (!available) {
+    return <p className="mt-3 text-xs text-muted-foreground">Cet enregistrement audio a atteint sa limite de conservation de 15 jours.</p>;
+  }
+  if (url) return <audio className="mt-3 h-9 w-full max-w-md" src={url} controls autoPlay preload="metadata" />;
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2">
+      <Button type="button" variant="outline" size="sm" onClick={() => void listen()} disabled={loading}>
+        {loading ? <Loader2 className="animate-spin" /> : <Volume2 />}Écouter le vocal
+      </Button>
+      {handover.expires_at && <span className="text-xs text-muted-foreground">Audio conservé jusqu’au {dateTimeFormat.format(new Date(handover.expires_at))}</span>}
+    </div>
+  );
+}
+
+export function PdvHandoverCard() {
+  const { pdvId, pdv, user, role, hasAdminRole, isRegionalAdmin } = useAuth();
+  const managers = useManagers();
+  const canCreate = role === "manager" || hasAdminRole || isRegionalAdmin;
+  const [handovers, setHandovers] = useState<PdvHandover[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showForm, setShowForm] = useState(false);
+  const [kind, setKind] = useState<PdvHandoverKind>("written");
+  const [managerName, setManagerName] = useState("");
+  const [occurredAt, setOccurredAt] = useState(() => localHandoverDateTime());
+  const [message, setMessage] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
+  const [recordedUrl, setRecordedUrl] = useState<string | null>(null);
+  const [seconds, setSeconds] = useState(0);
+  const recorder = useRef<MediaRecorder | null>(null);
+  const stream = useRef<MediaStream | null>(null);
+  const chunks = useRef<Blob[]>([]);
+  const startedAt = useRef(0);
+  const discardRecording = useRef(false);
+
+  const load = useCallback(async () => {
+    if (!pdvId) {
+      setHandovers([]);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    try {
+      setHandovers(await loadPdvHandovers(pdvId));
+    } catch {
+      toast.error("Les passations du PDV n’ont pas pu être chargées.");
+    } finally {
+      setLoading(false);
+    }
+  }, [pdvId]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const resetRecording = useCallback(() => {
+    if (recordedUrl) URL.revokeObjectURL(recordedUrl);
+    setRecordedBlob(null);
+    setRecordedUrl(null);
+    setSeconds(0);
+  }, [recordedUrl]);
+
+  const stopRecording = useCallback(() => {
+    if (recorder.current?.state === "recording") recorder.current.stop();
+    setRecording(false);
+  }, []);
+
+  useEffect(() => {
+    if (!recording) return;
+    const timer = window.setInterval(() => {
+      const elapsed = Math.max(1, Math.round((Date.now() - startedAt.current) / 1000));
+      setSeconds(elapsed);
+      if (elapsed >= 600) stopRecording();
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [recording, stopRecording]);
+
+  useEffect(() => () => {
+    stream.current?.getTracks().forEach((track) => track.stop());
+    if (recordedUrl) URL.revokeObjectURL(recordedUrl);
+  }, [recordedUrl]);
+
+  const startRecording = async () => {
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      toast.error("L’enregistrement vocal n’est pas disponible sur cet appareil.");
+      return;
+    }
+    try {
+      discardRecording.current = false;
+      resetRecording();
+      const mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.current = mediaStream;
+      const preferred = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm", "audio/ogg"]
+        .find((type) => MediaRecorder.isTypeSupported(type));
+      const mediaRecorder = preferred ? new MediaRecorder(mediaStream, { mimeType: preferred }) : new MediaRecorder(mediaStream);
+      recorder.current = mediaRecorder;
+      chunks.current = [];
+      mediaRecorder.ondataavailable = (event) => { if (event.data.size) chunks.current.push(event.data); };
+      mediaRecorder.onstop = () => {
+        if (!discardRecording.current) {
+          const blob = new Blob(chunks.current, { type: mediaRecorder.mimeType || "audio/webm" });
+          setRecordedBlob(blob);
+          setRecordedUrl(URL.createObjectURL(blob));
+          setSeconds(Math.max(1, Math.round((Date.now() - startedAt.current) / 1000)));
+        }
+        chunks.current = [];
+        stream.current?.getTracks().forEach((track) => track.stop());
+        stream.current = null;
+      };
+      startedAt.current = Date.now();
+      setSeconds(0);
+      mediaRecorder.start(1000);
+      setRecording(true);
+    } catch {
+      toast.error("Autorisez le microphone pour enregistrer la passation.");
+    }
+  };
+
+  const closeForm = () => {
+    discardRecording.current = true;
+    if (recording) stopRecording();
+    resetRecording();
+    setShowForm(false);
+    setMessage("");
+    setManagerName("");
+    setKind("written");
+    setOccurredAt(localHandoverDateTime());
+  };
+
+  const save = async () => {
+    if (!pdvId || !user) return;
+    const validation = validateHandoverInput({ managerName, occurredAt, kind, message, audioBlob: recordedBlob });
+    if (validation) {
+      toast.error(validation);
+      return;
+    }
+    setSaving(true);
+    try {
+      const saved = kind === "written"
+        ? await saveWrittenPdvHandover({ pdvId, managerName, occurredAt, message, userId: user.id })
+        : await saveVoicePdvHandover({ pdvId, managerName, occurredAt, blob: recordedBlob!, durationSeconds: seconds, userId: user.id });
+      setHandovers((current) => [saved, ...current]);
+      toast.success(kind === "written" ? "Passation écrite enregistrée." : "Passation vocale enregistrée ; son audio sera supprimé après 15 jours.");
+      closeForm();
+    } catch {
+      toast.error("La passation n’a pas pu être enregistrée. Réessayez.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card className="overflow-hidden border-primary/20">
+      <CardHeader className="flex flex-col gap-3 space-y-0 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <div>
+          <CardTitle className="flex items-center gap-2 text-lg"><ArrowLeftRight className="h-5 w-5 text-primary" />Passation du PDV</CardTitle>
+          <CardDescription className="mt-1">Consignes entre managers{pdv?.name ? ` — ${pdv.name}` : ""}. Les audios sont supprimés après 15 jours.</CardDescription>
+        </div>
+        {canCreate && !showForm && <Button type="button" onClick={() => setShowForm(true)} disabled={!pdvId}><Plus />Nouvelle passation</Button>}
+      </CardHeader>
+      <CardContent className="p-4 sm:p-5">
+        {!pdvId ? (
+          <p className="text-sm text-muted-foreground">Sélectionnez un PDV pour consulter ses passations.</p>
+        ) : showForm && canCreate ? (
+          <div className="space-y-4 rounded-lg border bg-background p-4">
+            <div className="grid grid-cols-2 gap-2" role="group" aria-label="Type de passation">
+              <Button type="button" variant={kind === "written" ? "default" : "outline"} onClick={() => { if (recording) stopRecording(); setKind("written"); }}><FileText />Passation écrite</Button>
+              <Button type="button" variant={kind === "voice" ? "default" : "outline"} onClick={() => setKind("voice")}><Mic />Passation vocale</Button>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="handover-manager">Manager *</Label>
+                <Select value={managerName} onValueChange={setManagerName}>
+                  <SelectTrigger id="handover-manager"><SelectValue placeholder="Choisir dans la liste du PDV" /></SelectTrigger>
+                  <SelectContent>
+                    {managers.map((manager) => <SelectItem key={manager} value={manager}>{manager}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                {managers.length === 0 && <p className="text-xs text-destructive">Aucun manager n’est enregistré dans la liste de ce PDV.</p>}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="handover-time">Date et heure *</Label>
+                <Input id="handover-time" type="datetime-local" value={occurredAt} max={localHandoverDateTime()} onChange={(event) => setOccurredAt(event.target.value)} />
+              </div>
+            </div>
+            {kind === "written" ? (
+              <div className="space-y-2">
+                <Label htmlFor="handover-message">Consignes et informations à transmettre *</Label>
+                <Textarea id="handover-message" value={message} onChange={(event) => setMessage(event.target.value)} maxLength={5000} rows={5} placeholder="Écrivez les consignes, événements et actions à suivre…" />
+                <p className="text-right text-xs text-muted-foreground">{message.length}/5000</p>
+              </div>
+            ) : (
+              <div className="rounded-lg border border-dashed p-4 text-center">
+                <p className="mb-3 text-sm text-muted-foreground">Enregistrez votre vocal (10 minutes maximum). Seul l’audio sera supprimé après 15 jours.</p>
+                {recordedUrl && !recording ? (
+                  <div className="space-y-3">
+                    <audio className="mx-auto w-full max-w-md" src={recordedUrl} controls preload="metadata" />
+                    <p className="text-xs text-muted-foreground">Durée : {durationFormat(seconds)}</p>
+                    <Button type="button" variant="outline" onClick={() => void startRecording()} disabled={saving}><RotateCcw />Recommencer</Button>
+                  </div>
+                ) : (
+                  <Button type="button" variant={recording ? "destructive" : "outline"} onClick={recording ? stopRecording : () => void startRecording()} disabled={saving}>
+                    {recording ? <Square /> : <Mic />}{recording ? `Arrêter · ${durationFormat(seconds)}` : "Commencer l’enregistrement"}
+                  </Button>
+                )}
+              </div>
+            )}
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button type="button" variant="outline" onClick={closeForm} disabled={saving}>Annuler</Button>
+              <Button type="button" onClick={() => void save()} disabled={saving || recording || managers.length === 0}>
+                {saving ? <Loader2 className="animate-spin" /> : kind === "written" ? <FileText /> : <Mic />}Enregistrer la passation
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
+        <div className={showForm ? "mt-5" : ""}>
+          <h4 className="mb-3 flex items-center gap-2 text-sm font-semibold"><Clock3 className="h-4 w-4 text-primary" />Dernières passations</h4>
+          {loading ? (
+            <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Chargement…</div>
+          ) : handovers.length === 0 ? (
+            <p className="rounded-lg border border-dashed py-5 text-center text-sm text-muted-foreground">Aucune passation enregistrée pour ce PDV.</p>
+          ) : (
+            <div className="max-h-[32rem] space-y-3 overflow-y-auto pr-1">
+              {handovers.map((handover) => (
+                <article key={handover.id} className="rounded-lg border bg-background p-3 sm:p-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant={handover.kind === "voice" ? "default" : "secondary"}>{handover.kind === "voice" ? <Mic className="mr-1 h-3 w-3" /> : <FileText className="mr-1 h-3 w-3" />}{handover.kind === "voice" ? "Vocale" : "Écrite"}</Badge>
+                    <span className="text-sm font-semibold">{handover.manager_name}</span>
+                    <time className="ml-auto text-xs text-muted-foreground" dateTime={handover.occurred_at}>{dateTimeFormat.format(new Date(handover.occurred_at))}</time>
+                  </div>
+                  {handover.kind === "written" ? <p className="mt-3 whitespace-pre-wrap break-words text-sm">{handover.message}</p> : <HandoverAudio handover={handover} />}
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
