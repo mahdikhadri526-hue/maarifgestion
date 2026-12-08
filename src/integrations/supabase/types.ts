@@ -1479,6 +1479,33 @@ export type Database = {
           },
         ]
       }
+      pdv_handover_reads: {
+        Row: {
+          handover_id: string
+          read_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          handover_id: string
+          read_at?: string
+          user_id: string
+        }
+        Update: {
+          handover_id?: string
+          read_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pdv_handover_reads_handover_id_fkey"
+            columns: ["handover_id"]
+            isOneToOne: false
+            referencedRelation: "pdv_handovers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pdv_handovers: {
         Row: {
           audio_duration_seconds: number | null

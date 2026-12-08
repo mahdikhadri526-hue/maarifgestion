@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftRight, Clock3, FileText, Loader2, Mic, Plus, RotateCcw, Square, Volume2 } from "lucide-react";
+import { ArrowLeftRight, ChevronDown, ChevronUp, Clock3, FileText, Loader2, Mic, Plus, RotateCcw, Square, Volume2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useManagers } from "@/lib/roster";
 import {
   getPdvHandoverAudioUrl,
   isHandoverAudioAvailable,
-  isHandoverWithinLastDays,
   loadPdvHandovers,
+  loadReadHandoverIds,
+  markPdvHandoverRead,
+  countUnreadHandovers,
   localHandoverDateTime,
   saveVoicePdvHandover,
   saveWrittenPdvHandover,
+  splitHandoversByRecency,
   validateHandoverInput,
   type PdvHandover,
   type PdvHandoverKind,
@@ -72,6 +75,8 @@ export function PdvHandoverCard() {
   const [occurredAt, setOccurredAt] = useState(() => localHandoverDateTime());
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const [showOlder, setShowOlder] = useState(false);
+  const [readIds, setReadIds] = useState<Set<string>>(() => new Set());
   const [recording, setRecording] = useState(false);
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
   const [recordedUrl, setRecordedUrl] = useState<string | null>(null);
@@ -90,20 +95,34 @@ export function PdvHandoverCard() {
     }
     setLoading(true);
     try {
-      setHandovers(await loadPdvHandovers(pdvId));
+      const rows = await loadPdvHandovers(pdvId);
+      setHandovers(rows);
+      const userId = user?.id;
+      if (userId) {
+        try { setReadIds(await loadReadHandoverIds(userId, rows.map((row) => row.id))); } catch { /* lecture facultative */ }
+      }
     } catch {
       toast.error("Les passations du PDV n’ont pas pu être chargées.");
     } finally {
       setLoading(false);
     }
-  }, [pdvId]);
+  }, [pdvId, user?.id]);
 
   useEffect(() => { void load(); }, [load]);
 
-  const visibleHandovers = useMemo(
-    () => handovers.filter((handover) => isHandoverWithinLastDays(handover.occurred_at)),
-    [handovers],
-  );
+  const unreadCount = useMemo(() => countUnreadHandovers(handovers, readIds, user?.id), [handovers, readIds, user?.id]);
+  const markRead = async (handoverId: string) => {
+    if (!user) return;
+    try {
+      await markPdvHandoverRead(handoverId, user.id);
+      setReadIds((current) => new Set(current).add(handoverId));
+    } catch {
+      toast.error("Impossible de marquer la passation comme lue.");
+    }
+  };
+
+  const { recent, older } = useMemo(() => splitHandoversByRecency(handovers), [handovers]);
+  const visibleHandovers = showOlder ? handovers : recent;
 
   const resetRecording = useCallback(() => {
     if (recordedUrl) URL.revokeObjectURL(recordedUrl);
@@ -205,7 +224,7 @@ export function PdvHandoverCard() {
     <Card className="overflow-hidden border-primary/20">
       <CardHeader className="flex flex-col gap-3 space-y-0 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <div>
-          <CardTitle className="flex items-center gap-2 text-lg"><ArrowLeftRight className="h-5 w-5 text-primary" />Passation du PDV</CardTitle>
+          <CardTitle className="flex items-center gap-2 text-lg"><ArrowLeftRight className="h-5 w-5 text-primary" />Passation du PDV{unreadCount > 0 && <Badge variant="destructive" aria-label={`${unreadCount} passation(s) non lue(s)`}>{unreadCount} non lue{unreadCount > 1 ? "s" : ""}</Badge>}</CardTitle>
           <CardDescription className="mt-1">Consignes entre managers{pdv?.name ? ` — ${pdv.name}` : ""}. Les audios sont supprimés après 15 jours.</CardDescription>
         </div>
         {canCreate && !showForm && <Button type="button" onClick={() => setShowForm(true)} disabled={!pdvId}><Plus />Nouvelle passation</Button>}
@@ -286,8 +305,21 @@ export function PdvHandoverCard() {
                         <time className="ml-auto text-xs text-muted-foreground" dateTime={handover.occurred_at}>{dateTimeFormat.format(new Date(handover.occurred_at))}</time>
                       </div>
                       {handover.kind === "written" ? <p className="mt-3 whitespace-pre-wrap break-words text-sm">{handover.message}</p> : <HandoverAudio handover={handover} />}
+                      {handover.created_by !== user?.id && !readIds.has(handover.id) && (
+                        <div className="mt-3 flex items-center justify-between gap-2 rounded-md bg-destructive/10 px-3 py-2">
+                          <span className="text-xs font-semibold text-destructive">Non lue</span>
+                          <Button type="button" size="sm" variant="outline" onClick={() => void markRead(handover.id)}>Marquer comme lue</Button>
+                        </div>
+                      )}
                     </article>
                   ))}
+                </div>
+              )}
+              {older.length > 0 && (
+                <div className="flex justify-center">
+                  <Button type="button" variant="outline" size="sm" onClick={() => setShowOlder((current) => !current)} aria-expanded={showOlder}>
+                    {showOlder ? <ChevronUp /> : <ChevronDown />}{showOlder ? "Afficher moins" : `Afficher plus (${older.length})`}
+                  </Button>
                 </div>
               )}
             </div>

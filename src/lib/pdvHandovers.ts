@@ -55,6 +55,18 @@ export function isHandoverWithinLastDays(
   return date.getTime() >= start.getTime();
 }
 
+export function splitHandoversByRecency(
+  handovers: PdvHandover[],
+  now = new Date(),
+): { recent: PdvHandover[]; older: PdvHandover[] } {
+  const recent: PdvHandover[] = [];
+  const older: PdvHandover[] = [];
+  for (const handover of handovers) {
+    (isHandoverWithinLastDays(handover.occurred_at, now) ? recent : older).push(handover);
+  }
+  return { recent, older };
+}
+
 export function validateHandoverInput(input: {
   managerName: string;
   occurredAt: string;
@@ -80,6 +92,28 @@ export async function loadPdvHandovers(pdvId: string): Promise<PdvHandover[]> {
     .limit(100);
   if (error) throw error;
   return (data ?? []) as PdvHandover[];
+}
+
+export async function loadReadHandoverIds(userId: string, handoverIds: string[]): Promise<Set<string>> {
+  if (handoverIds.length === 0) return new Set();
+  const { data, error } = await supabase
+    .from("pdv_handover_reads")
+    .select("handover_id")
+    .eq("user_id", userId)
+    .in("handover_id", handoverIds);
+  if (error) throw error;
+  return new Set((data ?? []).map((row) => row.handover_id));
+}
+
+export async function markPdvHandoverRead(handoverId: string, userId: string): Promise<void> {
+  const { error } = await supabase
+    .from("pdv_handover_reads")
+    .upsert({ handover_id: handoverId, user_id: userId }, { onConflict: "handover_id,user_id", ignoreDuplicates: true });
+  if (error) throw error;
+}
+
+export function countUnreadHandovers(handovers: Pick<PdvHandover, "id" | "created_by">[], readIds: Set<string>, userId?: string): number {
+  return handovers.filter((h) => h.created_by !== userId && !readIds.has(h.id)).length;
 }
 
 export async function saveWrittenPdvHandover(input: {

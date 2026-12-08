@@ -4,10 +4,16 @@ import {
   isHandoverAudioAvailable,
   isHandoverWithinLastDays,
   localHandoverDateTime,
+  splitHandoversByRecency,
   validateHandoverInput,
+  type PdvHandover,
 } from "@/lib/pdvHandovers";
 
 const now = new Date(2026, 11, 8, 9, 10);
+const handoverAt = (occurredAt: string, id: string) => ({
+  id,
+  occurred_at: occurredAt,
+} as PdvHandover);
 
 const validWritten = { managerName: "Manager Maarif", occurredAt: "2026-12-08T07:45", kind: "written" as const, message: "Contrôle terminé" };
 
@@ -47,10 +53,25 @@ describe("Passation du PDV", () => {
     expect(localHandoverDateTime(new Date(2026, 11, 8, 7, 45))).toBe("2026-12-08T07:45");
   });
 
-  it("garde visibles les passations du jour et de la veille, jamais celles d’avant", () => {
+  it("affiche les passations du jour et de la veille, jamais celles d’avant", () => {
     expect(isHandoverWithinLastDays("2026-12-08T00:01", now)).toBe(true);
     expect(isHandoverWithinLastDays("2026-12-07T23:59", now)).toBe(true);
     expect(isHandoverWithinLastDays("2026-12-06T23:59", now)).toBe(false);
     expect(isHandoverWithinLastDays("2026-12-09T08:00", now)).toBe(true);
+  });
+
+  it("place les passations plus anciennes derrière « Afficher plus »", () => {
+    const { recent, older } = splitHandoversByRecency([
+      handoverAt("2026-12-08T08:00", "a"),
+      handoverAt("2026-12-07T18:30", "b"),
+      handoverAt("2026-12-05T12:00", "c"),
+    ], now);
+    expect(recent.map((handover) => handover.id)).toEqual(["a", "b"]);
+    expect(older.map((handover) => handover.id)).toEqual(["c"]);
+  });
+
+  it("n’affiche aucun bouton quand toutes les passations sont du jour ou de la veille", () => {
+    const { older } = splitHandoversByRecency([handoverAt("2026-12-07T18:30", "b")], now);
+    expect(older).toHaveLength(0);
   });
 });
