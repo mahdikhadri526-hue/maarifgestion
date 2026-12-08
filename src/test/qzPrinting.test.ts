@@ -1,12 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-const mock = vi.hoisted(() => ({ active: false, connect: vi.fn(), disconnect: vi.fn(), find: vi.fn(), create: vi.fn(), print: vi.fn(), cert: vi.fn() }));
-vi.mock("@/lib/db", () => ({ supabase: { functions: { invoke: vi.fn().mockResolvedValue({ data: { certificate: null }, error: null }) } } }));
-vi.mock("qz-tray", () => ({ security: { setCertificatePromise: mock.cert, setSignatureAlgorithm: vi.fn(), setSignaturePromise: vi.fn() }, websocket: { isActive: () => mock.active, connect: mock.connect, disconnect: mock.disconnect }, printers: { find: mock.find }, configs: { create: mock.create }, print: mock.print }));
+const mock = vi.hoisted(() => ({ active: false, connect: vi.fn(), disconnect: vi.fn(), find: vi.fn(), create: vi.fn(), print: vi.fn() }));
+vi.mock("qz-tray", () => ({ websocket: { isActive: () => mock.active, connect: mock.connect, disconnect: mock.disconnect }, printers: { find: mock.find }, configs: { create: mock.create }, print: mock.print }));
 import { connectQz, printQzLabel, qzConnectionError, qzConnectionOptions } from "@/lib/qzPrinting";
 import { defaultLabelTemplate } from "@/lib/labelPrinting";
 const fields = { nom: "Crêpe", production: "2026-11-30", dlc: "2026-12-01", lot: "LOT30", ingredients: "Farine", allergenes: "Gluten" };
 beforeEach(() => { vi.clearAllMocks(); mock.active = false; mock.connect.mockImplementation(async () => { mock.active = true; }); mock.find.mockResolvedValue(["Datamax-O'Neil I-4208"]); mock.create.mockReturnValue({ printer: "Datamax" }); mock.print.mockResolvedValue(null); });
 describe("Connexion et envoi QZ Tray", () => {
+  it("n’enregistre aucune signature ni certificat auprès de QZ Tray", async () => {
+    await import("@/lib/qzPrinting");
+    const qz = await import("qz-tray");
+    expect((qz as { security?: unknown }).security).toBeUndefined();
+  });
   it("conserve exactement la connexion localhost sécurisée sur PC", async () => {
     expect(await connectQz()).toEqual(["Datamax-O'Neil I-4208"]);
     expect(mock.connect).toHaveBeenCalledWith({ host: "localhost", usingSecure: true, retries: 1, delay: 1 });
