@@ -210,8 +210,8 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
         <div className="space-y-1"><Label htmlFor="label-production">Date de production</Label><Input id="label-production" type="date" value={fields.production} onChange={event => update("production", event.target.value)} /></div>
         <div className="space-y-1"><Label htmlFor="label-dlc">DLC</Label><Input id="label-dlc" type="date" value={fields.dlc} onChange={event => update("dlc", event.target.value)} /></div>
         <div className="space-y-1 sm:col-span-2"><Label htmlFor="label-lot">Lot</Label><Input id="label-lot" value={fields.lot} onChange={event => update("lot", event.target.value)} /></div>
-        <div className="space-y-1 sm:col-span-2"><Label htmlFor="label-ingredients">Ingrédients</Label><Textarea id="label-ingredients" value={fields.ingredients} onChange={event => update("ingredients", event.target.value)} /></div>
-        <div className="space-y-1 sm:col-span-2"><Label htmlFor="label-allergenes">Allergènes validés</Label><Textarea id="label-allergenes" value={fields.allergenes} onChange={event => update("allergenes", event.target.value)} /></div>
+        <div className="space-y-1 sm:col-span-2"><Label htmlFor="label-ingredients">Ingrédients (facultatif)</Label><Textarea id="label-ingredients" value={fields.ingredients} onChange={event => update("ingredients", event.target.value)} /></div>
+        <div className="space-y-1 sm:col-span-2"><Label htmlFor="label-allergenes">Allergènes validés (facultatif)</Label><Textarea id="label-allergenes" value={fields.allergenes} onChange={event => update("allergenes", event.target.value)} /></div>
       </fieldset>
       {canManage && productId && <Button variant="outline" onClick={saveProduct} disabled={busy || loading || !!loadError || !!validateLabel(fields, 1)}><Save className="h-4 w-4 mr-2" />Enregistrer ce produit d’étiquette</Button>}
       <details className="border-t pt-3"><summary className="cursor-pointer text-sm font-medium">Modèle d’impression</summary><div className="space-y-3 pt-3">

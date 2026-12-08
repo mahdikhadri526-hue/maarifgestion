@@ -31,12 +31,23 @@ describe("Produits d’étiquette par PDV", () => {
     expect(labelProductFields(rows[0])).toEqual(fields);
   });
   it("ne sauvegarde pas un produit incomplet ni sans PDV", async () => {
-    await expect(saveLabelProduct("pdv1", { ...fields, allergenes: "" })).rejects.toThrow("Complétez");
+    await expect(saveLabelProduct("pdv1", { ...fields, lot: "" })).rejects.toThrow("Complétez");
     await expect(saveLabelProduct("", fields)).rejects.toThrow("point de vente");
     expect(mock.insert).not.toHaveBeenCalled();
   });
   it("signale un refus de la base au lieu d’annoncer une sauvegarde", async () => {
     mock.single.mockResolvedValue({ data: null, error: new Error("permission denied") });
     await expect(saveLabelProduct("pdv1", fields)).rejects.toThrow("permission denied");
+  });
+});
+import { renderLabelTemplate, defaultLabelTemplate, validateLabel } from "@/lib/labelPrinting";
+describe("Étiquettes sans ingrédients ni allergènes", () => {
+  const base = { nom: "Gaufre", production: "2026-12-08", dlc: "2026-12-10", lot: "L1", ingredients: "", allergenes: "" };
+  it("accepte une étiquette sans ingrédients ni allergènes", () => expect(validateLabel(base, 1)).toBeNull());
+  it("retire les lignes vides du modèle", () => {
+    const html = renderLabelTemplate(defaultLabelTemplate, base, "html");
+    expect(html).not.toContain("Ingrédients");
+    expect(html).not.toContain("Allergènes");
+    expect(html).toContain("Gaufre");
   });
 });

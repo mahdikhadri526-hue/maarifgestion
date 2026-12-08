@@ -505,6 +505,13 @@
       "when": 1796737019435,
       "tag": "0071_create_pdv_handover_reads",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1796743546296,
+      "tag": "0072_optional_label_ingredients_allergens",
+      "breakpoints": true
     }
   ]
 }

@@ -38,7 +38,8 @@ function validDate(value: string): boolean {
 
 export function validateLabel(fields: LabelFields, quantity: number): string | null {
   if (!Number.isSafeInteger(quantity) || quantity < 1) return "La quantité doit être un entier supérieur à zéro.";
-  if (Object.values(fields).some(value => !value.trim())) return "Complétez toutes les informations de l’étiquette, y compris les allergènes validés.";
+  const required: (keyof LabelFields)[] = ["nom", "production", "dlc", "lot"];
+  if (required.some(key => !fields[key].trim())) return "Complétez le nom, les dates et le lot de l’étiquette.";
   if (!validDate(fields.production) || !validDate(fields.dlc)) return "Vérifiez les dates de production et de DLC.";
   if (fields.dlc < fields.production) return "La DLC ne peut pas précéder la production.";
   return null;
@@ -50,10 +51,14 @@ function escapeHtml(value: string): string {
 
 export function renderLabelTemplate(template: string, fields: LabelFields, mode: LabelMode): string {
   if (!template.trim()) throw new Error("Renseignez votre modèle d’impression.");
-  const missing = Object.keys(fields).filter(key => !template.includes(`{{${key}}}`));
+  const missing = (["nom", "production", "dlc", "lot"] as const).filter(key => !template.includes(`{{${key}}}`));
   if (missing.length) throw new Error(`Informations absentes du modèle : ${missing.join(", ")}.`);
   const values = { ...fields, production: formatDateFR(fields.production), dlc: formatDateFR(fields.dlc) };
-  const source = mode === "dpl" ? template.replace(/\\x02/g, "\x02").replace(/\\x03/g, "\x03") : template;
+  let source = mode === "dpl" ? template.replace(/\\x02/g, "\x02").replace(/\\x03/g, "\x03") : template;
+  // Optional fields left empty drop their whole template line, so the label shows no empty heading.
+  for (const key of ["ingredients", "allergenes"] as const) {
+    if (!fields[key].trim()) source = source.split("\n").filter(line => !line.includes(`{{${key}}}`)).join("\n");
+  }
   return source.replace(/\{\{([^{}]+)\}\}/g, (_, key: string) => {
     if (!(key in values)) throw new Error(`Champ inconnu dans le modèle : ${key}.`);
     const value = values[key as keyof LabelFields];

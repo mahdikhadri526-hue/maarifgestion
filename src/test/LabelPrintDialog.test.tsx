@@ -27,13 +27,13 @@ describe("Formulaire étiquettes", () => {
     render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />);
     await waitFor(() => expect(mocks.loadProducts).toHaveBeenCalledWith("pdv-test"));
     fireEvent.click(screen.getByRole("button", { name: "Nouveau produit d’étiquette" }));
-    for (const [label, value] of [["Nom", "Gâteau"], ["Date de production", "2026-12-01"], ["DLC", "2026-12-03"], ["Lot", "G01"], ["Ingrédients", "Farine, œufs"], ["Allergènes validés", "Gluten, œufs"]]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    for (const [label, value] of [["Nom", "Gâteau"], ["Date de production", "2026-12-01"], ["DLC", "2026-12-03"], ["Lot", "G01"], ["Ingrédients (facultatif)", "Farine, œufs"], ["Allergènes validés (facultatif)", "Gluten, œufs"]]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer ce produit d’étiquette" }));
     await waitFor(() => expect(mocks.saveProduct).toHaveBeenCalledWith("pdv-test", { nom: "Gâteau", production: "2026-12-01", dlc: "2026-12-03", lot: "G01", ingredients: "Farine, œufs", allergenes: "Gluten, œufs" }, undefined));
     await waitFor(() => expect(screen.getByLabelText("Produit")).toHaveTextContent("Gâteau — Étiquette enregistrée"));
     fireEvent.click(screen.getByRole("button", { name: "Nouveau produit d’étiquette" }));
     choose("Produit", "Gâteau — Étiquette enregistrée");
-    expect(screen.getByLabelText("Allergènes validés")).toHaveValue("Gluten, œufs");
+    expect(screen.getByLabelText("Allergènes validés (facultatif)")).toHaveValue("Gluten, œufs");
     expect(screen.getByLabelText("Lot")).toHaveValue("G01");
     expect(screen.getByLabelText("DLC")).toHaveValue("2026-12-03");
   });
@@ -47,8 +47,8 @@ describe("Formulaire étiquettes", () => {
     fireEvent.click(screen.getByRole("button", { name: "Actualiser les imprimantes" }));
     await waitFor(() => expect(screen.getByLabelText("Imprimante Windows")).toHaveTextContent("I-4208"));
     choose("Produit", "Crêpe");
-    await waitFor(() => expect(screen.getByLabelText("Ingrédients")).toHaveValue("Farine"));
-    expect(screen.getByLabelText("Allergènes validés")).toHaveValue("Gluten");
+    await waitFor(() => expect(screen.getByLabelText("Ingrédients (facultatif)")).toHaveValue("Farine"));
+    expect(screen.getByLabelText("Allergènes validés (facultatif)")).toHaveValue("Gluten");
     expect(screen.getByLabelText("Lot")).toHaveValue("");
     choose("Fiche de production", "2026-11-30 — Lot LOT30 — DLC 2026-12-01");
     expect(screen.getByLabelText("Date de production")).toHaveValue("2026-11-30");
