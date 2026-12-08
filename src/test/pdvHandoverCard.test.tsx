@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { PdvHandoverCard } from "@/components/PdvHandoverCard";
 import type { PdvHandover } from "@/lib/pdvHandovers";
 
@@ -43,7 +43,7 @@ vi.mock("@/lib/pdvHandovers", async (importOriginal) => {
 });
 
 describe("Carte Passation du PDV", () => {
-  it("affiche le jour et la veille, l’ancien derrière « Afficher plus »", async () => {
+  it("affiche seulement les passations du jour et de la veille, sans bouton « Afficher plus »", async () => {
     loadPdvHandovers.mockResolvedValue([
       row("a", at(0), "Consigne du jour"),
       row("b", at(-1, 18), "Consigne de la veille"),
@@ -54,20 +54,6 @@ describe("Carte Passation du PDV", () => {
     expect(await screen.findByText("Consigne du jour")).toBeInTheDocument();
     expect(screen.getByText("Consigne de la veille")).toBeInTheDocument();
     expect(screen.queryByText("Consigne ancienne")).not.toBeInTheDocument();
-
-    const more = screen.getByRole("button", { name: /Afficher plus/i });
-    expect(more).toHaveTextContent("Afficher plus (1)");
-    fireEvent.click(more);
-
-    expect(await screen.findByText("Consigne ancienne")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Afficher moins/i })).toBeInTheDocument();
-  });
-
-  it("n’affiche aucun bouton quand tout est du jour ou de la veille", async () => {
-    loadPdvHandovers.mockResolvedValue([row("a", at(0), "Consigne du jour"), row("b", at(-1), "Consigne de la veille")]);
-    render(<PdvHandoverCard />);
-
-    expect(await screen.findByText("Consigne du jour")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Afficher (plus|moins)/i })).not.toBeInTheDocument();
   });
 
@@ -77,6 +63,6 @@ describe("Carte Passation du PDV", () => {
 
     expect(await screen.findByText("Aucune passation aujourd’hui ni hier.")).toBeInTheDocument();
     expect(screen.queryByText("Consigne ancienne")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Afficher plus/i })).toHaveTextContent("Afficher plus (2)");
+    expect(screen.queryByRole("button", { name: /Afficher (plus|moins)/i })).not.toBeInTheDocument();
   });
 });

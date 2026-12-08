@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftRight, ChevronDown, ChevronUp, Clock3, FileText, Loader2, Mic, Plus, RotateCcw, Square, Volume2 } from "lucide-react";
+import { ArrowLeftRight, Clock3, FileText, Loader2, Mic, Plus, RotateCcw, Square, Volume2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useManagers } from "@/lib/roster";
 import {
   getPdvHandoverAudioUrl,
   isHandoverAudioAvailable,
+  isHandoverWithinLastDays,
   loadPdvHandovers,
   localHandoverDateTime,
   saveVoicePdvHandover,
   saveWrittenPdvHandover,
-  splitHandoversByRecency,
   validateHandoverInput,
   type PdvHandover,
   type PdvHandoverKind,
@@ -72,7 +72,6 @@ export function PdvHandoverCard() {
   const [occurredAt, setOccurredAt] = useState(() => localHandoverDateTime());
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
-  const [showOlder, setShowOlder] = useState(false);
   const [recording, setRecording] = useState(false);
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
   const [recordedUrl, setRecordedUrl] = useState<string | null>(null);
@@ -101,8 +100,10 @@ export function PdvHandoverCard() {
 
   useEffect(() => { void load(); }, [load]);
 
-  const { recent, older } = useMemo(() => splitHandoversByRecency(handovers), [handovers]);
-  const visibleHandovers = showOlder ? handovers : recent;
+  const visibleHandovers = useMemo(
+    () => handovers.filter((handover) => isHandoverWithinLastDays(handover.occurred_at)),
+    [handovers],
+  );
 
   const resetRecording = useCallback(() => {
     if (recordedUrl) URL.revokeObjectURL(recordedUrl);
@@ -287,13 +288,6 @@ export function PdvHandoverCard() {
                       {handover.kind === "written" ? <p className="mt-3 whitespace-pre-wrap break-words text-sm">{handover.message}</p> : <HandoverAudio handover={handover} />}
                     </article>
                   ))}
-                </div>
-              )}
-              {older.length > 0 && (
-                <div className="flex justify-center">
-                  <Button type="button" variant="outline" size="sm" onClick={() => setShowOlder((current) => !current)} aria-expanded={showOlder}>
-                    {showOlder ? <ChevronUp /> : <ChevronDown />}{showOlder ? "Afficher moins" : `Afficher plus (${older.length})`}
-                  </Button>
                 </div>
               )}
             </div>

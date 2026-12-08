@@ -55,18 +55,6 @@ export function isHandoverWithinLastDays(
   return date.getTime() >= start.getTime();
 }
 
-export function splitHandoversByRecency(
-  handovers: PdvHandover[],
-  now = new Date(),
-): { recent: PdvHandover[]; older: PdvHandover[] } {
-  const recent: PdvHandover[] = [];
-  const older: PdvHandover[] = [];
-  for (const handover of handovers) {
-    (isHandoverWithinLastDays(handover.occurred_at, now) ? recent : older).push(handover);
-  }
-  return { recent, older };
-}
-
 export function validateHandoverInput(input: {
   managerName: string;
   occurredAt: string;
