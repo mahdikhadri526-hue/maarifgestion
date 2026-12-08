@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 import { declaredAllergens, defaultLabelTemplate, labelProduction, renderLabelTemplate, validateLabel, type LabelFields } from "@/lib/labelPrinting";
 import type { AutocontrolEntry } from "@/lib/autocontrolData";
 
-const fields: LabelFields = { nom: "Crêpe", production: "2026-11-30", dlc: "2026-12-01", lot: "LOT30", ingredients: "Farine, lait", allergenes: "Gluten, lait" };
+const fields: LabelFields = { nom: "Crêpe", production: "2026-11-30", dlc: "2026-12-01", lot: "LOT30", ingredients: "Farine, lait", allergenes: "Gluten, lait", lignes: "" };
 describe("Étiquettes de production", () => {
   it("exige une quantité entière positive", () => {
     expect(validateLabel(fields, 3)).toBeNull();
     for (const value of [0, -1, 1.5, NaN]) expect(validateLabel(fields, value)).not.toBeNull();
   });
-  it("refuse les allergènes absents sans les déduire des noms", () => {
-    expect(validateLabel({ ...fields, allergenes: "" }, 1)).not.toBeNull();
+  it("accepte des allergènes absents sans les déduire des noms", () => {
+    expect(validateLabel({ ...fields, allergenes: "" }, 1)).toBeNull();
     expect(declaredAllergens("Contient du lait")).toBe("");
     expect(declaredAllergens("Allergènes : gluten, lait")).toBe("gluten, lait");
   });
@@ -40,5 +40,29 @@ describe("Étiquettes de production", () => {
     expect(result.startsWith("\x02L\n")).toBe(true);
     expect(result).toContain("Crêpe  E");
     expect(result.match(/\x02/g)).toHaveLength(1);
+  });
+  it("ajoute chaque écriture libre sur sa propre ligne", () => {
+    const html = renderLabelTemplate(defaultLabelTemplate, { ...fields, lignes: "À conserver entre 0 et 4 °C\nOuvert le 08.12.2026" }, "html");
+    expect(html).toContain("<p>À conserver entre 0 et 4 °C</p>");
+    expect(html).toContain("<p>Ouvert le 08.12.2026</p>");
+  });
+  it("n’imprime aucune ligne d’écriture quand elles sont vides", () => {
+    const html = renderLabelTemplate(defaultLabelTemplate, { ...fields, lignes: "  \n \n" }, "html");
+    expect(html).not.toContain("<p></p>");
+    expect(html).not.toContain("lignes");
+    expect(html).toContain("Crêpe");
+  });
+  it("imprime les écritures même quand le modèle ne prévoit pas leur emplacement", () => {
+    const html = renderLabelTemplate("<html><body><p>{{nom}}</p><p>{{production}}</p><p>{{dlc}}</p><p>{{lot}}</p></body></html>", { ...fields, lignes: "Merci de votre visite" }, "html");
+    expect(html).toContain("<p>Merci de votre visite</p></body>");
+  });
+  it("place les écritures à l’emplacement choisi du modèle DPL", () => {
+    const dpl = renderLabelTemplate("{{nom}}\n{{production}}\n{{dlc}}\n{{lot}}\n{{lignes}}\nE", { ...fields, lignes: "Contrôle fait" }, "dpl");
+    expect(dpl).toContain("LOT30\nContrôle fait\nE");
+  });
+  it("empêche une écriture d’imiter un champ du modèle", () => {
+    const html = renderLabelTemplate(defaultLabelTemplate, { ...fields, lignes: "{{nom}} <b>gratuit</b>" }, "html");
+    expect(html).toContain("<p>{{nom}} &lt;b&gt;gratuit&lt;/b&gt;</p>");
+    expect(html).not.toContain("<b>gratuit</b>");
   });
 });

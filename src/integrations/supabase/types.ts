@@ -1231,6 +1231,7 @@ export type Database = {
         Row: {
           allergens: string
           created_at: string
+          custom_lines: string
           dlc: string
           id: string
           ingredients: string
@@ -1244,6 +1245,7 @@ export type Database = {
         Insert: {
           allergens: string
           created_at?: string
+          custom_lines?: string
           dlc: string
           id?: string
           ingredients: string
@@ -1256,6 +1258,7 @@ export type Database = {
         Update: {
           allergens?: string
           created_at?: string
+          custom_lines?: string
           dlc?: string
           id?: string
           ingredients?: string

@@ -9,6 +9,7 @@ export type LabelFields = {
   lot: string;
   ingredients: string;
   allergenes: string;
+  lignes: string;
 };
 export type LabelMode = "html" | "dpl";
 export const defaultLabelTemplate = `<html><head><meta charset="utf-8"></head><body>
@@ -18,7 +19,12 @@ export const defaultLabelTemplate = `<html><head><meta charset="utf-8"></head><b
 <p>Lot : {{lot}}</p>
 <p>Ingrédients : {{ingredients}}</p>
 <p>Allergènes : {{allergenes}}</p>
+<p>{{lignes}}</p>
 </body></html>`;
+
+const LIGNES_TOKEN = "{{lignes}}";
+// Placeholder holding the place of the free writings while the other fields are substituted.
+const LIGNES_SENTINEL = "\u0000lignes\u0000";
 
 export function labelProduction(entry: AutocontrolEntry): Pick<LabelFields, "production" | "dlc" | "lot"> {
   return {
@@ -54,17 +60,30 @@ export function renderLabelTemplate(template: string, fields: LabelFields, mode:
   const missing = (["nom", "production", "dlc", "lot"] as const).filter(key => !template.includes(`{{${key}}}`));
   if (missing.length) throw new Error(`Informations absentes du modèle : ${missing.join(", ")}.`);
   const values = { ...fields, production: formatDateFR(fields.production), dlc: formatDateFR(fields.dlc) };
-  let source = mode === "dpl" ? template.replace(/\\x02/g, "\x02").replace(/\\x03/g, "\x03") : template;
+  let source = (mode === "dpl" ? template.replace(/\\x02/g, "\x02").replace(/\\x03/g, "\x03") : template).replace(/\u0000/g, "");
   // Optional fields left empty drop their whole template line, so the label shows no empty heading.
   for (const key of ["ingredients", "allergenes"] as const) {
     if (!fields[key].trim()) source = source.split("\n").filter(line => !line.includes(`{{${key}}}`)).join("\n");
   }
-  return source.replace(/\{\{([^{}]+)\}\}/g, (_, key: string) => {
+  // The writings are inserted after the other fields, so their text is never read as a template field.
+  const hasLignesPlace = source.includes(LIGNES_TOKEN);
+  source = source.split(LIGNES_TOKEN).join(LIGNES_SENTINEL);
+  const rendered = source.replace(/\{\{([^{}]+)\}\}/g, (_, key: string) => {
     if (!(key in values)) throw new Error(`Champ inconnu dans le modèle : ${key}.`);
     const value = values[key as keyof LabelFields];
     // Never let substituted fields introduce printer control commands.
     return mode === "html" ? escapeHtml(value) : value.replace(/[\x00-\x1f\x7f]/g, " ");
   });
+  const lines = fields.lignes.split("\n").map(line => line.trim()).filter(Boolean);
+  // Empty writings drop their whole template line, so the label shows no empty paragraph.
+  if (!lines.length) return rendered.split("\n").filter(line => !line.includes(LIGNES_SENTINEL)).join("\n").split(LIGNES_SENTINEL).join("");
+  const block = mode === "html"
+    ? lines.map(line => `<p>${escapeHtml(line)}</p>`).join("")
+    : lines.map(line => line.replace(/[\x00-\x1f\x7f]/g, " ")).join("\n");
+  if (hasLignesPlace) return rendered.split(LIGNES_SENTINEL).join(block);
+  // A model without a place for the writings still prints them, at the end of the label.
+  if (mode === "html") return /<\/body>/i.test(rendered) ? rendered.replace(/<\/body>/i, `${block}</body>`) : `${rendered}${block}`;
+  return `${rendered}\n${block}`;
 }
 
 export function declaredAllergens(notes: string | null): string {

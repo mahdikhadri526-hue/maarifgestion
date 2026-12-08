@@ -1,0 +1,2 @@
+ALTER TABLE public.label_products ADD COLUMN IF NOT EXISTS custom_lines text NOT NULL DEFAULT '';
+COMMENT ON COLUMN public.label_products.custom_lines IS 'Écritures libres ajoutées à l’étiquette, une écriture par ligne. Vides = rien n’est imprimé.';

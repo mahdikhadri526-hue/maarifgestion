@@ -3,8 +3,8 @@ const mock = vi.hoisted(() => ({ from: vi.fn(), update: vi.fn(), insert: vi.fn()
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: mock.from } }));
 vi.mock("@/lib/supabasePaginate", () => ({ fetchAllRows: mock.fetch }));
 import { labelProductFields, loadLabelProducts, saveLabelProduct } from "@/lib/labelProducts";
-const row = { id: "label1", pdv_id: "pdv1", name: "Gâteau", production_date: "2026-12-01", dlc: "2026-12-03", lot: "G01", ingredients: "Farine, œufs", allergens: "Gluten, œufs" };
-const fields = { nom: "Gâteau", production: "2026-12-01", dlc: "2026-12-03", lot: "G01", ingredients: "Farine, œufs", allergenes: "Gluten, œufs" };
+const row = { id: "label1", pdv_id: "pdv1", name: "Gâteau", production_date: "2026-12-01", dlc: "2026-12-03", lot: "G01", ingredients: "Farine, œufs", allergens: "Gluten, œufs", custom_lines: "À conserver au froid" };
+const fields = { nom: "Gâteau", production: "2026-12-01", dlc: "2026-12-03", lot: "G01", ingredients: "Farine, œufs", allergenes: "Gluten, œufs", lignes: "À conserver au froid" };
 beforeEach(() => {
   vi.clearAllMocks();
   const chain = { update: mock.update, insert: mock.insert, eq: mock.eq, select: mock.select, single: mock.single };
@@ -13,11 +13,11 @@ beforeEach(() => {
   mock.fetch.mockImplementation(async factory => { factory(); return [row]; });
 });
 describe("Produits d’étiquette par PDV", () => {
-  it("enregistre les six informations sans écrire de recette ni de stock", async () => {
+  it("enregistre les informations saisies sans écrire de recette ni de stock", async () => {
     expect(await saveLabelProduct("pdv1", fields)).toEqual(row);
     expect(mock.from).toHaveBeenCalledWith("label_products");
     expect(mock.from).toHaveBeenCalledTimes(1);
-    expect(mock.insert).toHaveBeenCalledWith({ pdv_id: "pdv1", name: "Gâteau", production_date: "2026-12-01", dlc: "2026-12-03", lot: "G01", ingredients: "Farine, œufs", allergens: "Gluten, œufs" });
+    expect(mock.insert).toHaveBeenCalledWith({ pdv_id: "pdv1", name: "Gâteau", production_date: "2026-12-01", dlc: "2026-12-03", lot: "G01", ingredients: "Farine, œufs", allergens: "Gluten, œufs", custom_lines: "À conserver au froid" });
   });
   it("restreint une modification au produit et au PDV sélectionnés", async () => {
     await saveLabelProduct("pdv1", fields, "label1");
@@ -25,7 +25,7 @@ describe("Produits d’étiquette par PDV", () => {
     expect(mock.eq).toHaveBeenCalledWith("pdv_id", "pdv1");
     expect(mock.insert).not.toHaveBeenCalled();
   });
-  it("relit le catalogue du PDV et remplit automatiquement les six valeurs", async () => {
+  it("relit le catalogue du PDV et remplit automatiquement les informations saisies", async () => {
     const rows = await loadLabelProducts("pdv1");
     expect(mock.eq).toHaveBeenCalledWith("pdv_id", "pdv1");
     expect(labelProductFields(rows[0])).toEqual(fields);
@@ -42,7 +42,7 @@ describe("Produits d’étiquette par PDV", () => {
 });
 import { renderLabelTemplate, defaultLabelTemplate, validateLabel } from "@/lib/labelPrinting";
 describe("Étiquettes sans ingrédients ni allergènes", () => {
-  const base = { nom: "Gaufre", production: "2026-12-08", dlc: "2026-12-10", lot: "L1", ingredients: "", allergenes: "" };
+  const base = { nom: "Gaufre", production: "2026-12-08", dlc: "2026-12-10", lot: "L1", ingredients: "", allergenes: "", lignes: "" };
   it("accepte une étiquette sans ingrédients ni allergènes", () => expect(validateLabel(base, 1)).toBeNull());
   it("retire les lignes vides du modèle", () => {
     const html = renderLabelTemplate(defaultLabelTemplate, base, "html");
