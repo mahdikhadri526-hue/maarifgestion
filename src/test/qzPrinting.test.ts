@@ -32,25 +32,27 @@ describe("Connexion et envoi QZ Tray", () => {
     expect(mock.sigAlgCalled).toBe(false);
     expect(mock.sigPromCalled).toBe(false);
   });
-  it("conserve exactement la connexion localhost sécurisée sur PC", async () => {
+  it("connecte le PC Windows à l’adresse du PC, jamais à localhost", async () => {
     expect(await connectQz()).toEqual(["Datamax-O'Neil I-4208"]);
-    expect(mock.connect).toHaveBeenCalledWith({ host: "localhost", usingSecure: true, retries: 1, delay: 1 });
+    expect(mock.connect).toHaveBeenCalledWith({ host: "192.168.110.23", port: { secure: [8181] }, usingSecure: true, retries: 1, delay: 1 });
   });
-  it("utilise uniquement le PC Windows sécurisé sur Android", () => {
+  it("utilise le même PC Windows sécurisé sur Android", () => {
     expect(qzConnectionOptions("Mozilla/5.0 (Linux; Android 15; Pixel 9) Chrome/131.0")).toEqual({
-      host: "192.168.110.22",
+      host: "192.168.110.23",
       port: { secure: [8181] },
       usingSecure: true,
       retries: 1,
       delay: 1,
     });
   });
-  it("ne bascule jamais Android vers localhost ou une connexion non sécurisée", () => {
+  it("ne bascule jamais vers localhost ou une connexion non sécurisée", () => {
     const options = qzConnectionOptions("Android");
+    expect(options.host).toBe("192.168.110.23");
     expect(options.host).not.toBe("localhost");
     expect(options.usingSecure).toBe(true);
     expect(options.port).toEqual({ secure: [8181] });
     expect(options.port).not.toHaveProperty("insecure");
+    expect(qzConnectionOptions("Windows").host).toBe("192.168.110.23");
   });
   it("explique les contrôles Android sans masquer l’erreur QZ Tray", () => {
     expect(qzConnectionError(new Error("Connection refused"), "Android")).toContain("Connection refused");

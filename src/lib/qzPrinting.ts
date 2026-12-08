@@ -2,8 +2,9 @@ import * as qz from "qz-tray";
 import { applyLabelLayout, type LabelLayout } from "@/lib/labelLayout";
 import { renderLabelTemplate, validateLabel, type LabelFields, type LabelMode } from "@/lib/labelPrinting";
 
-export const QZ_ANDROID_HOST = "192.168.110.22";
-export const QZ_ANDROID_SECURE_PORT = 8181;
+// Adresse du PC Windows où QZ Tray et l'imprimante Datamax-O'Neil I-4208 sont installés.
+export const QZ_PC_HOST = "192.168.110.23";
+export const QZ_SECURE_PORT = 8181;
 
 let connecting: Promise<void> | null = null;
 // Unsigned mode: QZ Tray shows its own confirmation dialog. No certificate and no private key are used.
@@ -11,24 +12,21 @@ let connecting: Promise<void> | null = null;
 export const isQzConnected = () => qz.websocket.isActive();
 export const isAndroidDevice = (userAgent = globalThis.navigator?.userAgent ?? "") => /Android/i.test(userAgent);
 
+// La connexion vise toujours le PC Windows par son adresse, jamais localhost, en WebSocket sécurisé.
 export function qzConnectionOptions(userAgent?: string): qz.ConnectOptions {
-  if (isAndroidDevice(userAgent)) {
-    return {
-      host: QZ_ANDROID_HOST,
-      port: { secure: [QZ_ANDROID_SECURE_PORT] },
-      usingSecure: true,
-      retries: 1,
-      delay: 1,
-    };
-  }
-  // Keep the existing Windows PC connection byte-for-byte equivalent.
-  return { host: "localhost", usingSecure: true, retries: 1, delay: 1 };
+  return {
+    host: QZ_PC_HOST,
+    port: { secure: [QZ_SECURE_PORT] },
+    usingSecure: true,
+    retries: 1,
+    delay: 1,
+  };
 }
 
 export function qzConnectionError(error: unknown, userAgent?: string): string {
   const detail = error instanceof Error ? error.message : String(error);
   if (!isAndroidDevice(userAgent)) return detail;
-  return `${detail} Vérifiez le Wi-Fi, le certificat root-ca.crt installé sur Android, le port 8181 du PC et l’autorisation QZ Tray.`;
+  return `${detail} Vérifiez le Wi-Fi, le certificat root-ca.crt installé sur Android, le port ${QZ_SECURE_PORT} du PC et l’autorisation QZ Tray.`;
 }
 
 export async function connectQz(): Promise<string[]> {

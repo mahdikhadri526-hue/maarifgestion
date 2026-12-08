@@ -9,7 +9,7 @@ import { getAutocontrols, type AutocontrolEntry } from "@/lib/autocontrolData";
 import { useAuth } from "@/contexts/AuthContext";
 import { canDisplayAdminTable } from "@/lib/adminTableVisibility";
 import { loadLabelProducts, saveLabelProduct, labelProductFields, type LabelProduct } from "@/lib/labelProducts";
-import { connectQz, disconnectQz, isAndroidDevice, isQzConnected, printQzLabel, qzConnectionError, QZ_ANDROID_HOST, QZ_ANDROID_SECURE_PORT } from "@/lib/qzPrinting";
+import { connectQz, disconnectQz, isAndroidDevice, isQzConnected, printQzLabel, qzConnectionError, QZ_PC_HOST, QZ_SECURE_PORT } from "@/lib/qzPrinting";
 import { declaredAllergens, defaultLabelTemplate, labelProduction, validateLabel, type LabelFields, type LabelMode } from "@/lib/labelPrinting";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -158,7 +158,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
       if (!found.length) toast.error("Aucune imprimante Windows détectée.");
     } catch (error) {
       setConnected(isQzConnected());
-      toast.error("Connexion QZ Tray impossible", { description: android ? qzConnectionError(error) : `Vérifiez que QZ Tray est ouvert sur cet ordinateur et acceptez sa demande d’accès. ${error instanceof Error ? error.message : String(error)}` });
+      toast.error("Connexion QZ Tray impossible", { description: android ? qzConnectionError(error) : `Vérifiez que QZ Tray est ouvert sur le PC ${QZ_PC_HOST} et acceptez sa demande d’accès. ${error instanceof Error ? error.message : String(error)}` });
     } finally { setBusy(false); }
   }
 
@@ -186,13 +186,13 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
       <details className="rounded-md border p-3 text-sm" open={android}>
         <summary className="cursor-pointer font-medium">Impression depuis Android via le PC Windows</summary>
         <div className="space-y-2 pt-3 text-muted-foreground">
-          <p>Connexion sécurisée : <strong className="text-foreground">wss://{QZ_ANDROID_HOST}:{QZ_ANDROID_SECURE_PORT}</strong>. QZ Tray reste uniquement sur le PC.</p>
+          <p>Connexion sécurisée : <strong className="text-foreground">wss://{QZ_PC_HOST}:{QZ_SECURE_PORT}</strong>. QZ Tray reste uniquement sur le PC.</p>
           <ol className="list-decimal space-y-1 pl-5">
             <li>Sur Windows, <a className="text-primary underline" href="/qz-tray/configurer-android.ps1" download>télécharger le réglage automatique</a>, puis l’exécuter en tant qu’administrateur et redémarrer QZ Tray.</li>
             <li>Dans QZ Tray, ouvrir Advanced → Troubleshooting → Browse Shared Folder. Copier <strong className="text-foreground">root-ca.crt</strong> sur Android et l’installer comme autorité de certification dans les réglages de sécurité.</li>
             <li>Revenir ici, connecter le PC puis accepter l’autorisation du site dans QZ Tray sur Windows.</li>
           </ol>
-          <p>Le certificat inclut localhost et l’adresse du PC : l’impression habituelle sur Windows est conservée. Ne désactivez aucune sécurité du navigateur.</p>
+          <p>La connexion utilise l’adresse du PC, y compris depuis Windows. Ne désactivez aucune sécurité du navigateur.</p>
           <a className="inline-block text-primary underline" href="https://qz.io/docs/print-server" target="_blank" rel="noreferrer">Documentation officielle QZ Tray — Print Server</a>
         </div>
       </details>

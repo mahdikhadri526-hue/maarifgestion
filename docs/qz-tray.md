@@ -2,19 +2,19 @@
 
 - Accès : **Recettes des produits finis → Étiquettes**. Installer et démarrer QZ Tray sur le poste Windows 11 où l’imprimante Datamax-O’Neil I-4208 est installée.
 - Accepter les demandes de QZ Tray : l’intégration utilise volontairement le mode non signé avec confirmation, pas l’impression silencieuse. Aucune clé privée n’est incluse. Ne pas désactiver la sécurité de QZ Tray ou du navigateur.
-- Sur PC Windows, la connexion reste strictement identique : `localhost`, WebSocket sécurisé, recherche des imprimantes Windows, choix explicite et quantité en copies. Une réussite confirme l’envoi à la file, pas la sortie physique du papier. Aucun renvoi automatique en cas d’erreur.
-- Sur Android uniquement, l’application se connecte au PC Windows avec `wss://192.168.110.22:8181`. QZ Tray reste installé uniquement sur Windows, jamais sur Android. Il n’existe aucun repli HTTP/non chiffré ni tentative vers localhost sur le téléphone.
+- Sur PC Windows comme sur Android, la connexion vise l’adresse du PC `192.168.110.23`, en WebSocket sécurisé, avec recherche des imprimantes Windows, choix explicite et quantité en copies. Une réussite confirme l’envoi à la file, pas la sortie physique du papier. Aucun renvoi automatique en cas d’erreur.
+- Sur Android uniquement, l’application se connecte au PC Windows avec `wss://192.168.110.23:8181`. QZ Tray reste installé uniquement sur Windows, jamais sur Android. Il n’existe aucun repli HTTP/non chiffré ni tentative vers localhost sur le téléphone.
 
 ## Configuration Windows pour Android
 
 La procédure suit le déploiement « Print Server » officiel : https://qz.io/docs/print-server
 
-1. Télécharger `/qz-tray/configurer-android.ps1` depuis le bloc **Impression depuis Android** de la fenêtre Étiquettes, puis l’exécuter en tant qu’administrateur sur le PC Windows. Ce script QZ Tray 2.2+ sauvegarde les fichiers de certificat repérés, exécute `qz-tray-console.exe certgen --hosts "localhost;192.168.110.22"` et autorise le TCP 8181 uniquement sur un profil réseau **Privé**, pour le **sous-réseau local**.
-2. Conserver `localhost` dans le certificat est indispensable pour ne pas changer la connexion locale du PC. Fermer complètement puis rouvrir QZ Tray après la génération, comme l’exige la documentation officielle.
+1. Télécharger `/qz-tray/configurer-android.ps1` depuis le bloc **Impression depuis Android** de la fenêtre Étiquettes, puis l’exécuter en tant qu’administrateur sur le PC Windows. Ce script QZ Tray 2.2+ sauvegarde les fichiers de certificat repérés, exécute `qz-tray-console.exe certgen --hosts "localhost;192.168.110.23"` et autorise le TCP 8181 uniquement sur un profil réseau **Privé**, pour le **sous-réseau local**.
+2. Le certificat couvre `localhost` et l’adresse du PC ; l’application, elle, se connecte toujours à l’adresse du PC. Fermer complètement puis rouvrir QZ Tray après la génération, comme l’exige la documentation officielle.
 3. Dans QZ Tray sur Windows, ouvrir **Advanced → Troubleshooting → Browse Shared Folder** et copier le nouveau `root-ca.crt` sur Android par un moyen de confiance. Ne copier ni publier aucune clé privée.
 4. Sur Android, installer ce fichier comme **certificat d’autorité de certification** depuis les réglages de sécurité du téléphone (l’intitulé varie selon la marque). Installer uniquement le certificat provenant de ce PC. Ne pas activer l’option Chrome autorisant les origines non sécurisées.
 5. Ouvrir le site habituel en HTTPS sur Android, puis **Recettes → Étiquettes → Connecter au PC Windows**. Sur le PC, accepter la demande d’accès QZ Tray pour le site. Sélectionner la Datamax et envoyer une étiquette d’essai.
-6. En cas d’échec : vérifier que le téléphone et le PC sont sur le même Wi-Fi sans isolation des appareils, que le Wi-Fi Windows est **Privé**, que l’adresse du PC est toujours `192.168.110.22`, que QZ Tray est ouvert, puis contrôler le port 8181 et le certificat. Le message Android rappelle ces contrôles sans masquer l’erreur QZ d’origine.
+6. En cas d’échec : vérifier que le téléphone et le PC sont sur le même Wi-Fi sans isolation des appareils, que le Wi-Fi Windows est **Privé**, que l’adresse du PC est toujours `192.168.110.23`, que QZ Tray est ouvert, puis contrôler le port 8181 et le certificat. Le message Android rappelle ces contrôles sans masquer l’erreur QZ d’origine.
 
 Le certificat TLS `root-ca.crt` et l’autorisation de connexion QZ Tray sont deux éléments distincts : le premier sécurise le WebSocket ; la seconde autorise le site dans QZ Tray. Le mode non signé peut donc continuer à afficher une demande d’autorisation, y compris pour une demande venue d’Android.
 
