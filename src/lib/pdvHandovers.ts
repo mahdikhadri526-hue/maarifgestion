@@ -113,7 +113,8 @@ export async function markPdvHandoverRead(handoverId: string, userId: string): P
 }
 
 export function countUnreadHandovers(handovers: Pick<PdvHandover, "id" | "created_by">[], readIds: Set<string>, userId?: string): number {
-  return handovers.filter((h) => h.created_by !== userId && !readIds.has(h.id)).length;
+  void userId;
+  return handovers.filter((h) => !readIds.has(h.id)).length;
 }
 
 export async function saveWrittenPdvHandover(input: {

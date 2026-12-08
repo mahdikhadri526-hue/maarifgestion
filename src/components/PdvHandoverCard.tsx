@@ -305,7 +305,7 @@ export function PdvHandoverCard() {
                         <time className="ml-auto text-xs text-muted-foreground" dateTime={handover.occurred_at}>{dateTimeFormat.format(new Date(handover.occurred_at))}</time>
                       </div>
                       {handover.kind === "written" ? <p className="mt-3 whitespace-pre-wrap break-words text-sm">{handover.message}</p> : <HandoverAudio handover={handover} />}
-                      {handover.created_by !== user?.id && !readIds.has(handover.id) && (
+                      {!readIds.has(handover.id) && (
                         <div className="mt-3 flex items-center justify-between gap-2 rounded-md bg-destructive/10 px-3 py-2">
                           <span className="text-xs font-semibold text-destructive">Non lue</span>
                           <Button type="button" size="sm" variant="outline" onClick={() => void markRead(handover.id)}>Marquer comme lue</Button>
