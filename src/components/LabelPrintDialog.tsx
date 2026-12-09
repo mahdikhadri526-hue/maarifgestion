@@ -8,7 +8,7 @@ import { fetchAllRows } from "@/lib/supabasePaginate";
 import { getAutocontrols, type AutocontrolEntry } from "@/lib/autocontrolData";
 import { useAuth } from "@/contexts/AuthContext";
 import { canDisplayAdminTable } from "@/lib/adminTableVisibility";
-import { loadLabelProducts, saveLabelProduct, deleteLabelProduct, labelProductFields, type LabelProduct } from "@/lib/labelProducts";
+import { loadLabelProducts, saveLabelProduct, labelProductFields, type LabelProduct } from "@/lib/labelProducts";
 import { connectQz, disconnectQz, isAndroidDevice, isQzConnected, printQzLabel, qzConnectionError, QZ_PC_HOST, QZ_SECURE_PORT } from "@/lib/qzPrinting";
 import { declaredAllergens, defaultLabelTemplate, labelProduction, validateLabel, type LabelFields, type LabelMode } from "@/lib/labelPrinting";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -143,21 +143,6 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
     } finally { setBusy(false); }
   }
 
-  async function removeProduct() {
-    if (!canManage || !pdvId || !productId.startsWith("label:")) return;
-    if (!window.confirm("Supprimer ce produit de la liste des étiquettes ?")) return;
-    const id = productId.slice(6);
-    setBusy(true);
-    try {
-      await deleteLabelProduct(pdvId, id);
-      setSavedProducts(previous => previous.filter(product => product.id !== id));
-      setProductId(""); setFields(emptyFields());
-      toast.success("Produit supprimé de la liste");
-    } catch (error) {
-      toast.error("Suppression impossible", { description: error instanceof Error ? error.message : String(error) });
-    } finally { setBusy(false); }
-  }
-
   function selectEntry(id: string) {
     setEntryId(id);
     const entry = entries.find(row => row.id === id);
@@ -190,7 +175,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   const update = (key: keyof LabelFields, value: string) => setFields(previous => ({ ...previous, [key]: value }));
   const template = mode === "html" ? htmlTemplate : dplTemplate;
   const invalid = validateLabel(fields, Number(quantity));
-  return <Dialog open={open} onOpenChange={onOpenChange}>
+  return <Dialog open={open} onOpenChange={busy ? undefined : onOpenChange}>
     <DialogContent aria-describedby={undefined} className="max-w-3xl max-h-[90dvh] overflow-y-auto">
       <DialogHeader><DialogTitle className="flex items-center gap-2"><Printer className="h-5 w-5" /> Étiquettes — Datamax-O’Neil I-4208</DialogTitle></DialogHeader>
       <div className="flex flex-wrap items-center gap-2">
@@ -213,7 +198,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
       </details>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1"><Label htmlFor="label-printer">Imprimante Windows</Label><Select value={printer} onValueChange={setPrinter} disabled={!connected || busy}><SelectTrigger id="label-printer"><SelectValue placeholder="Sélectionner une imprimante" /></SelectTrigger><SelectContent>{printers.map(name => <SelectItem key={name} value={name}>{name}</SelectItem>)}</SelectContent></Select></div>
-        <div className="space-y-1"><Label htmlFor="label-product">Produit</Label><Select value={productId} onValueChange={selectProduct} disabled={busy || catalogLoading}><SelectTrigger id="label-product"><SelectValue placeholder="Sélectionner un produit" /></SelectTrigger><SelectContent>{productId === "new" && <SelectItem value="new">Nouveau produit</SelectItem>}{savedProducts.map(product => <SelectItem key={product.id} value={`label:${product.id}`}>{product.name}</SelectItem>)}</SelectContent></Select>{canManage && <Button variant="outline" size="sm" onClick={newProduct} disabled={busy}><Plus className="h-4 w-4 mr-1" /> Nouveau produit d’étiquette</Button>}{canManage && productId.startsWith("label:") && <Button variant="outline" size="sm" className="ml-2 text-destructive" onClick={removeProduct} disabled={busy}><Trash2 className="h-4 w-4 mr-1" /> Supprimer ce produit</Button>}</div>
+        <div className="space-y-1"><Label htmlFor="label-product">Produit</Label><Select value={productId} onValueChange={selectProduct} disabled={busy || catalogLoading}><SelectTrigger id="label-product"><SelectValue placeholder="Sélectionner un produit" /></SelectTrigger><SelectContent>{productId === "new" && <SelectItem value="new">Nouveau produit</SelectItem>}{savedProducts.map(product => <SelectItem key={product.id} value={`label:${product.id}`}>{product.name} — Étiquette enregistrée</SelectItem>)}{products.map(product => <SelectItem key={product.id} value={product.id}>{product.name}</SelectItem>)}</SelectContent></Select>{canManage && <Button variant="outline" size="sm" onClick={newProduct} disabled={busy}><Plus className="h-4 w-4 mr-1" /> Nouveau produit d’étiquette</Button>}</div>
         <div className="space-y-1"><Label htmlFor="label-entry">Fiche de production</Label><Select value={entryId} onValueChange={selectEntry} disabled={!entries.length || loading || busy}><SelectTrigger id="label-entry"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Nouvelle étiquette</SelectItem>{entries.map(entry => <SelectItem key={entry.id} value={entry.id}>{entry.controlDate.slice(0, 10)} — Lot {labelProduction(entry).lot || "non renseigné"} — DLC {entry.dlc || "non renseignée"}</SelectItem>)}</SelectContent></Select></div>
         <div className="space-y-1"><Label htmlFor="label-quantity">Nombre d’étiquettes</Label><Input id="label-quantity" type="number" min="1" step="1" value={quantity} onChange={event => setQuantity(event.target.value)} disabled={busy} /></div>
       </div>

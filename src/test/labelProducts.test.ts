@@ -31,7 +31,7 @@ describe("Produits d’étiquette par PDV", () => {
     expect(labelProductFields(rows[0])).toEqual(fields);
   });
   it("ne sauvegarde pas un produit incomplet ni sans PDV", async () => {
-    await expect(saveLabelProduct("pdv1", { ...fields, nom: " " })).rejects.toThrow("nom");
+    await expect(saveLabelProduct("pdv1", { ...fields, lot: "" })).rejects.toThrow("Complétez");
     await expect(saveLabelProduct("", fields)).rejects.toThrow("point de vente");
     expect(mock.insert).not.toHaveBeenCalled();
   });

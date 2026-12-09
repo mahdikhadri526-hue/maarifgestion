@@ -1,1 +1,0 @@
-CREATE POLICY label_products_delete ON public.label_products FOR DELETE TO authenticated USING ((SELECT public.can_manage_shared_catalog()) AND public.can_access_pdv((SELECT auth.uid()), pdv_id));

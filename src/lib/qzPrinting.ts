@@ -29,27 +29,12 @@ export function qzConnectionError(error: unknown, userAgent?: string): string {
   return `${detail} Vérifiez le Wi-Fi, le certificat root-ca.crt installé sur Android, le port ${QZ_SECURE_PORT} du PC et l’autorisation QZ Tray.`;
 }
 
-export const QZ_TIMEOUT_MS = 20000;
-function withTimeout<T>(promise: Promise<T>, message: string, ms = QZ_TIMEOUT_MS): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(message)), ms);
-    promise.then(value => { clearTimeout(timer); resolve(value); }, error => { clearTimeout(timer); reject(error); });
-  });
-}
-
-// Une connexion sans réponse ne doit jamais bloquer la fenêtre : délai maximal puis message d'erreur.
 export async function connectQz(): Promise<string[]> {
   if (!qz.websocket.isActive()) {
     if (!connecting) connecting = qz.websocket.connect(qzConnectionOptions()).finally(() => { connecting = null; });
-    try {
-      await withTimeout(connecting, `QZ Tray ne répond pas (PC ${QZ_PC_HOST}). Vérifiez qu’il est ouvert, cliquez sur « Allow » dans QZ Tray, puis réessayez.`);
-    } catch (error) {
-      connecting = null;
-      if (!qz.websocket.isActive()) { try { await qz.websocket.disconnect(); } catch { /* déjà fermé */ } }
-      throw error;
-    }
+    await connecting;
   }
-  const printers = await withTimeout(Promise.resolve(qz.printers.find()), "QZ Tray n’a pas renvoyé la liste des imprimantes. Acceptez la demande dans QZ Tray puis réessayez.");
+  const printers = await qz.printers.find();
   return typeof printers === "string" ? [printers] : printers;
 }
 

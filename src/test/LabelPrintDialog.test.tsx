@@ -30,9 +30,9 @@ describe("Formulaire étiquettes", () => {
     for (const [label, value] of [["Nom", "Gâteau"], ["Date de production", "2026-12-01"], ["DLC", "2026-12-03"], ["Lot", "G01"], ["Ingrédients (facultatif)", "Farine, œufs"], ["Allergènes validés (facultatif)", "Gluten, œufs"], ["Écritures libres (facultatif)", "À conserver au froid"]]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer ce produit d’étiquette" }));
     await waitFor(() => expect(mocks.saveProduct).toHaveBeenCalledWith("pdv-test", { nom: "Gâteau", production: "2026-12-01", dlc: "2026-12-03", lot: "G01", ingredients: "Farine, œufs", allergenes: "Gluten, œufs", lignes: "À conserver au froid" }, undefined));
-    await waitFor(() => expect(screen.getByLabelText("Produit")).toHaveTextContent("Gâteau"));
+    await waitFor(() => expect(screen.getByLabelText("Produit")).toHaveTextContent("Gâteau — Étiquette enregistrée"));
     fireEvent.click(screen.getByRole("button", { name: "Nouveau produit d’étiquette" }));
-    choose("Produit", "Gâteau");
+    choose("Produit", "Gâteau — Étiquette enregistrée");
     expect(screen.getByLabelText("Allergènes validés (facultatif)")).toHaveValue("Gluten, œufs");
     expect(screen.getByLabelText("Lot")).toHaveValue("G01");
     expect(screen.getByLabelText("DLC")).toHaveValue("2026-12-03");
@@ -60,5 +60,26 @@ describe("Formulaire étiquettes", () => {
     await waitFor(() => expect(screen.getByLabelText("Imprimante Windows")).toHaveTextContent("I-4208"));
     fireEvent.click(screen.getByRole("button", { name: "Tester l’impression" }));
     await waitFor(() => expect(mocks.print).toHaveBeenLastCalledWith("Datamax-O'Neil I-4208", expect.objectContaining({ ingredients: "", allergenes: "", lignes: "" }), 1, expect.any(String), "html", expect.any(Object)));
+  });
+  it("reprend la fiche choisie et envoie le produit avec deux copies, sans emballage dans les ingrédients", async () => {
+    mocks.rows.mockResolvedValue([
+      { product_id: "farine", category: "alimentaire", notes: null },
+      { product_id: "boite", category: "emballage", notes: null },
+    ]);
+    mocks.get.mockResolvedValue([{ id: "entry30", article: "Crêpe", controlDate: "2026-11-30", dlc: "2026-12-01", lotNumber: "LOT30", ficheType: "Pâte à crêpe" }]);
+    render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[{ id: "crepe", name: "Crêpe", notes: "Allergènes : Gluten" }]} recipes={[{ id: "recipe", finished_product_id: "crepe" }]} stockMap={new Map([["farine", { name: "Farine", category: "alimentaire" }], ["boite", { name: "Boîte", category: "emballage" }]])} />);
+    fireEvent.click(screen.getByRole("button", { name: "Actualiser les imprimantes" }));
+    await waitFor(() => expect(screen.getByLabelText("Imprimante Windows")).toHaveTextContent("I-4208"));
+    choose("Produit", "Crêpe");
+    await waitFor(() => expect(screen.getByLabelText("Ingrédients (facultatif)")).toHaveValue("Farine"));
+    expect(screen.getByLabelText("Allergènes validés (facultatif)")).toHaveValue("Gluten");
+    expect(screen.getByLabelText("Lot")).toHaveValue("");
+    choose("Fiche de production", "2026-11-30 — Lot LOT30 — DLC 2026-12-01");
+    expect(screen.getByLabelText("Date de production")).toHaveValue("2026-11-30");
+    expect(screen.getByLabelText("DLC")).toHaveValue("2026-12-01");
+    expect(screen.getByLabelText("Lot")).toHaveValue("LOT30");
+    fireEvent.change(screen.getByLabelText("Nombre d’étiquettes"), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Imprimer les étiquettes" }));
+    await waitFor(() => expect(mocks.print).toHaveBeenCalledWith("Datamax-O'Neil I-4208", { nom: "Crêpe", production: "2026-11-30", dlc: "2026-12-01", lot: "LOT30", ingredients: "Farine", allergenes: "Gluten", lignes: "" }, 2, expect.any(String), "html", expect.objectContaining({ width: expect.any(Number) })));
   });
 });
