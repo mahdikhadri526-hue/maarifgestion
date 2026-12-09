@@ -55,6 +55,7 @@ export function LabelLayoutPanel({ layout, onChange, userId, fields, template, m
       <div className="space-y-3">
         {mode === "html" && <div className="space-y-3 rounded-md border p-3">
           <p className="text-sm font-semibold">Informations visibles</p>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={layout.showProduction !== false} disabled={busy || saving || uploading} onChange={e => onChange({ ...layout, showProduction: e.target.checked })} />Afficher la date de production</label>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={layout.showDlc !== false} disabled={busy || saving || uploading} onChange={e => onChange({ ...layout, showDlc: e.target.checked })} />Afficher la DLC</label>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={layout.showLot !== false} disabled={busy || saving || uploading} onChange={e => onChange({ ...layout, showLot: e.target.checked })} />Afficher le lot</label>
           <p className="text-xs text-muted-foreground">Masquer ne supprime pas les données du produit. Enregistrez vos réglages pour conserver ce choix.</p>

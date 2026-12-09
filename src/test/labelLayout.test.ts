@@ -11,6 +11,17 @@ describe("labelLayout", () => {
     expect(fields.dlc).toBe("2026-12-10");
     expect(normalizeLabelLayout({ showDlc: false }).showDlc).toBe(false);
   });
+  it("masque la date de production indépendamment sans effacer les autres données", () => {
+    const rendered = renderLabelTemplate(defaultLabelTemplate, fields, "html", true);
+    const html = applyLabelLayout(rendered, { ...defaultLabelLayout, showProduction: false });
+    expect(html).not.toContain("Production :");
+    expect(html).toContain("DLC :");
+    expect(html).toContain("Lot : G01");
+    expect(fields.production).toBe("2026-12-09");
+    expect(normalizeLabelLayout({ showProduction: false }).showProduction).toBe(false);
+    expect(getLabelLines(html).map(l => l.id)).not.toContain("production");
+    expect(applyLabelLayout(rendered, { ...defaultLabelLayout, showProduction: true })).toContain("Production :");
+  });
   it("masque le lot indépendamment et permet de réafficher les deux rubriques", () => {
     const rendered = renderLabelTemplate(defaultLabelTemplate, fields, "html", true);
     expect(applyLabelLayout(rendered, { ...defaultLabelLayout, showLot: false })).not.toContain("Lot :");

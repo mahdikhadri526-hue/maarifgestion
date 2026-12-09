@@ -8,6 +8,7 @@ export type LabelLayout = {
   lineSpacing: number; // mm between lines
   scale: number; // %
   linePositions?: Record<string, { x: number; y: number }>;
+  showProduction?: boolean;
   showDlc?: boolean;
   showLot?: boolean;
   logoPath?: string;
@@ -20,7 +21,7 @@ export const defaultLabelLayout: LabelLayout = {
   marginTop: 2, marginRight: 2, marginBottom: 2, marginLeft: 2, lineSpacing: 1, scale: 100,
 };
 
-export type LabelNumericSetting = Exclude<keyof LabelLayout, "linePositions" | "showDlc" | "showLot" | "logoPath" | "logoDataUrl" | "logoWidth">;
+export type LabelNumericSetting = Exclude<keyof LabelLayout, "linePositions" | "showProduction" | "showDlc" | "showLot" | "logoPath" | "logoDataUrl" | "logoWidth">;
 const limits: Record<LabelNumericSetting, [number, number]> = {
   width: [10, 300], height: [10, 300], offsetX: [-100, 100], offsetY: [-100, 100], fontSize: [4, 72],
   marginTop: [0, 50], marginRight: [0, 50], marginBottom: [0, 50], marginLeft: [0, 50], lineSpacing: [0, 20], scale: [10, 400],
@@ -41,6 +42,7 @@ export function normalizeLabelLayout(input: unknown): LabelLayout {
       if (typeof x === "number" && Number.isFinite(x) && typeof y === "number" && Number.isFinite(y)) out.linePositions[id] = { x: Math.max(-300, Math.min(300, x)), y: Math.max(-300, Math.min(300, y)) };
     }
   }
+  if (typeof source.showProduction === "boolean") out.showProduction = source.showProduction;
   if (typeof source.showDlc === "boolean") out.showDlc = source.showDlc;
   if (typeof source.showLot === "boolean") out.showLot = source.showLot;
   if (typeof source.logoPath === "string" && /^[a-f0-9-]+\/[a-f0-9-]+\.(png|jpg|webp)$/.test(source.logoPath)) out.logoPath = source.logoPath;
@@ -61,7 +63,7 @@ export function applyLabelLayout(html: string, layout: LabelLayout): string {
 .lbl-content{position:relative;left:${l.offsetX}mm;top:${l.offsetY}mm;transform:scale(${l.scale / 100});transform-origin:top left;font-size:${l.fontSize}pt;font-family:Arial,sans-serif;line-height:1.15}
 .lbl-content *{font-size:inherit;margin:0 0 ${l.lineSpacing}mm 0}.lbl-content h1{font-size:1.3em}${positions}</style>`;
   let body = html.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? html;
-  for (const [id, shown] of [["dlc", l.showDlc], ["lot", l.showLot]] as const) {
+  for (const [id, shown] of [["production", l.showProduction], ["dlc", l.showDlc], ["lot", l.showLot]] as const) {
     if (shown === false) body = body.replace(new RegExp(`<([a-z][a-z0-9]*)\\b[^>]*data-label-line="${id}"[^>]*>[\\s\\S]*?<\\/\\1>`, "gi"), "");
   }
   const logo = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(layout.logoDataUrl ?? "")
