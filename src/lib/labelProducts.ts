@@ -23,6 +23,13 @@ export async function loadLabelProducts(pdvId: string): Promise<LabelProduct[]> 
   return fetchAllRows<LabelProduct>(() => supabase.from("label_products").select("id,pdv_id,name,production_date,dlc,lot,ingredients,allergens,custom_lines").eq("pdv_id", pdvId));
 }
 
+export async function deleteLabelProduct(pdvId: string, id: string): Promise<void> {
+  if (!pdvId) throw new Error("Sélectionnez un point de vente.");
+  if (!id) throw new Error("Sélectionnez un produit d’étiquette enregistré.");
+  const { error } = await supabase.from("label_products").delete().eq("id", id).eq("pdv_id", pdvId);
+  if (error) throw error;
+}
+
 export async function saveLabelProduct(pdvId: string, fields: LabelFields, id?: string): Promise<LabelProduct> {
   if (!pdvId) throw new Error("Sélectionnez un point de vente.");
   const invalid = validateLabel(fields, 1);

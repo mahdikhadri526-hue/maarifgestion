@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor, cleanup } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-const mocks = vi.hoisted(() => ({ print: vi.fn().mockResolvedValue(undefined), connect: vi.fn().mockResolvedValue(["Datamax-O'Neil I-4208"]), get: vi.fn(), rows: vi.fn(), loadProducts: vi.fn().mockResolvedValue([]), saveProduct: vi.fn(), android: false }));
+const mocks = vi.hoisted(() => ({ print: vi.fn().mockResolvedValue(undefined), connect: vi.fn().mockResolvedValue(["Datamax-O'Neil I-4208"]), get: vi.fn(), rows: vi.fn(), loadProducts: vi.fn().mockResolvedValue([]), saveProduct: vi.fn(), deleteProduct: vi.fn().mockResolvedValue(undefined), android: false }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ pdvId: "pdv-test", user: { id: "user-test", email: "khadri1982@gmail.com" }, hasAdminRole: true, can: () => true }) }));
-vi.mock("@/lib/labelProducts", async () => ({ ...(await vi.importActual<typeof import("@/lib/labelProducts")>("@/lib/labelProducts")), loadLabelProducts: mocks.loadProducts, saveLabelProduct: mocks.saveProduct }));
+vi.mock("@/lib/labelProducts", async () => ({ ...(await vi.importActual<typeof import("@/lib/labelProducts")>("@/lib/labelProducts")), loadLabelProducts: mocks.loadProducts, saveLabelProduct: mocks.saveProduct, deleteLabelProduct: mocks.deleteProduct }));
 vi.mock("@/lib/qzPrinting", () => ({ connectQz: mocks.connect, disconnectQz: vi.fn(), isQzConnected: () => true, printQzLabel: mocks.print, isAndroidDevice: () => mocks.android, qzConnectionError: (error: unknown) => String(error), QZ_PC_HOST: "192.168.110.23", QZ_SECURE_PORT: 8181 }));
 vi.mock("@/lib/autocontrolData", () => ({ getAutocontrols: mocks.get }));
 vi.mock("@/lib/supabasePaginate", () => ({ fetchAllRows: mocks.rows }));
@@ -79,5 +79,19 @@ describe("Formulaire étiquettes", () => {
     fireEvent.change(screen.getByLabelText("Nombre d’étiquettes"), { target: { value: "2" } });
     fireEvent.click(screen.getByRole("button", { name: "Imprimer les étiquettes" }));
     await waitFor(() => expect(mocks.print).toHaveBeenCalledWith("Datamax-O'Neil I-4208", { nom: "Crêpe", production: "2026-11-30", dlc: "2026-12-01", lot: "LOT30", ingredients: "Farine", allergenes: "Gluten", lignes: "" }, 2, expect.any(String), "html", expect.objectContaining({ width: expect.any(Number) })));
+  });
+  it("supprime le produit enregistré après confirmation sans appeler les recettes ni les stocks", async () => {
+    mocks.loadProducts.mockResolvedValue([{ id: "saved3", pdv_id: "pdv-test", name: "Gaufre", production_date: "2026-12-09", dlc: "2026-12-10", lot: "G09", ingredients: "", allergens: "", custom_lines: "" }]);
+    render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />);
+    await waitFor(() => expect(mocks.loadProducts).toHaveBeenCalledWith("pdv-test"));
+    choose("Produit", "Gaufre — Étiquette enregistrée");
+    fireEvent.click(screen.getByRole("button", { name: "Supprimer ce produit d’étiquette" }));
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("Sa recette, son stock et ses autres données ne seront pas modifiés");
+    fireEvent.click(screen.getByRole("button", { name: "Supprimer définitivement" }));
+    await waitFor(() => expect(mocks.deleteProduct).toHaveBeenCalledWith("pdv-test", "saved3"));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(screen.getByLabelText("Produit")).toHaveTextContent("Sélectionner un produit enregistré");
+    expect(mocks.rows).not.toHaveBeenCalled();
+    expect(mocks.saveProduct).not.toHaveBeenCalled();
   });
 });

@@ -8,10 +8,11 @@ import { fetchAllRows } from "@/lib/supabasePaginate";
 import { getAutocontrols, type AutocontrolEntry } from "@/lib/autocontrolData";
 import { useAuth } from "@/contexts/AuthContext";
 import { canDisplayAdminTable } from "@/lib/adminTableVisibility";
-import { loadLabelProducts, saveLabelProduct, labelProductFields, type LabelProduct } from "@/lib/labelProducts";
+import { deleteLabelProduct, loadLabelProducts, saveLabelProduct, labelProductFields, type LabelProduct } from "@/lib/labelProducts";
 import { connectQz, disconnectQz, isAndroidDevice, isQzConnected, printQzLabel, qzConnectionError, QZ_PC_HOST, QZ_SECURE_PORT } from "@/lib/qzPrinting";
 import { declaredAllergens, defaultLabelTemplate, labelProduction, validateLabel, type LabelFields, type LabelMode } from "@/lib/labelPrinting";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -37,6 +38,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   const [savedProducts, setSavedProducts] = useState<LabelProduct[]>([]);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogError, setCatalogError] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [productId, setProductId] = useState("");
   const [fields, setFields] = useState<LabelFields>(emptyFields);
   const [entries, setEntries] = useState<AutocontrolEntry[]>([]);
@@ -58,7 +60,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
 
   useEffect(() => {
     generation.current += 1;
-    setProductId(""); setFields(emptyFields()); setEntries([]); setEntryId("none"); setLoadError(""); setLoading(false);
+    setProductId(""); setFields(emptyFields()); setEntries([]); setEntryId("none"); setLoadError(""); setLoading(false); setConfirmDelete(false);
     if (!open) return;
     const timer = window.setInterval(() => setConnected(isQzConnected()), 1000);
     return () => window.clearInterval(timer);
@@ -143,6 +145,22 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
     } finally { setBusy(false); }
   }
 
+  async function removeProduct() {
+    if (!canManage || !pdvId || !productId.startsWith("label:")) return;
+    const id = productId.slice(6);
+    setBusy(true);
+    try {
+      await deleteLabelProduct(pdvId, id);
+      setSavedProducts(previous => previous.filter(product => product.id !== id));
+      generation.current += 1;
+      setProductId(""); setFields(emptyFields()); setEntryId("none"); setEntries([]); setLoadError(""); setLoading(false);
+      setConfirmDelete(false);
+      toast.success("Produit d’étiquette supprimé");
+    } catch (error) {
+      toast.error("Produit non supprimé", { description: error instanceof Error ? error.message : String(error) });
+    } finally { setBusy(false); }
+  }
+
   function selectEntry(id: string) {
     setEntryId(id);
     const entry = entries.find(row => row.id === id);
@@ -217,7 +235,22 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
         </div>)}
         <p className="text-xs text-muted-foreground sm:col-span-2">Les rubriques vides ne figurent plus sur l’étiquette. Enregistrez ce produit d’étiquette pour conserver les suppressions, sans modifier sa recette.</p>
       </fieldset>
-      {canManage && productId && <Button variant="outline" onClick={saveProduct} disabled={busy || loading || !!loadError || !!validateLabel(fields, 1)}><Save className="h-4 w-4 mr-2" />Enregistrer ce produit d’étiquette</Button>}
+      <div className="flex flex-wrap gap-2">
+        {canManage && productId && <Button variant="outline" onClick={saveProduct} disabled={busy || loading || !!loadError || !!validateLabel(fields, 1)}><Save className="h-4 w-4 mr-2" />Enregistrer ce produit d’étiquette</Button>}
+        {canManage && productId.startsWith("label:") && <Button variant="destructive" onClick={() => setConfirmDelete(true)} disabled={busy || loading}><Trash2 className="h-4 w-4 mr-2" />Supprimer ce produit d’étiquette</Button>}
+      </div>
+      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Supprimer ce produit d’étiquette ?</AlertDialogTitle>
+            <AlertDialogDescription>« {fields.nom} » sera retiré de la liste des produits enregistrés de ce PDV. Sa recette, son stock et ses autres données ne seront pas modifiés.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>Annuler</AlertDialogCancel>
+            <AlertDialogAction disabled={busy} onClick={event => { event.preventDefault(); void removeProduct(); }}>{busy ? "Suppression…" : "Supprimer définitivement"}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <details className="border-t pt-3"><summary className="cursor-pointer text-sm font-medium">Modèle d’impression</summary><div className="space-y-3 pt-3">
         <Select value={mode} onValueChange={value => setMode(value as LabelMode)} disabled={busy}><SelectTrigger aria-label="Format d’impression"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="html">Pilote Windows — HTML</SelectItem><SelectItem value="dpl">Datamax — DPL</SelectItem></SelectContent></Select>
         <Label htmlFor="label-template">Modèle {mode.toUpperCase()}</Label><Textarea id="label-template" className="font-mono text-xs min-h-48" value={template} onChange={event => mode === "html" ? setHtmlTemplate(event.target.value) : setDplTemplate(event.target.value)} disabled={busy} />
