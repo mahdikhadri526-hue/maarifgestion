@@ -12,15 +12,14 @@ let connecting: Promise<void> | null = null;
 export const isQzConnected = () => qz.websocket.isActive();
 export const isAndroidDevice = (userAgent = globalThis.navigator?.userAgent ?? "") => /Android/i.test(userAgent);
 
-// La connexion vise toujours le PC Windows par son adresse, jamais localhost, en WebSocket sécurisé.
-export function qzConnectionOptions(userAgent?: string): qz.ConnectOptions {
-  return {
-    host: QZ_PC_HOST,
-    port: { secure: [QZ_SECURE_PORT] },
-    usingSecure: true,
-    retries: 1,
-    delay: 1,
-  };
+// Ordre de connexion demandé : d'abord localhost avec qz.websocket.connect() sans argument,
+// puis, seulement si cette première tentative échoue, l'adresse du PC Windows en WebSocket sécurisé.
+// `undefined` note la tentative sans argument (localhost, réglages par défaut de QZ Tray).
+export function qzConnectionAttempts(): Array<qz.ConnectOptions | undefined> {
+  return [
+    undefined,
+    { host: QZ_PC_HOST, port: { secure: [QZ_SECURE_PORT] }, usingSecure: true, retries: 1, delay: 1 },
+  ];
 }
 
 export function qzConnectionError(error: unknown, userAgent?: string): string {
@@ -29,9 +28,24 @@ export function qzConnectionError(error: unknown, userAgent?: string): string {
   return `${detail} Vérifiez le Wi-Fi, le certificat root-ca.crt installé sur Android, le port ${QZ_SECURE_PORT} du PC et l’autorisation QZ Tray.`;
 }
 
+// Tente les adresses dans l'ordre et s'arrête à la première réussite ; la dernière erreur est remontée sinon.
+async function connectWithFallback(): Promise<void> {
+  let lastError: unknown;
+  for (const options of qzConnectionAttempts()) {
+    try {
+      if (options === undefined) await qz.websocket.connect();
+      else await qz.websocket.connect(options);
+      return;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error(String(lastError));
+}
+
 export async function connectQz(): Promise<string[]> {
   if (!qz.websocket.isActive()) {
-    if (!connecting) connecting = qz.websocket.connect(qzConnectionOptions()).finally(() => { connecting = null; });
+    if (!connecting) connecting = connectWithFallback().finally(() => { connecting = null; });
     await connecting;
   }
   const printers = await qz.printers.find();
