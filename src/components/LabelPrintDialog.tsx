@@ -190,7 +190,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   const update = (key: keyof LabelFields, value: string) => setFields(previous => ({ ...previous, [key]: value }));
   const template = mode === "html" ? htmlTemplate : dplTemplate;
   const invalid = validateLabel(fields, Number(quantity));
-  return <Dialog open={open} onOpenChange={busy ? undefined : onOpenChange}>
+  return <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent aria-describedby={undefined} className="max-w-3xl max-h-[90dvh] overflow-y-auto">
       <DialogHeader><DialogTitle className="flex items-center gap-2"><Printer className="h-5 w-5" /> Étiquettes — Datamax-O’Neil I-4208</DialogTitle></DialogHeader>
       <div className="flex flex-wrap items-center gap-2">
