@@ -10,7 +10,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { canDisplayAdminTable } from "@/lib/adminTableVisibility";
 import { deleteLabelProduct, loadLabelProducts, saveLabelProduct, labelProductFields, type LabelProduct } from "@/lib/labelProducts";
 import { connectQz, disconnectQz, isAndroidDevice, isQzConnected, printQzLabel, qzConnectionError, QZ_PC_HOST, QZ_SECURE_PORT } from "@/lib/qzPrinting";
-import { declaredAllergens, defaultLabelTemplate, labelProduction, validateLabel, type LabelFields, type LabelMode } from "@/lib/labelPrinting";
+import { declaredAllergens, defaultLabelTemplate, labelProduction, labelTraceCode, validateLabel, type LabelFields, type LabelMode } from "@/lib/labelPrinting";
+import { useOperators } from "@/lib/roster";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -57,10 +58,13 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   const [layout, setLayout] = useState<LabelLayout>(defaultLabelLayout);
   const generation = useRef(0);
   const canReadProduction = can("view_autocontrol");
+  const operators = useOperators();
+  const [collaborator, setCollaborator] = useState("");
+  const printableFields: LabelFields = collaborator ? { ...fields, tracabilite: labelTraceCode(collaborator) } : fields;
 
   useEffect(() => {
     generation.current += 1;
-    setProductId(""); setFields(emptyFields()); setEntries([]); setEntryId("none"); setLoadError(""); setLoading(false); setConfirmDelete(false);
+    setProductId(""); setFields(emptyFields()); setEntries([]); setEntryId("none"); setLoadError(""); setLoading(false); setConfirmDelete(false); setCollaborator("");
     if (!open) return;
     const timer = window.setInterval(() => setConnected(isQzConnected()), 1000);
     return () => window.clearInterval(timer);
@@ -89,7 +93,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   async function testPrint() {
     setBusy(true);
     try {
-      const sample = invalid ? { nom: fields.nom || "Test étiquette", production: format(new Date(), "yyyy-MM-dd"), dlc: format(new Date(), "yyyy-MM-dd"), lot: fields.lot || "TEST", ingredients: fields.ingredients, allergenes: fields.allergenes, lignes: fields.lignes } : fields;
+      const sample = invalid ? { nom: fields.nom || "Test étiquette", production: format(new Date(), "yyyy-MM-dd"), dlc: format(new Date(), "yyyy-MM-dd"), lot: fields.lot || "TEST", ingredients: fields.ingredients, allergenes: fields.allergenes, lignes: fields.lignes, tracabilite: printableFields.tracabilite ?? "" } : printableFields;
       await printQzLabel(printer, sample, 1, template, mode, layout);
       toast.success("Étiquette de test envoyée");
     } catch (error) {
@@ -183,7 +187,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   async function print() {
     setBusy(true);
     try {
-      await printQzLabel(printer, fields, Number(quantity), mode === "html" ? htmlTemplate : dplTemplate, mode, layout);
+      await printQzLabel(printer, printableFields, Number(quantity), mode === "html" ? htmlTemplate : dplTemplate, mode, layout);
       toast.success("Étiquettes envoyées à l’imprimante", { description: `${quantity} × ${fields.nom}` });
     } catch (error) {
       toast.error("Impression non envoyée", { description: error instanceof Error ? error.message : String(error) });
@@ -219,6 +223,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
         <div className="space-y-1"><Label htmlFor="label-product">Produit</Label><Select value={productId} onValueChange={selectProduct} disabled={busy || catalogLoading}><SelectTrigger id="label-product"><SelectValue placeholder="Sélectionner un produit enregistré" /></SelectTrigger><SelectContent>{productId === "new" && <SelectItem value="new">Nouveau produit</SelectItem>}{savedProducts.map(product => <SelectItem key={product.id} value={`label:${product.id}`}>{product.name} — Étiquette enregistrée</SelectItem>)}{!catalogLoading && !savedProducts.length && productId !== "new" && <SelectItem value="no-registered" disabled>Aucun produit enregistré</SelectItem>}</SelectContent></Select>{canManage && <Button variant="outline" size="sm" onClick={newProduct} disabled={busy}><Plus className="h-4 w-4 mr-1" /> Nouveau produit d’étiquette</Button>}</div>
         <div className="space-y-1"><Label htmlFor="label-entry">Fiche de production</Label><Select value={entryId} onValueChange={selectEntry} disabled={!entries.length || loading || busy}><SelectTrigger id="label-entry"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Nouvelle étiquette</SelectItem>{entries.map(entry => <SelectItem key={entry.id} value={entry.id}>{entry.controlDate.slice(0, 10)} — Lot {labelProduction(entry).lot || "non renseigné"} — DLC {entry.dlc || "non renseignée"}</SelectItem>)}</SelectContent></Select></div>
         <div className="space-y-1"><Label htmlFor="label-quantity">Nombre d’étiquettes</Label><Input id="label-quantity" type="number" min="1" step="1" value={quantity} onChange={event => setQuantity(event.target.value)} disabled={busy} /></div>
+        <div className="space-y-1"><Label htmlFor="label-collaborator">Collaborateur du PDV</Label><Select value={collaborator} onValueChange={setCollaborator} disabled={busy}><SelectTrigger id="label-collaborator"><SelectValue placeholder="Sélectionner un collaborateur" /></SelectTrigger><SelectContent>{operators.map(name => <SelectItem key={name} value={name}>{name}</SelectItem>)}{!operators.length && <SelectItem value="no-operator" disabled>Aucun collaborateur enregistré</SelectItem>}</SelectContent></Select><p className="text-xs text-muted-foreground">{collaborator ? `Code sur l’étiquette : ${printableFields.tracabilite}` : "Après choix, la date du jour et les initiales seront affichées : JJMM/INITIALES."}</p></div>
       </div>
       {loading && <div className="flex gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Chargement des informations…</div>}
       {loadError && <p role="alert" className="text-sm text-destructive">{loadError}</p>}
@@ -255,7 +260,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
         <Select value={mode} onValueChange={value => setMode(value as LabelMode)} disabled={busy}><SelectTrigger aria-label="Format d’impression"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="html">Pilote Windows — HTML</SelectItem><SelectItem value="dpl">Datamax — DPL</SelectItem></SelectContent></Select>
         <Label htmlFor="label-template">Modèle {mode.toUpperCase()}</Label><Textarea id="label-template" className="font-mono text-xs min-h-48" value={template} onChange={event => mode === "html" ? setHtmlTemplate(event.target.value) : setDplTemplate(event.target.value)} disabled={busy} />
       </div></details>
-      <LabelLayoutPanel layout={layout} onChange={setLayout} userId={user?.id} fields={fields} template={htmlTemplate} mode={mode} busy={busy} canTest={connected && !!printer && !!template.trim()} onTest={testPrint} />
+      <LabelLayoutPanel layout={layout} onChange={setLayout} userId={user?.id} fields={printableFields} template={htmlTemplate} mode={mode} busy={busy} canTest={connected && !!printer && !!template.trim()} onTest={testPrint} />
       {productId && invalid && <p role="status" className="text-sm text-muted-foreground">{invalid}</p>}
       <Button onClick={print} disabled={busy || loading || !!loadError || !connected || !printer || !!invalid || !template.trim()}><Printer className="h-4 w-4 mr-2" />{busy ? "Veuillez patienter…" : "Imprimer les étiquettes"}</Button>
     </DialogContent>

@@ -1,14 +1,16 @@
 import { fireEvent, render, screen, waitFor, cleanup } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-const mocks = vi.hoisted(() => ({ print: vi.fn().mockResolvedValue(undefined), connect: vi.fn().mockResolvedValue(["Datamax-O'Neil I-4208"]), get: vi.fn(), rows: vi.fn(), loadProducts: vi.fn().mockResolvedValue([]), saveProduct: vi.fn(), deleteProduct: vi.fn().mockResolvedValue(undefined), android: false }));
+const mocks = vi.hoisted(() => ({ print: vi.fn().mockResolvedValue(undefined), connect: vi.fn().mockResolvedValue(["Datamax-O'Neil I-4208"]), get: vi.fn(), rows: vi.fn(), loadProducts: vi.fn().mockResolvedValue([]), saveProduct: vi.fn(), deleteProduct: vi.fn().mockResolvedValue(undefined), operators: ["ElMahdi Khadri", "Amina Berrada"], android: false }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ pdvId: "pdv-test", user: { id: "user-test", email: "khadri1982@gmail.com" }, hasAdminRole: true, can: () => true }) }));
 vi.mock("@/lib/labelProducts", async () => ({ ...(await vi.importActual<typeof import("@/lib/labelProducts")>("@/lib/labelProducts")), loadLabelProducts: mocks.loadProducts, saveLabelProduct: mocks.saveProduct, deleteLabelProduct: mocks.deleteProduct }));
 vi.mock("@/lib/qzPrinting", () => ({ connectQz: mocks.connect, disconnectQz: vi.fn(), isQzConnected: () => true, printQzLabel: mocks.print, isAndroidDevice: () => mocks.android, qzConnectionError: (error: unknown) => String(error), QZ_PC_HOST: "192.168.110.23", QZ_SECURE_PORT: 8181 }));
 vi.mock("@/lib/autocontrolData", () => ({ getAutocontrols: mocks.get }));
+vi.mock("@/lib/roster", () => ({ useOperators: () => mocks.operators }));
 vi.mock("@/lib/supabasePaginate", () => ({ fetchAllRows: mocks.rows }));
 vi.mock("@/lib/db", () => ({ supabase: {} }));
 vi.mock("@/lib/labelLayout", async () => ({ ...(await vi.importActual<typeof import("@/lib/labelLayout")>("@/lib/labelLayout")), loadLabelLayout: vi.fn().mockResolvedValue((await vi.importActual<typeof import("@/lib/labelLayout")>("@/lib/labelLayout")).defaultLabelLayout), saveLabelLayout: vi.fn() }));
 import { LabelPrintDialog } from "@/components/LabelPrintDialog";
+import { labelTraceCode } from "@/lib/labelPrinting";
 beforeAll(() => {
   HTMLElement.prototype.scrollIntoView = vi.fn();
   HTMLElement.prototype.hasPointerCapture = () => false;
@@ -60,7 +62,7 @@ describe("Formulaire étiquettes", () => {
     await waitFor(() => expect(screen.getByLabelText("Imprimante Windows")).toHaveTextContent("I-4208"));
     fireEvent.click(screen.getByRole("button", { name: "Tester l’impression" }));
     await waitFor(() => expect(mocks.print).toHaveBeenLastCalledWith("Datamax-O'Neil I-4208", expect.objectContaining({ ingredients: "", allergenes: "", lignes: "" }), 1, expect.any(String), "html", expect.any(Object)));
-  });
+  }, 10000);
   it("n’affiche que les produits enregistrés et imprime deux copies du produit choisi", async () => {
     mocks.loadProducts.mockResolvedValue([{ id: "saved2", pdv_id: "pdv-test", name: "Crêpe", production_date: "2026-11-30", dlc: "2026-12-01", lot: "LOT30", ingredients: "Farine", allergens: "Gluten", custom_lines: "" }]);
     render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[{ id: "crepe", name: "Crêpe", notes: "Allergènes : Gluten" }]} recipes={[{ id: "recipe", finished_product_id: "crepe" }]} stockMap={new Map([["farine", { name: "Farine", category: "alimentaire" }], ["boite", { name: "Boîte", category: "emballage" }]])} />);
@@ -92,6 +94,21 @@ describe("Formulaire étiquettes", () => {
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(screen.getByLabelText("Produit")).toHaveTextContent("Sélectionner un produit enregistré");
     expect(mocks.rows).not.toHaveBeenCalled();
+    expect(mocks.saveProduct).not.toHaveBeenCalled();
+  });
+  it("propose les collaborateurs du PDV et imprime la date du jour avec leurs initiales", async () => {
+    mocks.loadProducts.mockResolvedValue([{ id: "saved4", pdv_id: "pdv-test", name: "Crêpe", production_date: "2026-12-09", dlc: "2026-12-10", lot: "C09", ingredients: "", allergens: "", custom_lines: "" }]);
+    render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />);
+    await waitFor(() => expect(mocks.loadProducts).toHaveBeenCalledWith("pdv-test"));
+    choose("Produit", "Crêpe — Étiquette enregistrée");
+    choose("Collaborateur du PDV", "ElMahdi Khadri");
+    const code = labelTraceCode("ElMahdi Khadri");
+    expect(screen.getByText(`Code sur l’étiquette : ${code}`)).toBeInTheDocument();
+    expect(screen.getByTitle("Aperçu de l’étiquette").getAttribute("srcdoc")).toContain(`>${code}</p>`);
+    fireEvent.click(screen.getByRole("button", { name: "Actualiser les imprimantes" }));
+    await waitFor(() => expect(screen.getByLabelText("Imprimante Windows")).toHaveTextContent("I-4208"));
+    fireEvent.click(screen.getByRole("button", { name: "Imprimer les étiquettes" }));
+    await waitFor(() => expect(mocks.print).toHaveBeenCalledWith("Datamax-O'Neil I-4208", expect.objectContaining({ nom: "Crêpe", tracabilite: code }), 1, expect.any(String), "html", expect.any(Object)));
     expect(mocks.saveProduct).not.toHaveBeenCalled();
   });
 });

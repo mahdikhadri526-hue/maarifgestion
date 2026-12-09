@@ -1,7 +1,7 @@
 - [x] Paquet serveur du 21/11/2026 : version publiée sans RH, récapitulatif intégral depuis le 30/10, recettes/liaisons/regroupements inclus ; 118 tests ciblés, imports et conflits testés sur PostgreSQL local, installateur et connexion du paquet vérifiés ; aucun accès/installation sur le serveur réel, simulation obligatoire fournie.
 # Roadmap
 - [x] Étiquettes : suppression confirmée des produits enregistrés, limitée au produit d’étiquette du PDV et aux comptes autorisés, sans toucher aux recettes ni aux stocks ; politique DELETE et droit base vérifiés, 11 tests réussis, non publié.
-- [ ] Étiquettes : liste déroulante des collaborateurs du PDV ; emplacement et impression du nom à confirmer par l’utilisateur.
+- [x] Étiquettes : liste déroulante des collaborateurs du PDV et code date du jour/initiales prénom+nom au format JJMM/INITIALES dans l’aperçu et l’impression (exemple confirmé 0912/EK) ; 47 tests d’étiquettes réussis, impression physique non vérifiée, non publié.
 - [x] Étiquettes : police et taille indépendantes par ligne, aperçu immédiat et réglages conservés ; 33 tests réussis et parcours à l’écran avec service simulé vérifié, impression physique non vérifiée, non publié.
 - [x] Étiquettes HTML : masquer séparément DLC/lot sans effacer les données, ajouter un logo personnel privé, régler sa largeur et sa position ; aperçu et relecture vérifiés avec services simulés, impression physique non vérifiable ici, sans publication.
 - [x] Contrôle STUFF : ajout/suppression des horaires existants par PDV, historique accessible et conservé, gestion administrateur protégée ; tests ciblés réussis, non publié.

@@ -23,7 +23,7 @@ export const defaultLabelLayout: LabelLayout = {
 };
 
 export const labelFonts = ["Arial", "Verdana", "Tahoma", "Georgia", "Times New Roman", "Courier New"] as const;
-const lineIdPattern = /^(nom|production|dlc|lot|ingredients|allergenes|libre-\d+|texte-\d+)$/;
+const lineIdPattern = /^(nom|production|dlc|lot|tracabilite|ingredients|allergenes|libre-\d+|texte-\d+)$/;
 export type LabelNumericSetting = Exclude<keyof LabelLayout, "linePositions" | "lineStyles" | "showProduction" | "showDlc" | "showLot" | "logoPath" | "logoDataUrl" | "logoWidth">;
 const limits: Record<LabelNumericSetting, [number, number]> = {
   width: [10, 300], height: [10, 300], offsetX: [-100, 100], offsetY: [-100, 100], fontSize: [4, 72],
@@ -40,7 +40,7 @@ export function normalizeLabelLayout(input: unknown): LabelLayout {
   if (source.linePositions && typeof source.linePositions === "object") {
     out.linePositions = {};
     for (const [id, position] of Object.entries(source.linePositions)) {
-      if (!/^(logo|nom|production|dlc|lot|ingredients|allergenes|libre-\d+|texte-\d+)$/.test(id) || !position || typeof position !== "object") continue;
+      if (!/^(logo|nom|production|dlc|lot|tracabilite|ingredients|allergenes|libre-\d+|texte-\d+)$/.test(id) || !position || typeof position !== "object") continue;
       const { x, y } = position as { x: unknown; y: unknown };
       if (typeof x === "number" && Number.isFinite(x) && typeof y === "number" && Number.isFinite(y)) out.linePositions[id] = { x: Math.max(-300, Math.min(300, x)), y: Math.max(-300, Math.min(300, y)) };
     }

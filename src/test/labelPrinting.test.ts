@@ -1,9 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { declaredAllergens, defaultLabelTemplate, labelProduction, renderLabelTemplate, validateLabel, type LabelFields } from "@/lib/labelPrinting";
+import { declaredAllergens, defaultLabelTemplate, labelProduction, labelTraceCode, renderLabelTemplate, validateLabel, type LabelFields } from "@/lib/labelPrinting";
 import type { AutocontrolEntry } from "@/lib/autocontrolData";
 
 const fields: LabelFields = { nom: "Crêpe", production: "2026-11-30", dlc: "2026-12-01", lot: "LOT30", ingredients: "Farine, lait", allergenes: "Gluten, lait", lignes: "" };
 describe("Étiquettes de production", () => {
+  it("affiche la date du jour puis les initiales du prénom et du nom", () => {
+    const date = new Date(2026, 11, 9, 12);
+    expect(labelTraceCode("ElMahdi Khadri", date)).toBe("0912/EK");
+    expect(labelTraceCode("  éloïse  ben-salah ", date)).toBe("0912/EBS");
+    expect(labelTraceCode("", date)).toBe("");
+    const html = renderLabelTemplate(defaultLabelTemplate, { ...fields, tracabilite: "0912/EK" }, "html", true);
+    expect(html).toContain('<p data-label-line="tracabilite">0912/EK</p>');
+    expect(renderLabelTemplate(defaultLabelTemplate, fields, "html")).not.toContain("tracabilite");
+  });
   it("supprime les rubriques ingrédients et allergènes vides sans toucher aux autres textes", () => {
     const cleared = { ...fields, ingredients: "", allergenes: "", lignes: "Conserver au froid" };
     const html = renderLabelTemplate(defaultLabelTemplate, cleared, "html");

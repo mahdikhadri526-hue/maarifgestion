@@ -10,6 +10,8 @@ export type LabelFields = {
   ingredients: string;
   allergenes: string;
   lignes: string;
+  /** Code transitoire JJMM/INITIALES ; il n'appartient pas au produit enregistré. */
+  tracabilite?: string;
 };
 export type LabelMode = "html" | "dpl";
 export const defaultLabelTemplate = `<html><head><meta charset="utf-8"></head><body>
@@ -17,10 +19,19 @@ export const defaultLabelTemplate = `<html><head><meta charset="utf-8"></head><b
 <p>Production : {{production}}</p>
 <p>DLC : {{dlc}}</p>
 <p>Lot : {{lot}}</p>
+<p>{{tracabilite}}</p>
 <p>Ingrédients : {{ingredients}}</p>
 <p>Allergènes : {{allergenes}}</p>
 <p>{{lignes}}</p>
 </body></html>`;
+
+export function labelTraceCode(collaborator: string, date = new Date()): string {
+  const initials = collaborator.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().split(/[\s'’.-]+/).filter(Boolean).map(part => part.charAt(0).toUpperCase()).join("");
+  if (!initials) return "";
+  const day = String(date.getDate()).padStart(2, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  return `${day}${month}/${initials}`;
+}
 
 const LIGNES_TOKEN = "{{lignes}}";
 // Placeholder holding the place of the free writings while the other fields are substituted.
@@ -59,27 +70,27 @@ export function renderLabelTemplate(template: string, fields: LabelFields, mode:
   if (!template.trim()) throw new Error("Renseignez votre modèle d’impression.");
   const missing = (["nom", "production", "dlc", "lot"] as const).filter(key => !template.includes(`{{${key}}}`));
   if (missing.length) throw new Error(`Informations absentes du modèle : ${missing.join(", ")}.`);
-  const values = { ...fields, production: formatDateFR(fields.production), dlc: formatDateFR(fields.dlc) };
+  const values: Record<string, string> = { ...fields, tracabilite: fields.tracabilite ?? "", production: formatDateFR(fields.production), dlc: formatDateFR(fields.dlc) };
   let source = (mode === "dpl" ? template.replace(/\\x02/g, "\x02").replace(/\\x03/g, "\x03") : template).replace(/\u0000/g, "");
   if (mode === "html" && positionLines) {
     let index = 0;
     source = source.replace(/<p[^>]*>\s*\{\{lignes\}\}\s*<\/p>/gi, LIGNES_TOKEN);
     source = source.replace(/<(h[1-6]|p)([^>]*)>([\s\S]*?)<\/\1>/gi, (block, tag, attrs, content) => {
-      const key = content.match(/\{\{(nom|production|dlc|lot|ingredients|allergenes)\}\}/)?.[1] ?? `texte-${index}`;
+      const key = content.match(/\{\{(nom|production|dlc|lot|tracabilite|ingredients|allergenes)\}\}/)?.[1] ?? `texte-${index}`;
       index += 1;
       return `<${tag}${attrs} data-label-line="${key}">${content}</${tag}>`;
     });
   }
   // Optional fields left empty drop their whole template line, so the label shows no empty heading.
-  for (const key of ["ingredients", "allergenes"] as const) {
-    if (!fields[key].trim()) source = source.split("\n").filter(line => !line.includes(`{{${key}}}`)).join("\n");
+  for (const key of ["ingredients", "allergenes", "tracabilite"] as const) {
+    if (!fields[key]?.trim()) source = source.split("\n").filter(line => !line.includes(`{{${key}}}`)).join("\n");
   }
   // The writings are inserted after the other fields, so their text is never read as a template field.
   const hasLignesPlace = source.includes(LIGNES_TOKEN);
   source = source.split(LIGNES_TOKEN).join(LIGNES_SENTINEL);
   const rendered = source.replace(/\{\{([^{}]+)\}\}/g, (_, key: string) => {
     if (!(key in values)) throw new Error(`Champ inconnu dans le modèle : ${key}.`);
-    const value = values[key as keyof LabelFields];
+    const value = values[key];
     // Never let substituted fields introduce printer control commands.
     return mode === "html" ? escapeHtml(value) : value.replace(/[\x00-\x1f\x7f]/g, " ");
   });
