@@ -29,7 +29,7 @@ export function LabelLayoutPanel({ layout, onChange, userId, fields, template, m
   }
   const preview = useMemo(() => {
     const today = format(new Date(), "yyyy-MM-dd");
-    const sample: LabelFields = { ...fields, nom: fields.nom || "Nom du produit", production: fields.production || today, dlc: fields.dlc || today, lot: fields.lot || "LOT" };
+    const sample: LabelFields = { ...fields, nom: fields.nom || "Nom du produit", production: fields.production || today, dlc: fields.dlc || today, lot: fields.lot || "LOT", tracabilite: fields.tracabilite || `${today.slice(8,10)}${today.slice(5,7)}/XX` };
     try { return applyLabelLayout(renderLabelTemplate(template, sample, "html", true), layout); }
     catch (e) { return `<p style="font-family:sans-serif;color:#b91c1c">${e instanceof Error ? e.message : "Aperçu indisponible"}</p>`; }
   }, [fields, template, layout]);
