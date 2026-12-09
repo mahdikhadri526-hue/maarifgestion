@@ -1,5 +1,6 @@
 - [x] Paquet serveur du 21/11/2026 : version publiée sans RH, récapitulatif intégral depuis le 30/10, recettes/liaisons/regroupements inclus ; 118 tests ciblés, imports et conflits testés sur PostgreSQL local, installateur et connexion du paquet vérifiés ; aucun accès/installation sur le serveur réel, simulation obligatoire fournie.
 # Roadmap
+- [x] Étiquettes : police et taille indépendantes par ligne, aperçu immédiat et réglages conservés ; 33 tests réussis et parcours à l’écran avec service simulé vérifié, impression physique non vérifiée, non publié.
 - [x] Étiquettes HTML : masquer séparément DLC/lot sans effacer les données, ajouter un logo personnel privé, régler sa largeur et sa position ; aperçu et relecture vérifiés avec services simulés, impression physique non vérifiable ici, sans publication.
 - [x] Contrôle STUFF : ajout/suppression des horaires existants par PDV, historique accessible et conservé, gestion administrateur protégée ; tests ciblés réussis, non publié.
 - [ ] Vérifier la gestion STUFF avec un compte connecté : session personnelle indisponible et compte temporaire refusé.

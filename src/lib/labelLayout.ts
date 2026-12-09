@@ -8,6 +8,7 @@ export type LabelLayout = {
   lineSpacing: number; // mm between lines
   scale: number; // %
   linePositions?: Record<string, { x: number; y: number }>;
+  lineStyles?: Record<string, { fontFamily?: string; fontSize?: number }>;
   showProduction?: boolean;
   showDlc?: boolean;
   showLot?: boolean;
@@ -21,7 +22,9 @@ export const defaultLabelLayout: LabelLayout = {
   marginTop: 2, marginRight: 2, marginBottom: 2, marginLeft: 2, lineSpacing: 1, scale: 100,
 };
 
-export type LabelNumericSetting = Exclude<keyof LabelLayout, "linePositions" | "showProduction" | "showDlc" | "showLot" | "logoPath" | "logoDataUrl" | "logoWidth">;
+export const labelFonts = ["Arial", "Verdana", "Tahoma", "Georgia", "Times New Roman", "Courier New"] as const;
+const lineIdPattern = /^(nom|production|dlc|lot|ingredients|allergenes|libre-\d+|texte-\d+)$/;
+export type LabelNumericSetting = Exclude<keyof LabelLayout, "linePositions" | "lineStyles" | "showProduction" | "showDlc" | "showLot" | "logoPath" | "logoDataUrl" | "logoWidth">;
 const limits: Record<LabelNumericSetting, [number, number]> = {
   width: [10, 300], height: [10, 300], offsetX: [-100, 100], offsetY: [-100, 100], fontSize: [4, 72],
   marginTop: [0, 50], marginRight: [0, 50], marginBottom: [0, 50], marginLeft: [0, 50], lineSpacing: [0, 20], scale: [10, 400],
@@ -42,6 +45,17 @@ export function normalizeLabelLayout(input: unknown): LabelLayout {
       if (typeof x === "number" && Number.isFinite(x) && typeof y === "number" && Number.isFinite(y)) out.linePositions[id] = { x: Math.max(-300, Math.min(300, x)), y: Math.max(-300, Math.min(300, y)) };
     }
   }
+  if (source.lineStyles && typeof source.lineStyles === "object") {
+    out.lineStyles = {};
+    for (const [id, style] of Object.entries(source.lineStyles)) {
+      if (!lineIdPattern.test(id) || !style || typeof style !== "object") continue;
+      const { fontFamily, fontSize } = style as { fontFamily?: unknown; fontSize?: unknown };
+      const valid: { fontFamily?: string; fontSize?: number } = {};
+      if (typeof fontFamily === "string" && labelFonts.some(font => font === fontFamily)) valid.fontFamily = fontFamily;
+      if (typeof fontSize === "number" && Number.isFinite(fontSize)) valid.fontSize = Math.max(4, Math.min(72, fontSize));
+      if (Object.keys(valid).length) out.lineStyles[id] = valid;
+    }
+  }
   if (typeof source.showProduction === "boolean") out.showProduction = source.showProduction;
   if (typeof source.showDlc === "boolean") out.showDlc = source.showDlc;
   if (typeof source.showLot === "boolean") out.showLot = source.showLot;
@@ -58,10 +72,14 @@ export function getLabelLines(html: string): { id: string; text: string }[] {
 export function applyLabelLayout(html: string, layout: LabelLayout): string {
   const l = normalizeLabelLayout(layout);
   const positions = Object.entries(l.linePositions ?? {}).map(([id, p]) => `.lbl-content [data-label-line="${id}"]{position:relative;left:${p.x}mm;top:${p.y}mm}`).join("");
+  const textStyles = Object.entries(l.lineStyles ?? {}).map(([id, style]) => {
+    const declarations = `${style.fontFamily ? `font-family:"${style.fontFamily}";` : ""}${style.fontSize !== undefined ? `font-size:${style.fontSize}pt;` : ""}`;
+    return `.lbl-content [data-label-line="${id}"],.lbl-content [data-label-line="${id}"] *{${declarations}}`;
+  }).join("");
   const css = `<style>@page{size:${l.width}mm ${l.height}mm;margin:0}html,body{margin:0;padding:0;width:${l.width}mm;height:${l.height}mm;overflow:hidden}
 .lbl-frame{position:relative;box-sizing:border-box;width:${l.width}mm;height:${l.height}mm;padding:${l.marginTop}mm ${l.marginRight}mm ${l.marginBottom}mm ${l.marginLeft}mm;overflow:hidden}
 .lbl-content{position:relative;left:${l.offsetX}mm;top:${l.offsetY}mm;transform:scale(${l.scale / 100});transform-origin:top left;font-size:${l.fontSize}pt;font-family:Arial,sans-serif;line-height:1.15}
-.lbl-content *{font-size:inherit;margin:0 0 ${l.lineSpacing}mm 0}.lbl-content h1{font-size:1.3em}${positions}</style>`;
+.lbl-content *{font-size:inherit;margin:0 0 ${l.lineSpacing}mm 0}.lbl-content h1{font-size:1.3em}${positions}${textStyles}</style>`;
   let body = html.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? html;
   for (const [id, shown] of [["production", l.showProduction], ["dlc", l.showDlc], ["lot", l.showLot]] as const) {
     if (shown === false) body = body.replace(new RegExp(`<([a-z][a-z0-9]*)\\b[^>]*data-label-line="${id}"[^>]*>[\\s\\S]*?<\\/\\1>`, "gi"), "");

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { format } from "date-fns";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, RotateCcw, Save, TestTube2 } from "lucide-react";
-import { applyLabelLayout, defaultLabelLayout, getLabelLines, saveLabelLayout, uploadLabelLogo, type LabelLayout, type LabelNumericSetting } from "@/lib/labelLayout";
+import { applyLabelLayout, defaultLabelLayout, getLabelLines, labelFonts, saveLabelLayout, uploadLabelLogo, type LabelLayout, type LabelNumericSetting } from "@/lib/labelLayout";
 import { renderLabelTemplate, type LabelFields, type LabelMode } from "@/lib/labelPrinting";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,6 +40,9 @@ export function LabelLayoutPanel({ layout, onChange, userId, fields, template, m
   function moveLine(id: string, x: number, y: number) {
     onChange({ ...layout, linePositions: { ...layout.linePositions, [id]: { x: Math.max(-300, Math.min(300, x)), y: Math.max(-300, Math.min(300, y)) } } });
   }
+  function styleLine(id: string, patch: { fontFamily?: string; fontSize?: number }) {
+    onChange({ ...layout, lineStyles: { ...layout.lineStyles, [id]: { ...layout.lineStyles?.[id], ...patch } } });
+  }
 
   async function save() {
     if (!userId) return;
@@ -71,6 +74,10 @@ export function LabelLayoutPanel({ layout, onChange, userId, fields, template, m
             const name = `Ligne ${index + 1}`;
             return <div key={id} className="rounded-md border p-2 space-y-2" role="group" aria-label={`${name} : ${text}`}>
               <p className="text-xs font-medium break-words">{text}</p>
+              {id !== "logo" && <div className="grid grid-cols-2 gap-2">
+                <div><Label htmlFor={`line-${id}-font`} className="text-xs">{name} — Police</Label><select id={`line-${id}-font`} className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={layout.lineStyles?.[id]?.fontFamily ?? ""} disabled={busy || saving} onChange={e => styleLine(id, { fontFamily: e.target.value || undefined })}><option value="">Par défaut (Arial)</option>{labelFonts.map(font => <option key={font} value={font}>{font}</option>)}</select></div>
+                <div><Label htmlFor={`line-${id}-size`} className="text-xs">{name} — Taille (pt)</Label><Input id={`line-${id}-size`} type="number" min={4} max={72} step={0.5} placeholder="Par défaut" value={layout.lineStyles?.[id]?.fontSize ?? ""} disabled={busy || saving} onChange={e => { const value = Number(e.target.value); if (e.target.value === "") styleLine(id, { fontSize: undefined }); else if (Number.isFinite(value)) styleLine(id, { fontSize: Math.max(4, Math.min(72, value)) }); }} /></div>
+              </div>}
               <div className="flex flex-wrap items-center gap-1">
                 {([['Gauche', ArrowLeft, -1, 0], ['Droite', ArrowRight, 1, 0], ['Haut', ArrowUp, 0, -1], ['Bas', ArrowDown, 0, 1]] as const).map(([direction, Icon, dx, dy]) => <Button key={direction} type="button" variant="outline" size="icon" aria-label={`${name} — ${direction}`} disabled={busy || saving} onClick={() => moveLine(id, p.x + dx, p.y + dy)}><Icon className="h-4 w-4" /></Button>)}
                 <Button type="button" variant="ghost" size="icon" aria-label={`${name} — Réinitialiser`} disabled={busy || saving} onClick={() => moveLine(id, 0, 0)}><RotateCcw className="h-4 w-4" /></Button>

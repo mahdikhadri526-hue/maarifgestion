@@ -55,6 +55,17 @@ describe("labelLayout", () => {
   it("rejette les positions invalides et limite les déplacements", () => {
     expect(normalizeLabelLayout({ linePositions: { nom: { x: 999, y: -999 }, lot: { x: "abc", y: 0 }, 'bad-selector': { x: 0, y: 0 } } }).linePositions).toEqual({ nom: { x: 300, y: -300 } });
   });
+  it("conserve une police et une taille indépendantes pour chaque texte après relecture", () => {
+    const layout = normalizeLabelLayout({ ...defaultLabelLayout, lineStyles: { nom: { fontFamily: "Georgia", fontSize: 18 }, 'libre-0': { fontFamily: "Courier New", fontSize: 9 } } });
+    expect(normalizeLabelLayout(JSON.parse(JSON.stringify(layout))).lineStyles).toEqual(layout.lineStyles);
+    const html = applyLabelLayout(renderLabelTemplate(defaultLabelTemplate, fields, "html", true), layout);
+    expect(html).toContain('[data-label-line="nom"] *{font-family:"Georgia";font-size:18pt;}');
+    expect(html).toContain('[data-label-line="libre-0"] *{font-family:"Courier New";font-size:9pt;}');
+    expect(html).not.toContain('[data-label-line="lot"] *{');
+  });
+  it("borne les tailles et rejette les polices et identifiants non autorisés", () => {
+    expect(normalizeLabelLayout({ lineStyles: { nom: { fontSize: 900, fontFamily: 'Arial";color:red' }, lot: { fontSize: 1 }, dlc: { fontSize: NaN }, logo: { fontSize: 20 }, 'bad-selector': { fontFamily: 'Arial' } } }).lineStyles).toEqual({ nom: { fontSize: 72 }, lot: { fontSize: 4 } });
+  });
   it("clamps invalid values and keeps defaults", () => {
     const l = normalizeLabelLayout({ width: 5000, fontSize: "abc", scale: 50 });
     expect(l.width).toBe(300);
