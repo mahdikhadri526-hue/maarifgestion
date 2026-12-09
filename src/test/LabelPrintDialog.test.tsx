@@ -36,6 +36,24 @@ describe("Formulaire étiquettes", () => {
     expect(screen.getByLabelText("Allergènes validés (facultatif)")).toHaveValue("Gluten, œufs");
     expect(screen.getByLabelText("Lot")).toHaveValue("G01");
     expect(screen.getByLabelText("DLC")).toHaveValue("2026-12-03");
+    fireEvent.click(screen.getByRole("button", { name: "Supprimer les ingrédients" }));
+    fireEvent.click(screen.getByRole("button", { name: "Supprimer les allergènes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Supprimer les écritures libres" }));
+    expect(screen.getByLabelText("Ingrédients (facultatif)")).toHaveValue("");
+    expect(screen.getByLabelText("Allergènes validés (facultatif)")).toHaveValue("");
+    expect(screen.getByLabelText("Écritures libres (facultatif)")).toHaveValue("");
+    const preview = screen.getByTitle("Aperçu de l’étiquette").getAttribute("srcdoc");
+    expect(preview).not.toContain("Ingrédients");
+    expect(preview).not.toContain("Allergènes");
+    expect(preview).not.toContain("À conserver au froid");
+    expect(preview).toContain("G01");
+    mocks.saveProduct.mockResolvedValue({ ...row, ingredients: "", allergens: "", custom_lines: "" });
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer ce produit d’étiquette" }));
+    await waitFor(() => expect(mocks.saveProduct).toHaveBeenLastCalledWith("pdv-test", expect.objectContaining({ ingredients: "", allergenes: "", lignes: "", lot: "G01" }), "saved1"));
+    fireEvent.click(screen.getByRole("button", { name: "Actualiser les imprimantes" }));
+    await waitFor(() => expect(screen.getByLabelText("Imprimante Windows")).toHaveTextContent("I-4208"));
+    fireEvent.click(screen.getByRole("button", { name: "Tester l’impression" }));
+    await waitFor(() => expect(mocks.print).toHaveBeenLastCalledWith("Datamax-O'Neil I-4208", expect.objectContaining({ ingredients: "", allergenes: "", lignes: "" }), 1, expect.any(String), "html", expect.any(Object)));
   });
   it("reprend la fiche choisie et envoie le produit avec deux copies, sans emballage dans les ingrédients", async () => {
     mocks.rows.mockResolvedValue([

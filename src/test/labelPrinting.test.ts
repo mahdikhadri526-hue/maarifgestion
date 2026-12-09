@@ -4,6 +4,18 @@ import type { AutocontrolEntry } from "@/lib/autocontrolData";
 
 const fields: LabelFields = { nom: "Crêpe", production: "2026-11-30", dlc: "2026-12-01", lot: "LOT30", ingredients: "Farine, lait", allergenes: "Gluten, lait", lignes: "" };
 describe("Étiquettes de production", () => {
+  it("supprime les rubriques ingrédients et allergènes vides sans toucher aux autres textes", () => {
+    const cleared = { ...fields, ingredients: "", allergenes: "", lignes: "Conserver au froid" };
+    const html = renderLabelTemplate(defaultLabelTemplate, cleared, "html");
+    expect(html).not.toContain("Ingrédients :");
+    expect(html).not.toContain("Allergènes :");
+    expect(html).toContain("Conserver au froid");
+    expect(html).toContain("LOT30");
+    const dpl = renderLabelTemplate("{{nom}}\n{{production}}\n{{dlc}}\n{{lot}}\nIngrédients : {{ingredients}}\nAllergènes : {{allergenes}}\n{{lignes}}\nE", cleared, "dpl");
+    expect(dpl).not.toContain("Ingrédients :");
+    expect(dpl).not.toContain("Allergènes :");
+    expect(dpl).toContain("Conserver au froid\nE");
+  });
   it("exige une quantité entière positive", () => {
     expect(validateLabel(fields, 3)).toBeNull();
     for (const value of [0, -1, 1.5, NaN]) expect(validateLabel(fields, value)).not.toBeNull();

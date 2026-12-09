@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { format } from "date-fns";
 import { LabelLayoutPanel } from "@/components/LabelLayoutPanel";
 import { defaultLabelLayout, loadLabelLayout, type LabelLayout } from "@/lib/labelLayout";
-import { Cable, Loader2, Plus, Printer, Save, Unplug } from "lucide-react";
+import { Cable, Loader2, Plus, Printer, Save, Trash2, Unplug } from "lucide-react";
 import { supabase } from "@/lib/db";
 import { fetchAllRows } from "@/lib/supabasePaginate";
 import { getAutocontrols, type AutocontrolEntry } from "@/lib/autocontrolData";
@@ -87,7 +87,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   async function testPrint() {
     setBusy(true);
     try {
-      const sample = invalid ? { nom: fields.nom || "Test étiquette", production: format(new Date(), "yyyy-MM-dd"), dlc: format(new Date(), "yyyy-MM-dd"), lot: fields.lot || "TEST", ingredients: fields.ingredients || "Ingrédients", allergenes: fields.allergenes || "Allergènes", lignes: fields.lignes } : fields;
+      const sample = invalid ? { nom: fields.nom || "Test étiquette", production: format(new Date(), "yyyy-MM-dd"), dlc: format(new Date(), "yyyy-MM-dd"), lot: fields.lot || "TEST", ingredients: fields.ingredients, allergenes: fields.allergenes, lignes: fields.lignes } : fields;
       await printQzLabel(printer, sample, 1, template, mode, layout);
       toast.success("Étiquette de test envoyée");
     } catch (error) {
@@ -210,9 +210,12 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
         <div className="space-y-1"><Label htmlFor="label-production">Date de production</Label><Input id="label-production" type="date" value={fields.production} onChange={event => update("production", event.target.value)} /></div>
         <div className="space-y-1"><Label htmlFor="label-dlc">DLC</Label><Input id="label-dlc" type="date" value={fields.dlc} onChange={event => update("dlc", event.target.value)} /></div>
         <div className="space-y-1 sm:col-span-2"><Label htmlFor="label-lot">Lot</Label><Input id="label-lot" value={fields.lot} onChange={event => update("lot", event.target.value)} /></div>
-        <div className="space-y-1 sm:col-span-2"><Label htmlFor="label-ingredients">Ingrédients (facultatif)</Label><Textarea id="label-ingredients" value={fields.ingredients} onChange={event => update("ingredients", event.target.value)} /></div>
-        <div className="space-y-1 sm:col-span-2"><Label htmlFor="label-allergenes">Allergènes validés (facultatif)</Label><Textarea id="label-allergenes" value={fields.allergenes} onChange={event => update("allergenes", event.target.value)} /></div>
-        <div className="space-y-1 sm:col-span-2"><Label htmlFor="label-lignes">Écritures libres (facultatif)</Label><Textarea id="label-lignes" value={fields.lignes} onChange={event => update("lignes", event.target.value)} placeholder={"À conserver entre 0 et 4 °C\nOuvert le 08.12.2026"} /><p className="text-xs text-muted-foreground">Une écriture par ligne. Elles s’ajoutent à l’étiquette, en bas du modèle, ou à l’emplacement de <span className="font-mono">{"{{lignes}}"}</span> dans votre modèle.</p></div>
+        {([['ingredients', 'Ingrédients (facultatif)', 'Supprimer les ingrédients'], ['allergenes', 'Allergènes validés (facultatif)', 'Supprimer les allergènes'], ['lignes', 'Écritures libres (facultatif)', 'Supprimer les écritures libres']] as const).map(([key, title, remove]) => <div key={key} className="space-y-1 sm:col-span-2">
+          <div className="flex items-center justify-between gap-2"><Label htmlFor={`label-${key}`}>{title}</Label><Button type="button" variant="ghost" size="sm" aria-label={remove} disabled={!fields[key].trim()} onClick={() => update(key, "")}><Trash2 className="h-4 w-4 mr-1" />Supprimer</Button></div>
+          <Textarea id={`label-${key}`} value={fields[key]} onChange={event => update(key, event.target.value)} />
+          {key === 'lignes' && <p className="text-xs text-muted-foreground">Une écriture par ligne : vous pouvez aussi effacer une seule ligne dans ce champ. Elles s’ajoutent en bas du modèle ou à l’emplacement de <span className="font-mono">{"{{lignes}}"}</span>.</p>}
+        </div>)}
+        <p className="text-xs text-muted-foreground sm:col-span-2">Les rubriques vides ne figurent plus sur l’étiquette. Enregistrez ce produit d’étiquette pour conserver les suppressions, sans modifier sa recette.</p>
       </fieldset>
       {canManage && productId && <Button variant="outline" onClick={saveProduct} disabled={busy || loading || !!loadError || !!validateLabel(fields, 1)}><Save className="h-4 w-4 mr-2" />Enregistrer ce produit d’étiquette</Button>}
       <details className="border-t pt-3"><summary className="cursor-pointer text-sm font-medium">Modèle d’impression</summary><div className="space-y-3 pt-3">
