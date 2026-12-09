@@ -47,7 +47,7 @@ export async function printQzLabel(printer: string, fields: LabelFields, quantit
   if (error) throw new Error(error);
   if (!printer.trim()) throw new Error("Sélectionnez une imprimante.");
   if (!qz.websocket.isActive()) throw new Error("QZ Tray est déconnecté. Reconnectez-le avant d’imprimer.");
-  const rendered = renderLabelTemplate(template, fields, mode);
+  const rendered = renderLabelTemplate(template, fields, mode, mode === "html");
   // Layout only applies to HTML when the user saved settings; DPL commands stay untouched.
   const useLayout = mode === "html" && !!layout;
   const content = useLayout ? applyLabelLayout(rendered, layout!) : rendered;

@@ -55,12 +55,21 @@ function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char] ?? char));
 }
 
-export function renderLabelTemplate(template: string, fields: LabelFields, mode: LabelMode): string {
+export function renderLabelTemplate(template: string, fields: LabelFields, mode: LabelMode, positionLines = false): string {
   if (!template.trim()) throw new Error("Renseignez votre modèle d’impression.");
   const missing = (["nom", "production", "dlc", "lot"] as const).filter(key => !template.includes(`{{${key}}}`));
   if (missing.length) throw new Error(`Informations absentes du modèle : ${missing.join(", ")}.`);
   const values = { ...fields, production: formatDateFR(fields.production), dlc: formatDateFR(fields.dlc) };
   let source = (mode === "dpl" ? template.replace(/\\x02/g, "\x02").replace(/\\x03/g, "\x03") : template).replace(/\u0000/g, "");
+  if (mode === "html" && positionLines) {
+    let index = 0;
+    source = source.replace(/<p[^>]*>\s*\{\{lignes\}\}\s*<\/p>/gi, LIGNES_TOKEN);
+    source = source.replace(/<(h[1-6]|p)([^>]*)>([\s\S]*?)<\/\1>/gi, (block, tag, attrs, content) => {
+      const key = content.match(/\{\{(nom|production|dlc|lot|ingredients|allergenes)\}\}/)?.[1] ?? `texte-${index}`;
+      index += 1;
+      return `<${tag}${attrs} data-label-line="${key}">${content}</${tag}>`;
+    });
+  }
   // Optional fields left empty drop their whole template line, so the label shows no empty heading.
   for (const key of ["ingredients", "allergenes"] as const) {
     if (!fields[key].trim()) source = source.split("\n").filter(line => !line.includes(`{{${key}}}`)).join("\n");
@@ -78,7 +87,7 @@ export function renderLabelTemplate(template: string, fields: LabelFields, mode:
   // Empty writings drop their whole template line, so the label shows no empty paragraph.
   if (!lines.length) return rendered.split("\n").filter(line => !line.includes(LIGNES_SENTINEL)).join("\n").split(LIGNES_SENTINEL).join("");
   const block = mode === "html"
-    ? lines.map(line => `<p>${escapeHtml(line)}</p>`).join("")
+    ? lines.map((line, index) => `<p${positionLines ? ` data-label-line="libre-${index}"` : ""}>${escapeHtml(line)}</p>`).join("")
     : lines.map(line => line.replace(/[\x00-\x1f\x7f]/g, " ")).join("\n");
   if (hasLignesPlace) return rendered.split(LIGNES_SENTINEL).join(block);
   // A model without a place for the writings still prints them, at the end of the label.

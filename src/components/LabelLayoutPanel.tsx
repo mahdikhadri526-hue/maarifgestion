@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { format } from "date-fns";
-import { RotateCcw, Save, TestTube2 } from "lucide-react";
-import { applyLabelLayout, defaultLabelLayout, saveLabelLayout, type LabelLayout } from "@/lib/labelLayout";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, RotateCcw, Save, TestTube2 } from "lucide-react";
+import { applyLabelLayout, defaultLabelLayout, getLabelLines, saveLabelLayout, type LabelLayout, type LabelNumericSetting } from "@/lib/labelLayout";
 import { renderLabelTemplate, type LabelFields, type LabelMode } from "@/lib/labelPrinting";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,7 +10,7 @@ import { toast } from "sonner";
 
 type Props = { layout: LabelLayout; onChange: (l: LabelLayout) => void; userId?: string; fields: LabelFields; template: string; mode: LabelMode; busy: boolean; canTest: boolean; onTest: () => void };
 
-const groups: { title: string; items: [keyof LabelLayout, string, number][] }[] = [
+const groups: { title: string; items: [LabelNumericSetting, string, number][] }[] = [
   { title: "Dimensions (mm)", items: [["width", "Largeur", 1], ["height", "Hauteur", 1]] },
   { title: "Position (mm)", items: [["offsetX", "Horizontale X", 0.5], ["offsetY", "Verticale Y", 0.5]] },
   { title: "Texte", items: [["fontSize", "Taille caractères (pt)", 0.5], ["lineSpacing", "Espacement lignes (mm)", 0.5], ["scale", "Échelle (%)", 5]] },
@@ -22,12 +22,16 @@ export function LabelLayoutPanel({ layout, onChange, userId, fields, template, m
   const preview = useMemo(() => {
     const today = format(new Date(), "yyyy-MM-dd");
     const sample: LabelFields = { nom: fields.nom || "Nom du produit", production: fields.production || today, dlc: fields.dlc || today, lot: fields.lot || "LOT", ingredients: fields.ingredients, allergenes: fields.allergenes, lignes: fields.lignes };
-    try { return applyLabelLayout(renderLabelTemplate(template, sample, "html"), layout); }
+    try { return applyLabelLayout(renderLabelTemplate(template, sample, "html", true), layout); }
     catch (e) { return `<p style="font-family:sans-serif;color:#b91c1c">${e instanceof Error ? e.message : "Aperçu indisponible"}</p>`; }
   }, [fields, template, layout]);
   // Fit preview into ~300px wide box (1mm ≈ 3.78px)
   const px = 3.78;
   const fit = Math.min(1, 300 / (layout.width * px));
+  const lines = getLabelLines(preview);
+  function moveLine(id: string, x: number, y: number) {
+    onChange({ ...layout, linePositions: { ...layout.linePositions, [id]: { x: Math.max(-300, Math.min(300, x)), y: Math.max(-300, Math.min(300, y)) } } });
+  }
 
   async function save() {
     if (!userId) return;
@@ -41,6 +45,22 @@ export function LabelLayoutPanel({ layout, onChange, userId, fields, template, m
     <summary className="cursor-pointer text-sm font-medium">Réglage de l’étiquette</summary>
     <div className="grid gap-4 pt-3 md:grid-cols-2">
       <div className="space-y-3">
+        {mode === "html" && <div className="space-y-2">
+          <p className="text-sm font-semibold">Déplacer chaque ligne</p>
+          <p className="text-xs text-muted-foreground">Les flèches déplacent uniquement la ligne choisie de 1 mm. X : gauche/droite ; Y : haut/bas. Enregistrez vos réglages pour les conserver.</p>
+          {lines.map(({ id, text }, index) => {
+            const p = layout.linePositions?.[id] ?? { x: 0, y: 0 };
+            const name = `Ligne ${index + 1}`;
+            return <div key={id} className="rounded-md border p-2 space-y-2" role="group" aria-label={`${name} : ${text}`}>
+              <p className="text-xs font-medium break-words">{text}</p>
+              <div className="flex flex-wrap items-center gap-1">
+                {([['Gauche', ArrowLeft, -1, 0], ['Droite', ArrowRight, 1, 0], ['Haut', ArrowUp, 0, -1], ['Bas', ArrowDown, 0, 1]] as const).map(([direction, Icon, dx, dy]) => <Button key={direction} type="button" variant="outline" size="icon" aria-label={`${name} — ${direction}`} disabled={busy || saving} onClick={() => moveLine(id, p.x + dx, p.y + dy)}><Icon className="h-4 w-4" /></Button>)}
+                <Button type="button" variant="ghost" size="icon" aria-label={`${name} — Réinitialiser`} disabled={busy || saving} onClick={() => moveLine(id, 0, 0)}><RotateCcw className="h-4 w-4" /></Button>
+              </div>
+              <div className="grid grid-cols-2 gap-2">{(['x', 'y'] as const).map(axis => <div key={axis}><Label htmlFor={`line-${id}-${axis}`} className="text-xs">{name} — {axis.toUpperCase()} (mm)</Label><Input id={`line-${id}-${axis}`} type="number" min={-300} max={300} step={1} value={p[axis]} disabled={busy || saving} onChange={e => { const value = Number(e.target.value); if (Number.isFinite(value)) moveLine(id, axis === 'x' ? value : p.x, axis === 'y' ? value : p.y); }} /></div>)}</div>
+            </div>;
+          })}
+        </div>}
         {groups.map(g => <div key={g.title}><p className="text-xs font-semibold text-muted-foreground mb-1">{g.title}</p>
           <div className="grid grid-cols-2 gap-2">{g.items.map(([key, label, step]) => <div key={key} className="space-y-1">
             <Label htmlFor={`layout-${key}`} className="text-xs">{label}</Label>

@@ -36,6 +36,12 @@ describe("Formulaire étiquettes", () => {
     expect(screen.getByLabelText("Allergènes validés (facultatif)")).toHaveValue("Gluten, œufs");
     expect(screen.getByLabelText("Lot")).toHaveValue("G01");
     expect(screen.getByLabelText("DLC")).toHaveValue("2026-12-03");
+    fireEvent.click(screen.getByRole("button", { name: /^Ligne 1 — Droite$/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Ligne 1 — Haut$/ }));
+    expect(screen.getByLabelText("Ligne 1 — X (mm)")).toHaveValue(1);
+    expect(screen.getByLabelText("Ligne 1 — Y (mm)")).toHaveValue(-1);
+    expect(screen.getByLabelText("Ligne 2 — X (mm)")).toHaveValue(0);
+    expect(screen.getByTitle("Aperçu de l’étiquette").getAttribute("srcdoc")).toContain('[data-label-line="nom"]{position:relative;left:1mm;top:-1mm}');
     fireEvent.click(screen.getByRole("button", { name: "Supprimer les ingrédients" }));
     fireEvent.click(screen.getByRole("button", { name: "Supprimer les allergènes" }));
     fireEvent.click(screen.getByRole("button", { name: "Supprimer les écritures libres" }));
