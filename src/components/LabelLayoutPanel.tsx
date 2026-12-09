@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { format } from "date-fns";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, RotateCcw, Save, TestTube2 } from "lucide-react";
-import { applyLabelLayout, defaultLabelLayout, getLabelLines, saveLabelLayout, type LabelLayout, type LabelNumericSetting } from "@/lib/labelLayout";
+import { applyLabelLayout, defaultLabelLayout, getLabelLines, saveLabelLayout, uploadLabelLogo, type LabelLayout, type LabelNumericSetting } from "@/lib/labelLayout";
 import { renderLabelTemplate, type LabelFields, type LabelMode } from "@/lib/labelPrinting";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,6 +19,14 @@ const groups: { title: string; items: [LabelNumericSetting, string, number][] }[
 
 export function LabelLayoutPanel({ layout, onChange, userId, fields, template, mode, busy, canTest, onTest }: Props) {
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  async function addLogo(file?: File) {
+    if (!file || !userId) return;
+    setUploading(true);
+    try { onChange({ ...layout, ...await uploadLabelLogo(userId, file) }); }
+    catch (e) { toast.error("Logo non ajouté", { description: e instanceof Error ? e.message : String(e) }); }
+    finally { setUploading(false); }
+  }
   const preview = useMemo(() => {
     const today = format(new Date(), "yyyy-MM-dd");
     const sample: LabelFields = { nom: fields.nom || "Nom du produit", production: fields.production || today, dlc: fields.dlc || today, lot: fields.lot || "LOT", ingredients: fields.ingredients, allergenes: fields.allergenes, lignes: fields.lignes };
@@ -45,6 +53,15 @@ export function LabelLayoutPanel({ layout, onChange, userId, fields, template, m
     <summary className="cursor-pointer text-sm font-medium">Réglage de l’étiquette</summary>
     <div className="grid gap-4 pt-3 md:grid-cols-2">
       <div className="space-y-3">
+        {mode === "html" && <div className="space-y-3 rounded-md border p-3">
+          <p className="text-sm font-semibold">Informations visibles</p>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={layout.showDlc !== false} disabled={busy || saving || uploading} onChange={e => onChange({ ...layout, showDlc: e.target.checked })} />Afficher la DLC</label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={layout.showLot !== false} disabled={busy || saving || uploading} onChange={e => onChange({ ...layout, showLot: e.target.checked })} />Afficher le lot</label>
+          <p className="text-xs text-muted-foreground">Masquer ne supprime pas les données du produit. Enregistrez vos réglages pour conserver ce choix.</p>
+          <div className="space-y-1"><Label htmlFor="label-logo">Ajouter un logo</Label><Input id="label-logo" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy || saving || uploading || !userId} onChange={e => { void addLogo(e.target.files?.[0]); e.target.value = ""; }} /><p className="text-xs text-muted-foreground">PNG, JPEG ou WebP, 1 Mo maximum. Le logo est conservé dans votre espace privé.</p></div>
+          {uploading && <p role="status" className="text-sm">Ajout du logo…</p>}
+          {layout.logoPath && <div className="space-y-2"><Label htmlFor="label-logo-width">Largeur du logo (mm)</Label><Input id="label-logo-width" type="number" min={1} max={100} value={layout.logoWidth ?? 20} disabled={busy || saving || uploading} onChange={e => { const value = Number(e.target.value); if (Number.isFinite(value)) onChange({ ...layout, logoWidth: Math.max(1, Math.min(100, value)) }); }} /><Button type="button" size="sm" variant="outline" disabled={busy || saving || uploading} onClick={() => onChange({ ...layout, logoPath: undefined, logoDataUrl: undefined })}>Retirer le logo</Button></div>}
+        </div>}
         {mode === "html" && <div className="space-y-2">
           <p className="text-sm font-semibold">Déplacer chaque ligne</p>
           <p className="text-xs text-muted-foreground">Les flèches déplacent uniquement la ligne choisie de 1 mm. X : gauche/droite ; Y : haut/bas. Enregistrez vos réglages pour les conserver.</p>
@@ -67,8 +84,8 @@ export function LabelLayoutPanel({ layout, onChange, userId, fields, template, m
             <Input id={`layout-${key}`} type="number" step={step} value={layout[key]} disabled={busy} onChange={e => { const v = Number(e.target.value); if (Number.isFinite(v)) onChange({ ...layout, [key]: v }); }} />
           </div>)}</div></div>)}
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" onClick={save} disabled={busy || saving || !userId}><Save className="h-4 w-4 mr-1" />Enregistrer mes réglages</Button>
-          <Button size="sm" variant="ghost" onClick={() => onChange(defaultLabelLayout)} disabled={busy}><RotateCcw className="h-4 w-4 mr-1" />Valeurs par défaut</Button>
+          <Button size="sm" onClick={save} disabled={busy || saving || uploading || !userId}><Save className="h-4 w-4 mr-1" />Enregistrer mes réglages</Button>
+          <Button size="sm" variant="ghost" onClick={() => onChange(defaultLabelLayout)} disabled={busy || uploading}><RotateCcw className="h-4 w-4 mr-1" />Valeurs par défaut</Button>
         </div>
       </div>
       <div className="space-y-2">
@@ -79,7 +96,7 @@ export function LabelLayoutPanel({ layout, onChange, userId, fields, template, m
           </div>
         </div>
         {mode === "dpl" && <p className="text-xs text-muted-foreground">En mode DPL, ces réglages ne s’appliquent pas : vos commandes Datamax sont envoyées telles quelles.</p>}
-        <Button size="sm" variant="outline" onClick={onTest} disabled={busy || !canTest}><TestTube2 className="h-4 w-4 mr-1" />Tester l’impression</Button>
+        <Button size="sm" variant="outline" onClick={onTest} disabled={busy || uploading || !canTest}><TestTube2 className="h-4 w-4 mr-1" />Tester l’impression</Button>
         {!canTest && <p className="text-xs text-muted-foreground">Connectez QZ Tray et choisissez une imprimante pour tester.</p>}
       </div>
     </div>

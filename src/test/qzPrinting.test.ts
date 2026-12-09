@@ -69,6 +69,21 @@ describe("Connexion et envoi QZ Tray", () => {
     await expect(printQzLabel("Datamax", fields, 1, defaultLabelTemplate, "html")).rejects.toThrow("déconnecté");
     expect(mock.print).not.toHaveBeenCalled();
   });
+  it("envoie le même masquage et logo que l’aperçu sans changer l’imprimante", async () => {
+    mock.active = true;
+    await printQzLabel("Datamax-O'Neil I-4208", fields, 2, defaultLabelTemplate, "html", {
+      width: 100, height: 60, offsetX: 0, offsetY: 0, fontSize: 10,
+      marginTop: 2, marginRight: 2, marginBottom: 2, marginLeft: 2, lineSpacing: 1, scale: 100,
+      showDlc: false, showLot: false, logoDataUrl: "data:image/png;base64,YWJj", logoWidth: 20,
+    });
+    const content = mock.print.mock.calls[0][1][0].data;
+    expect(content).not.toContain("DLC :");
+    expect(content).not.toContain("Lot :");
+    expect(content).toContain('alt="Logo de l’étiquette"');
+    expect(content).toContain("data:image/png;base64,YWJj");
+    expect(mock.create.mock.calls[0][0]).toBe("Datamax-O'Neil I-4208");
+    expect(mock.create.mock.calls[0][1].copies).toBe(2);
+  });
   it("remonte le refus d’impression sans nouvel envoi automatique", async () => {
     mock.active = true; mock.print.mockRejectedValue(new Error("Request denied"));
     await expect(printQzLabel("Datamax", fields, 1, defaultLabelTemplate, "html")).rejects.toThrow("Request denied");

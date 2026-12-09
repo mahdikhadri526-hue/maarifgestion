@@ -3,6 +3,32 @@ import { applyLabelLayout, normalizeLabelLayout, defaultLabelLayout, getLabelLin
 import { renderLabelTemplate, defaultLabelTemplate } from "@/lib/labelPrinting";
 
 describe("labelLayout", () => {
+  const fields = { nom: "Gâteau", production: "2026-12-09", dlc: "2026-12-10", lot: "G01", ingredients: "Farine", allergenes: "Gluten", lignes: "Merci" };
+  it("masque la DLC indépendamment sans effacer les autres données", () => {
+    const html = applyLabelLayout(renderLabelTemplate(defaultLabelTemplate, fields, "html", true), { ...defaultLabelLayout, showDlc: false });
+    expect(html).not.toContain("DLC :");
+    expect(html).toContain("Lot : G01");
+    expect(fields.dlc).toBe("2026-12-10");
+    expect(normalizeLabelLayout({ showDlc: false }).showDlc).toBe(false);
+  });
+  it("masque le lot indépendamment et permet de réafficher les deux rubriques", () => {
+    const rendered = renderLabelTemplate(defaultLabelTemplate, fields, "html", true);
+    expect(applyLabelLayout(rendered, { ...defaultLabelLayout, showLot: false })).not.toContain("Lot :");
+    expect(applyLabelLayout(rendered, { ...defaultLabelLayout, showLot: false })).toContain("DLC :");
+    expect(applyLabelLayout(rendered, defaultLabelLayout)).toContain("Lot : G01");
+    expect(getLabelLines(applyLabelLayout(rendered, { ...defaultLabelLayout, showDlc: false, showLot: false })).map(l => l.id)).not.toContain("dlc");
+  });
+  it("ajoute un logo de taille réglable et déplaçable sans persister les octets dans les réglages", () => {
+    const layout = { ...defaultLabelLayout, logoPath: "00000000-0000-0000-0000-000000000001/00000000-0000-0000-0000-000000000002.png", logoDataUrl: "data:image/png;base64,YWJj", logoWidth: 25, linePositions: { logo: { x: 3, y: 2 } } };
+    const html = applyLabelLayout(renderLabelTemplate(defaultLabelTemplate, fields, "html", true), layout);
+    expect(html).toContain('src="data:image/png;base64,YWJj"');
+    expect(html).toContain("width:25mm");
+    expect(html).toContain('[data-label-line="logo"]{position:relative;left:3mm;top:2mm}');
+    expect(getLabelLines(html)[0]).toEqual({ id: "logo", text: "Logo" });
+    expect(normalizeLabelLayout(layout).logoPath).toBe(layout.logoPath);
+    expect(normalizeLabelLayout(layout).logoDataUrl).toBeUndefined();
+    expect(applyLabelLayout("<p>Nom</p>", { ...layout, logoDataUrl: '" onerror="alert(1)' })).not.toContain("<img");
+  });
   it("déplace séparément les rubriques et chaque écriture libre dans les quatre directions", () => {
     const fields = { nom: "Gâteau", production: "2026-12-09", dlc: "2026-12-10", lot: "G01", ingredients: "Farine", allergenes: "Gluten", lignes: "Première ligne\nDeuxième ligne" };
     const rendered = renderLabelTemplate(defaultLabelTemplate, fields, "html", true);

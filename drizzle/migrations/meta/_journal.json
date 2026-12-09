@@ -519,6 +519,13 @@
       "when": 1796744097602,
       "tag": "0073_add_free_lines_to_label_products",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1796801676967,
+      "tag": "0074_label_logo_owner_storage",
+      "breakpoints": true
     }
   ]
 }

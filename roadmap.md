@@ -1,5 +1,6 @@
 - [x] Paquet serveur du 21/11/2026 : version publiée sans RH, récapitulatif intégral depuis le 30/10, recettes/liaisons/regroupements inclus ; 118 tests ciblés, imports et conflits testés sur PostgreSQL local, installateur et connexion du paquet vérifiés ; aucun accès/installation sur le serveur réel, simulation obligatoire fournie.
 # Roadmap
+- [x] Étiquettes HTML : masquer séparément DLC/lot sans effacer les données, ajouter un logo personnel privé, régler sa largeur et sa position ; aperçu et relecture vérifiés avec services simulés, impression physique non vérifiable ici, sans publication.
 - [x] Contrôle STUFF : ajout/suppression des horaires existants par PDV, historique accessible et conservé, gestion administrateur protégée ; tests ciblés réussis, non publié.
 - [ ] Vérifier la gestion STUFF avec un compte connecté : session personnelle indisponible et compte temporaire refusé.
 - [ ] QZ Tray Android via le PC Windows 192.168.110.22:8181 : connexion sécurisée distante sans modifier le chemin localhost sur PC, certificat localhost+IP et pare-feu privé documentés/scriptés ; validation réelle Android/Datamax subordonnée à l’exécution sur le PC et au téléphone de l’utilisateur.

@@ -80,7 +80,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   useEffect(() => {
     if (!open || !user?.id) return;
     let active = true;
-    loadLabelLayout(user.id).then(saved => { if (active) setLayout(saved); }).catch(() => {});
+    loadLabelLayout(user.id).then(saved => { if (active) setLayout(saved); }).catch(error => { if (active) toast.error("Réglages non chargés", { description: error instanceof Error ? error.message : String(error) }); });
     return () => { active = false; };
   }, [open, user?.id]);
 

@@ -8,6 +8,11 @@ export type LabelLayout = {
   lineSpacing: number; // mm between lines
   scale: number; // %
   linePositions?: Record<string, { x: number; y: number }>;
+  showDlc?: boolean;
+  showLot?: boolean;
+  logoPath?: string;
+  logoDataUrl?: string; // Transient image bytes, never persisted in settings.
+  logoWidth?: number;
 };
 
 export const defaultLabelLayout: LabelLayout = {
@@ -15,7 +20,7 @@ export const defaultLabelLayout: LabelLayout = {
   marginTop: 2, marginRight: 2, marginBottom: 2, marginLeft: 2, lineSpacing: 1, scale: 100,
 };
 
-export type LabelNumericSetting = Exclude<keyof LabelLayout, "linePositions">;
+export type LabelNumericSetting = Exclude<keyof LabelLayout, "linePositions" | "showDlc" | "showLot" | "logoPath" | "logoDataUrl" | "logoWidth">;
 const limits: Record<LabelNumericSetting, [number, number]> = {
   width: [10, 300], height: [10, 300], offsetX: [-100, 100], offsetY: [-100, 100], fontSize: [4, 72],
   marginTop: [0, 50], marginRight: [0, 50], marginBottom: [0, 50], marginLeft: [0, 50], lineSpacing: [0, 20], scale: [10, 400],
@@ -31,16 +36,20 @@ export function normalizeLabelLayout(input: unknown): LabelLayout {
   if (source.linePositions && typeof source.linePositions === "object") {
     out.linePositions = {};
     for (const [id, position] of Object.entries(source.linePositions)) {
-      if (!/^(nom|production|dlc|lot|ingredients|allergenes|libre-\d+|texte-\d+)$/.test(id) || !position || typeof position !== "object") continue;
+      if (!/^(logo|nom|production|dlc|lot|ingredients|allergenes|libre-\d+|texte-\d+)$/.test(id) || !position || typeof position !== "object") continue;
       const { x, y } = position as { x: unknown; y: unknown };
       if (typeof x === "number" && Number.isFinite(x) && typeof y === "number" && Number.isFinite(y)) out.linePositions[id] = { x: Math.max(-300, Math.min(300, x)), y: Math.max(-300, Math.min(300, y)) };
     }
   }
+  if (typeof source.showDlc === "boolean") out.showDlc = source.showDlc;
+  if (typeof source.showLot === "boolean") out.showLot = source.showLot;
+  if (typeof source.logoPath === "string" && /^[a-f0-9-]+\/[a-f0-9-]+\.(png|jpg|webp)$/.test(source.logoPath)) out.logoPath = source.logoPath;
+  if (typeof source.logoWidth === "number" && Number.isFinite(source.logoWidth)) out.logoWidth = Math.max(1, Math.min(100, source.logoWidth));
   return out;
 }
 
 export function getLabelLines(html: string): { id: string; text: string }[] {
-  return [...html.matchAll(/<(?:h[1-6]|p)[^>]*data-label-line="([^"]+)"[^>]*>([\s\S]*?)<\/(?:h[1-6]|p)>/gi)].map(match => ({ id: match[1], text: match[2].replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'") }));
+  return [...html.matchAll(/<(?:h[1-6]|p|div)[^>]*data-label-line="([^"]+)"[^>]*>([\s\S]*?)<\/(?:h[1-6]|p|div)>/gi)].map(match => ({ id: match[1], text: match[1] === "logo" ? "Logo" : match[2].replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'") }));
 }
 
 /** Wraps a rendered HTML label with the user's layout. Content is left unchanged. */
@@ -51,14 +60,45 @@ export function applyLabelLayout(html: string, layout: LabelLayout): string {
 .lbl-frame{position:relative;box-sizing:border-box;width:${l.width}mm;height:${l.height}mm;padding:${l.marginTop}mm ${l.marginRight}mm ${l.marginBottom}mm ${l.marginLeft}mm;overflow:hidden}
 .lbl-content{position:relative;left:${l.offsetX}mm;top:${l.offsetY}mm;transform:scale(${l.scale / 100});transform-origin:top left;font-size:${l.fontSize}pt;font-family:Arial,sans-serif;line-height:1.15}
 .lbl-content *{font-size:inherit;margin:0 0 ${l.lineSpacing}mm 0}.lbl-content h1{font-size:1.3em}${positions}</style>`;
-  const body = html.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? html;
-  return `<html><head><meta charset="utf-8">${css}</head><body><div class="lbl-frame"><div class="lbl-content">${body}</div></div></body></html>`;
+  let body = html.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? html;
+  for (const [id, shown] of [["dlc", l.showDlc], ["lot", l.showLot]] as const) {
+    if (shown === false) body = body.replace(new RegExp(`<([a-z][a-z0-9]*)\\b[^>]*data-label-line="${id}"[^>]*>[\\s\\S]*?<\\/\\1>`, "gi"), "");
+  }
+  const logo = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(layout.logoDataUrl ?? "")
+    ? `<div data-label-line="logo"><img alt="Logo de l’étiquette" src="${layout.logoDataUrl}" style="display:block;width:${l.logoWidth ?? 20}mm;height:auto;max-width:100%"></div>` : "";
+  return `<html><head><meta charset="utf-8">${css}</head><body><div class="lbl-frame"><div class="lbl-content">${logo}${body}</div></div></body></html>`;
+}
+
+function imageDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("Impossible de lire le logo."));
+    reader.readAsDataURL(blob);
+  });
+}
+
+export async function uploadLabelLogo(userId: string, file: File): Promise<Pick<LabelLayout, "logoPath" | "logoDataUrl">> {
+  const extensions = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
+  const ext = extensions[file.type as keyof typeof extensions];
+  if (!ext || !file.size || file.size > 1024 * 1024) throw new Error("Choisissez un logo PNG, JPEG ou WebP de 1 Mo maximum.");
+  const logoDataUrl = await imageDataUrl(file);
+  const logoPath = `${userId}/${crypto.randomUUID()}.${ext}`;
+  const { error } = await supabase.storage.from("label-logos").upload(logoPath, file, { contentType: file.type, upsert: false });
+  if (error) throw error;
+  return { logoPath, logoDataUrl };
 }
 
 export async function loadLabelLayout(userId: string): Promise<LabelLayout> {
   const { data, error } = await supabase.from("label_print_settings").select("settings").eq("user_id", userId).maybeSingle();
   if (error) throw error;
-  return normalizeLabelLayout(data?.settings);
+  const layout = normalizeLabelLayout(data?.settings);
+  if (layout.logoPath) {
+    const { data: logo, error: logoError } = await supabase.storage.from("label-logos").download(layout.logoPath);
+    if (logoError) throw new Error("Impossible de charger votre logo. Réessayez avant d’imprimer.");
+    layout.logoDataUrl = await imageDataUrl(logo);
+  }
+  return layout;
 }
 
 export async function saveLabelLayout(userId: string, layout: LabelLayout): Promise<void> {
