@@ -60,7 +60,7 @@ function validDate(value: string): boolean {
 
 export function validateLabel(fields: LabelFields, quantity: number): string | null {
   if (!Number.isSafeInteger(quantity) || quantity < 1) return "La quantité doit être un entier supérieur à zéro.";
-  const required: (keyof LabelFields)[] = ["nom", "production", "dlc", "lot"];
+  const required: ("nom" | "production" | "dlc" | "lot")[] = ["nom", "production", "dlc", "lot"];
   if (required.some(key => !fields[key].trim())) return "Complétez le nom, les dates et le lot de l’étiquette.";
   if (!validDate(fields.production) || !validDate(fields.dlc)) return "Vérifiez les dates de production et de DLC.";
   if (fields.dlc < fields.production) return "La DLC ne peut pas précéder la production.";
