@@ -107,7 +107,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   async function testPrint() {
     setBusy(true);
     try {
-      const sample = invalid ? { nom: fields.nom || "Test étiquette", production: format(new Date(), "yyyy-MM-dd"), dlc: format(new Date(), "yyyy-MM-dd"), lot: fields.lot || "TEST", ingredients: fields.ingredients, allergenes: fields.allergenes, lignes: fields.lignes, tracabilite: printableFields.tracabilite ?? "" } : printableFields;
+      const sample = invalid ? { nom: fields.nom || "Test étiquette", production: format(new Date(), "yyyy-MM-dd"), dlc: format(new Date(), "yyyy-MM-dd"), lot: fields.lot || "TEST", ingredients: fields.ingredients, allergenes: fields.allergenes, lignes: fields.lignes, tracabilite: printableFields.tracabilite ?? "", ...(usesShelfLife ? { preparation: true, collaborateur: collaborator, heure: prepTime } : {}) } : printableFields;
       await printQzLabel(printer, sample, 1, template, mode, layout);
       toast.success("Étiquette de test envoyée");
     } catch (error) {

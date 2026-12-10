@@ -17,7 +17,7 @@ describe("Produits d’étiquette par PDV", () => {
     expect(await saveLabelProduct("pdv1", fields)).toEqual(row);
     expect(mock.from).toHaveBeenCalledWith("label_products");
     expect(mock.from).toHaveBeenCalledTimes(1);
-    expect(mock.insert).toHaveBeenCalledWith({ pdv_id: "pdv1", category: "Tartes", name: "Gâteau", production_date: "2026-12-01", dlc: "2026-12-03", lot: "G01", ingredients: "Farine, œufs", allergens: "Gluten, œufs", custom_lines: "À conserver au froid" });
+    expect(mock.insert).toHaveBeenCalledWith({ pdv_id: "pdv1", category: "Tartes", name: "Gâteau", production_date: "2026-12-01", dlc: "2026-12-03", lot: "G01", ingredients: "Farine, œufs", allergens: "Gluten, œufs", custom_lines: "À conserver au froid", shelf_life_days: null });
   });
   it("restreint une modification au produit et au PDV sélectionnés", async () => {
     await saveLabelProduct("pdv1", fields, "label1");

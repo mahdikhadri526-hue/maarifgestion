@@ -38,6 +38,16 @@ export function labelTraceCode(collaborator: string, date = new Date()): string 
   return `${day}${month}/${initials}`;
 }
 
+/** « 15:30 » devient « 15h30 » ; une heure incomplète ou fausse reste vide. */
+export function labelTimeLabel(value?: string): string {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value?.trim() ?? "");
+  if (!match) return "";
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (hour > 23 || minute > 59) return "";
+  return `${String(hour).padStart(2, "0")}h${match[2]}`;
+}
+
 const LIGNES_TOKEN = "{{lignes}}";
 // Placeholder holding the place of the free writings while the other fields are substituted.
 const LIGNES_SENTINEL = "\u0000lignes\u0000";
@@ -83,7 +93,9 @@ export function renderLabelTemplate(template: string, fields: LabelFields, mode:
     }
     if (fields.preparation) template = template.replace(/Production(\s*:)/g, "Préparation$1").replace(/production(\s*:)/g, "préparation$1");
   }
-  const values: Record<string, string> = { ...fields, collaborateur: fields.collaborateur ?? "", heure: fields.heure ?? "", preparation: "", tracabilite: fields.tracabilite ?? "", production: formatDateFR(fields.production), dlc: formatDateFR(fields.dlc) };
+  // Mise en place : la DLC porte la même heure que la préparation, « 12.12.2026 à 15h30 ».
+  const dlcTime = fields.preparation ? labelTimeLabel(fields.heure) : "";
+  const values: Record<string, string> = { ...fields, collaborateur: fields.collaborateur ?? "", heure: labelTimeLabel(fields.heure) || fields.heure || "", preparation: "", tracabilite: fields.tracabilite ?? "", production: formatDateFR(fields.production), dlc: `${formatDateFR(fields.dlc)}${dlcTime ? ` à ${dlcTime}` : ""}` };
   let source = (mode === "dpl" ? template.replace(/\\x02/g, "\x02").replace(/\\x03/g, "\x03") : template).replace(/\u0000/g, "");
   if (mode === "html" && positionLines) {
     let index = 0;
