@@ -5,3 +5,16 @@ describe("durée de conservation mise en place", () => {
   it("pas de DLC sans durée", () => expect(dlcFromShelfLife("2026-12-10", null)).toBe(""));
   it("reconnaît la catégorie", () => { expect(isMiseEnPlaceCategory("MISE EN PLACE")).toBe(true); expect(isMiseEnPlaceCategory("Tartes")).toBe(false); });
 });
+
+import { renderLabelTemplate, defaultLabelTemplate } from "@/lib/labelPrinting";
+describe("étiquette mise en place", () => {
+  const base = { nom: "Sauce", production: "2026-12-10", dlc: "2026-12-12", lot: "L1", ingredients: "", allergenes: "", lignes: "" };
+  it("affiche préparation, collaborateur et heure", () => {
+    const out = renderLabelTemplate(defaultLabelTemplate, { ...base, preparation: true, collaborateur: "Ali Ben", heure: "08:30" }, "html");
+    expect(out).toContain("Préparation : 10.12.2026"); expect(out).toContain("Préparé par : Ali Ben"); expect(out).toContain("Heure de préparation : 08:30");
+  });
+  it("laisse les autres catégories inchangées", () => {
+    const out = renderLabelTemplate(defaultLabelTemplate, base, "html");
+    expect(out).toContain("Production :"); expect(out).not.toContain("Préparé par");
+  });
+});

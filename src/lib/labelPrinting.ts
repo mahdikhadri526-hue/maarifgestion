@@ -12,6 +12,11 @@ export type LabelFields = {
   lignes: string;
   /** Code transitoire JJMM/INITIALES ; il n'appartient pas au produit enregistré. */
   tracabilite?: string;
+  /** Mise en place uniquement : nom du collaborateur et heure de préparation (non enregistrés). */
+  collaborateur?: string;
+  heure?: string;
+  /** Mise en place : « Production » devient « Préparation » à l'impression. */
+  preparation?: boolean;
 };
 export type LabelMode = "html" | "dpl";
 export const defaultLabelTemplate = `<html><head><meta charset="utf-8"></head><body>
@@ -70,19 +75,27 @@ export function renderLabelTemplate(template: string, fields: LabelFields, mode:
   if (!template.trim()) throw new Error("Renseignez votre modèle d’impression.");
   const missing = (["nom", "production", "dlc", "lot"] as const).filter(key => !template.includes(`{{${key}}}`));
   if (missing.length) throw new Error(`Informations absentes du modèle : ${missing.join(", ")}.`);
-  const values: Record<string, string> = { ...fields, tracabilite: fields.tracabilite ?? "", production: formatDateFR(fields.production), dlc: formatDateFR(fields.dlc) };
+  if (mode === "html") {
+    // Mise en place lines are inserted after the production line, even in older saved templates.
+    const extra = [["collaborateur", "Préparé par"], ["heure", "Heure de préparation"]] as const;
+    for (const [key, title] of extra) {
+      if (fields[key]?.trim() && !template.includes(`{{${key}}}`)) template = template.replace(/(<(h[1-6]|p)[^>]*>[^\n]*\{\{production\}\}[^\n]*?<\/\2>)/i, `$1\n<p>${title} : {{${key}}}</p>`);
+    }
+    if (fields.preparation) template = template.replace(/Production(\s*:)/g, "Préparation$1").replace(/production(\s*:)/g, "préparation$1");
+  }
+  const values: Record<string, string> = { ...fields, collaborateur: fields.collaborateur ?? "", heure: fields.heure ?? "", preparation: "", tracabilite: fields.tracabilite ?? "", production: formatDateFR(fields.production), dlc: formatDateFR(fields.dlc) };
   let source = (mode === "dpl" ? template.replace(/\\x02/g, "\x02").replace(/\\x03/g, "\x03") : template).replace(/\u0000/g, "");
   if (mode === "html" && positionLines) {
     let index = 0;
     source = source.replace(/<p[^>]*>\s*\{\{lignes\}\}\s*<\/p>/gi, LIGNES_TOKEN);
     source = source.replace(/<(h[1-6]|p)([^>]*)>([\s\S]*?)<\/\1>/gi, (block, tag, attrs, content) => {
-      const key = content.match(/\{\{(nom|production|dlc|lot|tracabilite|ingredients|allergenes)\}\}/)?.[1] ?? `texte-${index}`;
+      const key = content.match(/\{\{(nom|production|dlc|lot|tracabilite|collaborateur|heure|ingredients|allergenes)\}\}/)?.[1] ?? `texte-${index}`;
       index += 1;
       return `<${tag}${attrs} data-label-line="${key}">${content}</${tag}>`;
     });
   }
   // Optional fields left empty drop their whole template line, so the label shows no empty heading.
-  for (const key of ["ingredients", "allergenes", "tracabilite"] as const) {
+  for (const key of ["ingredients", "allergenes", "tracabilite", "collaborateur", "heure"] as const) {
     if (!fields[key]?.trim()) source = source.split("\n").filter(line => !line.includes(`{{${key}}}`)).join("\n");
   }
   // The writings are inserted after the other fields, so their text is never read as a template field.

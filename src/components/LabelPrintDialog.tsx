@@ -68,11 +68,13 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   const canReadProduction = can("view_autocontrol");
   const operators = useOperators();
   const [collaborator, setCollaborator] = useState("");
-  const printableFields: LabelFields = collaborator ? { ...fields, tracabilite: labelTraceCode(collaborator) } : fields;
+  const [prepTime, setPrepTime] = useState(() => format(new Date(), "HH:mm"));
+  const baseFields: LabelFields = collaborator ? { ...fields, tracabilite: labelTraceCode(collaborator) } : fields;
+  const printableFields: LabelFields = usesShelfLife ? { ...baseFields, preparation: true, collaborateur: collaborator, heure: prepTime } : baseFields;
 
   useEffect(() => {
     generation.current += 1;
-    setProductId(""); setFields(emptyFields()); setEntries([]); setEntryId("none"); setLoadError(""); setLoading(false); setConfirmDelete(false); setCollaborator(""); setCategoryFilter("all"); setProductCategory("Tartes"); setNewCategoryName(""); setShelfLife("");
+    setProductId(""); setFields(emptyFields()); setEntries([]); setEntryId("none"); setLoadError(""); setLoading(false); setConfirmDelete(false); setCollaborator(""); setPrepTime(format(new Date(), "HH:mm")); setCategoryFilter("all"); setProductCategory("Tartes"); setNewCategoryName(""); setShelfLife("");
     if (!open) return;
     const timer = window.setInterval(() => setConnected(isQzConnected()), 1000);
     return () => window.clearInterval(timer);
@@ -274,7 +276,8 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
       <fieldset disabled={loading || busy || !productId} className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1 sm:col-span-2"><Label htmlFor="label-product-category">Catégorie du produit (non imprimée)</Label><Select value={productCategory} onValueChange={setProductCategory} disabled={!canManage || catalogLoading}><SelectTrigger id="label-product-category"><SelectValue placeholder="Choisir une catégorie" /></SelectTrigger><SelectContent>{categories.map(row => <SelectItem key={row.id} value={row.name}>{row.name}</SelectItem>)}</SelectContent></Select></div>
         <div className="space-y-1 sm:col-span-2"><Label htmlFor="label-nom">Nom</Label><Input id="label-nom" value={fields.nom} onChange={event => update("nom", event.target.value)} /></div>
-        <div className="space-y-1"><Label htmlFor="label-production">Date de production</Label><Input id="label-production" type="date" value={fields.production} onChange={event => update("production", event.target.value)} /></div>
+        <div className="space-y-1"><Label htmlFor="label-production">{usesShelfLife ? "Date de préparation" : "Date de production"}</Label><Input id="label-production" type="date" value={fields.production} onChange={event => update("production", event.target.value)} /></div>
+        {usesShelfLife && <div className="space-y-1"><Label htmlFor="label-prep-time">Heure de préparation</Label><Input id="label-prep-time" type="time" value={prepTime} onChange={event => setPrepTime(event.target.value)} /></div>}
         {usesShelfLife && <div className="space-y-1 sm:col-span-2"><Label htmlFor="label-shelf-life">Durée de conservation (jours)</Label><Input id="label-shelf-life" type="number" min={0} max={3650} step={1} value={shelfLife} onChange={event => changeShelfLife(event.target.value)} disabled={!canManage} /><p className="text-xs text-muted-foreground">La DLC = date de production + cette durée. Réglez sa police et sa position dans « Déplacer chaque ligne ».</p></div>}
         <div className="space-y-1"><Label htmlFor="label-dlc">DLC</Label><Input id="label-dlc" type="date" value={fields.dlc} onChange={event => update("dlc", event.target.value)} /></div>
         <div className="space-y-1 sm:col-span-2"><Label htmlFor="label-lot">Lot</Label><Input id="label-lot" value={fields.lot} onChange={event => update("lot", event.target.value)} /></div>
