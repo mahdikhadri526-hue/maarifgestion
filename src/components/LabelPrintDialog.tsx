@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { format } from "date-fns";
-import { LabelLayoutPanel } from "@/components/LabelLayoutPanel";
+import { LabelLayoutPanel, LabelPreview } from "@/components/LabelLayoutPanel";
 import { defaultLabelLayout, loadLabelLayout, type LabelLayout } from "@/lib/labelLayout";
 import { Cable, Loader2, Plus, Printer, Save, Settings, Trash2, Unplug } from "lucide-react";
 import { supabase } from "@/lib/db";
@@ -250,6 +250,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
       {loading && <div className="flex gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Chargement des informations…</div>}
       {loadError && <p role="alert" className="text-sm text-destructive">{loadError}</p>}
       {catalogError && <p role="alert" className="text-sm text-destructive">{catalogError}</p>}
+      {!showSettings && productId && <LabelPreview layout={layout} fields={printableFields} template={htmlTemplate} />}
       <Button type="button" variant="outline" className="self-start" aria-expanded={showSettings} onClick={() => setShowSettings(v => !v)}><Settings className="h-4 w-4 mr-2" />{showSettings ? "Masquer les paramètres" : "Paramètres"}</Button>
       {showSettings && <div className="space-y-4 rounded-md border p-3">
       <div className="flex flex-wrap items-center gap-2">

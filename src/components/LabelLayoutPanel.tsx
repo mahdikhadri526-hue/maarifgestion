@@ -110,3 +110,20 @@ export function LabelLayoutPanel({ layout, onChange, userId, fields, template, m
     </div>
   </details>;
 }
+
+export function LabelPreview({ layout, fields, template }: { layout: Props["layout"]; fields: LabelFields; template: string }) {
+  const preview = useMemo(() => {
+    try { return applyLabelLayout(renderLabelTemplate(template, fields, "html", true), layout); }
+    catch (e) { return `<p style="font-family:sans-serif;color:#b91c1c">${e instanceof Error ? e.message : "Aperçu indisponible"}</p>`; }
+  }, [fields, template, layout]);
+  const px = 3.78;
+  const fit = Math.min(1, 300 / (layout.width * px));
+  return <div className="space-y-2">
+    <p className="text-xs font-semibold text-muted-foreground">Aperçu de l’étiquette</p>
+    <div className="rounded border bg-muted/40 p-2 flex justify-center overflow-hidden">
+      <div style={{ width: layout.width * px * fit, height: layout.height * px * fit }} className="bg-white shadow">
+        <iframe title="Étiquette à imprimer" srcDoc={preview} sandbox="" style={{ width: layout.width * px, height: layout.height * px, transform: `scale(${fit})`, transformOrigin: "top left", border: 0 }} />
+      </div>
+    </div>
+  </div>;
+}
