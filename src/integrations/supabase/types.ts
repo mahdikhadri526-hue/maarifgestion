@@ -1208,6 +1208,33 @@ export type Database = {
           },
         ]
       }
+      label_categories: {
+        Row: {
+          id: string
+          name: string
+          pdv_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          name: string
+          pdv_id: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          pdv_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "label_categories_pdv_id_fkey"
+            columns: ["pdv_id"]
+            isOneToOne: false
+            referencedRelation: "pdvs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       label_print_settings: {
         Row: {
           settings: NonNullable<Json>
@@ -1230,6 +1257,7 @@ export type Database = {
       label_products: {
         Row: {
           allergens: string
+          category: string
           created_at: string
           custom_lines: string
           dlc: string
@@ -1244,6 +1272,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           allergens: string
+          category?: string
           created_at?: string
           custom_lines?: string
           dlc: string
@@ -1257,6 +1286,7 @@ export type Database = {
         }
         Update: {
           allergens?: string
+          category?: string
           created_at?: string
           custom_lines?: string
           dlc?: string
@@ -1269,6 +1299,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "label_products_category_pdv_fk"
+            columns: ["pdv_id", "category"]
+            isOneToOne: false
+            referencedRelation: "label_categories"
+            referencedColumns: ["pdv_id", "name"]
+          },
           {
             foreignKeyName: "label_products_pdv_id_fkey"
             columns: ["pdv_id"]

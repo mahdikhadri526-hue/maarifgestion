@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mock = vi.hoisted(() => ({ from: vi.fn(), update: vi.fn(), insert: vi.fn(), delete: vi.fn(), eq: vi.fn(), select: vi.fn(), single: vi.fn(), fetch: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: mock.from } }));
 vi.mock("@/lib/supabasePaginate", () => ({ fetchAllRows: mock.fetch }));
-import { deleteLabelProduct, labelProductFields, loadLabelProducts, saveLabelProduct } from "@/lib/labelProducts";
-const row = { id: "label1", pdv_id: "pdv1", name: "Gâteau", production_date: "2026-12-01", dlc: "2026-12-03", lot: "G01", ingredients: "Farine, œufs", allergens: "Gluten, œufs", custom_lines: "À conserver au froid" };
+import { addLabelCategory, loadLabelCategories, deleteLabelProduct, labelProductFields, loadLabelProducts, saveLabelProduct } from "@/lib/labelProducts";
+const row = { id: "label1", pdv_id: "pdv1", category: "Tartes", name: "Gâteau", production_date: "2026-12-01", dlc: "2026-12-03", lot: "G01", ingredients: "Farine, œufs", allergens: "Gluten, œufs", custom_lines: "À conserver au froid" };
 const fields = { nom: "Gâteau", production: "2026-12-01", dlc: "2026-12-03", lot: "G01", ingredients: "Farine, œufs", allergenes: "Gluten, œufs", lignes: "À conserver au froid" };
 beforeEach(() => {
   vi.clearAllMocks();
@@ -17,7 +17,7 @@ describe("Produits d’étiquette par PDV", () => {
     expect(await saveLabelProduct("pdv1", fields)).toEqual(row);
     expect(mock.from).toHaveBeenCalledWith("label_products");
     expect(mock.from).toHaveBeenCalledTimes(1);
-    expect(mock.insert).toHaveBeenCalledWith({ pdv_id: "pdv1", name: "Gâteau", production_date: "2026-12-01", dlc: "2026-12-03", lot: "G01", ingredients: "Farine, œufs", allergens: "Gluten, œufs", custom_lines: "À conserver au froid" });
+    expect(mock.insert).toHaveBeenCalledWith({ pdv_id: "pdv1", category: "Tartes", name: "Gâteau", production_date: "2026-12-01", dlc: "2026-12-03", lot: "G01", ingredients: "Farine, œufs", allergens: "Gluten, œufs", custom_lines: "À conserver au froid" });
   });
   it("restreint une modification au produit et au PDV sélectionnés", async () => {
     await saveLabelProduct("pdv1", fields, "label1");
@@ -58,5 +58,25 @@ describe("Étiquettes sans ingrédients ni allergènes", () => {
     expect(html).not.toContain("Ingrédients");
     expect(html).not.toContain("Allergènes");
     expect(html).toContain("Gaufre");
+  });
+});
+
+describe("Catégories d’étiquette", () => {
+  it("sauvegarde la catégorie sans l’inclure dans les champs imprimés", async () => {
+    await saveLabelProduct("pdv1", fields, "label1", "Glaces");
+    expect(mock.update).toHaveBeenCalledWith(expect.objectContaining({ category: "Glaces" }));
+    expect(labelProductFields({ ...row, category: "Glaces" })).toEqual(fields);
+  });
+  it("ajoute une catégorie au seul PDV choisi et la relit", async () => {
+    await addLabelCategory("pdv1", "  Glaces  ");
+    expect(mock.insert).toHaveBeenCalledWith({ pdv_id: "pdv1", name: "Glaces" });
+    await loadLabelCategories("pdv1");
+    expect(mock.from).toHaveBeenCalledWith("label_categories");
+    expect(mock.eq).toHaveBeenCalledWith("pdv_id", "pdv1");
+  });
+  it("refuse une catégorie vide ou trop longue avant tout enregistrement", async () => {
+    await expect(addLabelCategory("pdv1", " ")).rejects.toThrow("1 à 80");
+    await expect(addLabelCategory("pdv1", "a".repeat(81))).rejects.toThrow("1 à 80");
+    expect(mock.insert).not.toHaveBeenCalled();
   });
 });

@@ -8,7 +8,7 @@ import { fetchAllRows } from "@/lib/supabasePaginate";
 import { getAutocontrols, type AutocontrolEntry } from "@/lib/autocontrolData";
 import { useAuth } from "@/contexts/AuthContext";
 import { canDisplayAdminTable } from "@/lib/adminTableVisibility";
-import { deleteLabelProduct, loadLabelProducts, saveLabelProduct, labelProductFields, type LabelProduct } from "@/lib/labelProducts";
+import { addLabelCategory, loadLabelCategories, type LabelCategory, deleteLabelProduct, loadLabelProducts, saveLabelProduct, labelProductFields, type LabelProduct } from "@/lib/labelProducts";
 import { connectQz, disconnectQz, isAndroidDevice, isQzConnected, printQzLabel, qzConnectionError, QZ_PC_HOST, QZ_SECURE_PORT } from "@/lib/qzPrinting";
 import { declaredAllergens, defaultLabelTemplate, labelProduction, labelTraceCode, validateLabel, type LabelFields, type LabelMode } from "@/lib/labelPrinting";
 import { useOperators } from "@/lib/roster";
@@ -37,6 +37,10 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   const { pdvId, user, hasAdminRole, can } = useAuth();
   const canManage = canDisplayAdminTable(user?.email, hasAdminRole) && can("edit_recipes");
   const [savedProducts, setSavedProducts] = useState<LabelProduct[]>([]);
+  const [categories, setCategories] = useState<LabelCategory[]>([]);
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [productCategory, setProductCategory] = useState("Tartes");
+  const [newCategoryName, setNewCategoryName] = useState("");
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogError, setCatalogError] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -64,7 +68,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
 
   useEffect(() => {
     generation.current += 1;
-    setProductId(""); setFields(emptyFields()); setEntries([]); setEntryId("none"); setLoadError(""); setLoading(false); setConfirmDelete(false); setCollaborator("");
+    setProductId(""); setFields(emptyFields()); setEntries([]); setEntryId("none"); setLoadError(""); setLoading(false); setConfirmDelete(false); setCollaborator(""); setCategoryFilter("all"); setProductCategory("Tartes"); setNewCategoryName("");
     if (!open) return;
     const timer = window.setInterval(() => setConnected(isQzConnected()), 1000);
     return () => window.clearInterval(timer);
@@ -72,11 +76,14 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
 
   useEffect(() => {
     let active = true;
-    setSavedProducts([]); setCatalogError("");
+    setSavedProducts([]); setCategories([]); setCatalogError("");
     if (!open || !pdvId) return;
     setCatalogLoading(true);
-    loadLabelProducts(pdvId).then(rows => {
-      if (active) setSavedProducts(rows.sort((a, b) => a.name.localeCompare(b.name, "fr")));
+    Promise.all([loadLabelProducts(pdvId), loadLabelCategories(pdvId)]).then(([rows, groups]) => {
+      if (active) {
+        setSavedProducts(rows.sort((a, b) => a.name.localeCompare(b.name, "fr")));
+        setCategories(groups.sort((a, b) => a.name.localeCompare(b.name, "fr")));
+      }
     }).catch(error => {
       if (active) setCatalogError(error instanceof Error ? error.message : "Impossible de charger vos produits d’étiquette.");
     }).finally(() => { if (active) setCatalogLoading(false); });
@@ -105,7 +112,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
     const current = ++generation.current;
     const saved = savedProducts.find(row => `label:${row.id}` === id);
     if (saved) {
-      setProductId(id); setFields(labelProductFields(saved)); setEntryId("none"); setEntries([]); setLoadError(""); setLoading(false);
+      setProductId(id); setProductCategory(saved.category || "Tartes"); setFields(labelProductFields(saved)); setEntryId("none"); setEntries([]); setLoadError(""); setLoading(false);
       return;
     }
     const product = products.find(row => row.id === id);
@@ -133,6 +140,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
 
   function newProduct() {
     generation.current += 1;
+    setProductCategory(categoryFilter !== "all" ? categoryFilter : categories.find(row => row.name === "Tartes")?.name || categories[0]?.name || "");
     setProductId("new"); setFields(emptyFields()); setEntryId("none"); setEntries([]); setLoadError(""); setLoading(false);
   }
 
@@ -140,12 +148,29 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
     if (!canManage || !pdvId) return;
     setBusy(true);
     try {
-      const row = await saveLabelProduct(pdvId, fields, productId.startsWith("label:") ? productId.slice(6) : undefined);
+      const row = await saveLabelProduct(pdvId, fields, productId.startsWith("label:") ? productId.slice(6) : undefined, productCategory);
       setSavedProducts(previous => [...previous.filter(product => product.id !== row.id), row].sort((a, b) => a.name.localeCompare(b.name, "fr")));
+      setCategoryFilter("all"); setProductCategory(row.category || productCategory);
       setProductId(`label:${row.id}`); setFields(labelProductFields(row));
       toast.success("Produit d’étiquette enregistré");
     } catch (error) {
       toast.error("Produit non enregistré", { description: error instanceof Error ? error.message : String(error) });
+    } finally { setBusy(false); }
+  }
+
+  async function createCategory() {
+    if (!canManage || !pdvId) return;
+    if (categories.some(row => row.name.toLocaleLowerCase("fr") === newCategoryName.trim().toLocaleLowerCase("fr"))) {
+      toast.error("Cette catégorie existe déjà."); return;
+    }
+    setBusy(true);
+    try {
+      const row = await addLabelCategory(pdvId, newCategoryName);
+      setCategories(previous => [...previous, row].sort((a, b) => a.name.localeCompare(b.name, "fr")));
+      setNewCategoryName("");
+      toast.success("Catégorie ajoutée");
+    } catch (error) {
+      toast.error("Catégorie non ajoutée", { description: error instanceof Error ? error.message : String(error) });
     } finally { setBusy(false); }
   }
 
@@ -218,9 +243,14 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
           <a className="inline-block text-primary underline" href="https://qz.io/docs/print-server" target="_blank" rel="noreferrer">Documentation officielle QZ Tray — Print Server</a>
         </div>
       </details>
+      <div className="rounded-md border p-3 space-y-3">
+        <div className="space-y-1"><Label htmlFor="label-category-filter">Catégorie des produits</Label><Select value={categoryFilter} onValueChange={value => { setCategoryFilter(value); if (productId.startsWith("label:") && value !== "all" && savedProducts.find(row => `label:${row.id}` === productId)?.category !== value) { generation.current += 1; setProductId(""); setFields(emptyFields()); setEntries([]); setEntryId("none"); } }} disabled={busy || catalogLoading}><SelectTrigger id="label-category-filter"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Toutes les catégories</SelectItem>{categories.map(row => <SelectItem key={row.id} value={row.name}>{row.name}</SelectItem>)}</SelectContent></Select></div>
+        {canManage && <div className="flex flex-wrap items-end gap-2"><div className="flex-1 space-y-1"><Label htmlFor="label-new-category">Nouvelle catégorie</Label><Input id="label-new-category" value={newCategoryName} maxLength={80} onChange={event => setNewCategoryName(event.target.value)} disabled={busy || catalogLoading} /></div><Button variant="outline" onClick={createCategory} disabled={busy || catalogLoading || !newCategoryName.trim()}><Plus className="h-4 w-4 mr-1" />Ajouter la catégorie</Button></div>}
+        <p className="text-xs text-muted-foreground">Les catégories servent uniquement à organiser la liste et ne sont pas imprimées sur les étiquettes.</p>
+      </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1"><Label htmlFor="label-printer">Imprimante Windows</Label><Select value={printer} onValueChange={setPrinter} disabled={!connected || busy}><SelectTrigger id="label-printer"><SelectValue placeholder="Sélectionner une imprimante" /></SelectTrigger><SelectContent>{printers.map(name => <SelectItem key={name} value={name}>{name}</SelectItem>)}</SelectContent></Select></div>
-        <div className="space-y-1"><Label htmlFor="label-product">Produit</Label><Select value={productId} onValueChange={selectProduct} disabled={busy || catalogLoading}><SelectTrigger id="label-product"><SelectValue placeholder="Sélectionner un produit enregistré" /></SelectTrigger><SelectContent>{productId === "new" && <SelectItem value="new">Nouveau produit</SelectItem>}{savedProducts.map(product => <SelectItem key={product.id} value={`label:${product.id}`}>{product.name} — Étiquette enregistrée</SelectItem>)}{!catalogLoading && !savedProducts.length && productId !== "new" && <SelectItem value="no-registered" disabled>Aucun produit enregistré</SelectItem>}</SelectContent></Select>{canManage && <Button variant="outline" size="sm" onClick={newProduct} disabled={busy}><Plus className="h-4 w-4 mr-1" /> Nouveau produit d’étiquette</Button>}</div>
+        <div className="space-y-1"><Label htmlFor="label-product">Produit</Label><Select value={productId} onValueChange={selectProduct} disabled={busy || catalogLoading}><SelectTrigger id="label-product"><SelectValue placeholder="Sélectionner un produit enregistré" /></SelectTrigger><SelectContent>{productId === "new" && <SelectItem value="new">Nouveau produit</SelectItem>}{savedProducts.filter(product => categoryFilter === "all" || (product.category || "Tartes") === categoryFilter).map(product => <SelectItem key={product.id} value={`label:${product.id}`}>{product.name} — Étiquette enregistrée</SelectItem>)}{!catalogLoading && !savedProducts.some(product => categoryFilter === "all" || (product.category || "Tartes") === categoryFilter) && productId !== "new" && <SelectItem value="no-registered" disabled>Aucun produit enregistré</SelectItem>}</SelectContent></Select>{canManage && <Button variant="outline" size="sm" onClick={newProduct} disabled={busy}><Plus className="h-4 w-4 mr-1" /> Nouveau produit d’étiquette</Button>}</div>
         <div className="space-y-1"><Label htmlFor="label-entry">Fiche de production</Label><Select value={entryId} onValueChange={selectEntry} disabled={!entries.length || loading || busy}><SelectTrigger id="label-entry"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Nouvelle étiquette</SelectItem>{entries.map(entry => <SelectItem key={entry.id} value={entry.id}>{entry.controlDate.slice(0, 10)} — Lot {labelProduction(entry).lot || "non renseigné"} — DLC {entry.dlc || "non renseignée"}</SelectItem>)}</SelectContent></Select></div>
         <div className="space-y-1"><Label htmlFor="label-quantity">Nombre d’étiquettes</Label><Input id="label-quantity" type="number" min="1" step="1" value={quantity} onChange={event => setQuantity(event.target.value)} disabled={busy} /></div>
         <div className="space-y-1"><Label htmlFor="label-collaborator">Collaborateur du PDV</Label><Select value={collaborator} onValueChange={setCollaborator} disabled={busy}><SelectTrigger id="label-collaborator"><SelectValue placeholder="Sélectionner un collaborateur" /></SelectTrigger><SelectContent>{operators.map(name => <SelectItem key={name} value={name}>{name}</SelectItem>)}{!operators.length && <SelectItem value="no-operator" disabled>Aucun collaborateur enregistré</SelectItem>}</SelectContent></Select><p className="text-xs text-muted-foreground">{collaborator ? `Code sur l’étiquette : ${printableFields.tracabilite}` : "Après choix, la date du jour et les initiales seront affichées : JJMM/INITIALES."}</p></div>
@@ -229,6 +259,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
       {loadError && <p role="alert" className="text-sm text-destructive">{loadError}</p>}
       {catalogError && <p role="alert" className="text-sm text-destructive">{catalogError}</p>}
       <fieldset disabled={loading || busy || !productId} className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1 sm:col-span-2"><Label htmlFor="label-product-category">Catégorie du produit (non imprimée)</Label><Select value={productCategory} onValueChange={setProductCategory} disabled={!canManage || catalogLoading}><SelectTrigger id="label-product-category"><SelectValue placeholder="Choisir une catégorie" /></SelectTrigger><SelectContent>{categories.map(row => <SelectItem key={row.id} value={row.name}>{row.name}</SelectItem>)}</SelectContent></Select></div>
         <div className="space-y-1 sm:col-span-2"><Label htmlFor="label-nom">Nom</Label><Input id="label-nom" value={fields.nom} onChange={event => update("nom", event.target.value)} /></div>
         <div className="space-y-1"><Label htmlFor="label-production">Date de production</Label><Input id="label-production" type="date" value={fields.production} onChange={event => update("production", event.target.value)} /></div>
         <div className="space-y-1"><Label htmlFor="label-dlc">DLC</Label><Input id="label-dlc" type="date" value={fields.dlc} onChange={event => update("dlc", event.target.value)} /></div>
@@ -241,7 +272,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
         <p className="text-xs text-muted-foreground sm:col-span-2">Les rubriques vides ne figurent plus sur l’étiquette. Enregistrez ce produit d’étiquette pour conserver les suppressions, sans modifier sa recette.</p>
       </fieldset>
       <div className="flex flex-wrap gap-2">
-        {canManage && productId && <Button variant="outline" onClick={saveProduct} disabled={busy || loading || !!loadError || !!validateLabel(fields, 1)}><Save className="h-4 w-4 mr-2" />Enregistrer ce produit d’étiquette</Button>}
+        {canManage && productId && <Button variant="outline" onClick={saveProduct} disabled={busy || loading || catalogLoading || !categories.some(row => row.name === productCategory) || !!loadError || !!validateLabel(fields, 1)}><Save className="h-4 w-4 mr-2" />Enregistrer ce produit d’étiquette</Button>}
         {canManage && productId.startsWith("label:") && <Button variant="destructive" onClick={() => setConfirmDelete(true)} disabled={busy || loading}><Trash2 className="h-4 w-4 mr-2" />Supprimer ce produit d’étiquette</Button>}
       </div>
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>

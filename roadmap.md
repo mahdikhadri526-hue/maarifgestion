@@ -1,5 +1,6 @@
 - [x] Paquet serveur du 21/11/2026 : version publiée sans RH, récapitulatif intégral depuis le 30/10, recettes/liaisons/regroupements inclus ; 118 tests ciblés, imports et conflits testés sur PostgreSQL local, installateur et connexion du paquet vérifiés ; aucun accès/installation sur le serveur réel, simulation obligatoire fournie.
 # Roadmap
+- [x] Étiquettes : catégories par PDV ajoutables, filtre et affectation enregistrée, 13 produits actuels classés dans Tartes en base ; catégorie exclue de l’aperçu et de l’impression, 41 tests réussis, impression physique non vérifiée, non publié.
 - [x] Étiquettes : suppression confirmée des produits enregistrés, limitée au produit d’étiquette du PDV et aux comptes autorisés, sans toucher aux recettes ni aux stocks ; politique DELETE et droit base vérifiés, 11 tests réussis, non publié.
 - [x] Étiquettes : liste déroulante des collaborateurs du PDV et code date du jour/initiales prénom+nom au format JJMM/INITIALES dans l’aperçu et l’impression (exemple confirmé 0912/EK) ; 47 tests d’étiquettes réussis, impression physique non vérifiée, non publié.
 - [x] Étiquettes : police et taille indépendantes par ligne, aperçu immédiat et réglages conservés ; 33 tests réussis et parcours à l’écran avec service simulé vérifié, impression physique non vérifiée, non publié.
