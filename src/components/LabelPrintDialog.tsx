@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { format } from "date-fns";
 import { LabelLayoutPanel } from "@/components/LabelLayoutPanel";
 import { defaultLabelLayout, loadLabelLayout, type LabelLayout } from "@/lib/labelLayout";
-import { Cable, Loader2, Plus, Printer, Save, Trash2, Unplug } from "lucide-react";
+import { Cable, Loader2, Plus, Printer, Save, Settings, Trash2, Unplug } from "lucide-react";
 import { supabase } from "@/lib/db";
 import { fetchAllRows } from "@/lib/supabasePaginate";
 import { getAutocontrols, type AutocontrolEntry } from "@/lib/autocontrolData";
@@ -45,6 +45,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   const usesShelfLife = isMiseEnPlaceCategory(productCategory);
   const shelfLifeNumber = usesShelfLife && shelfLife.trim() !== "" && Number.isInteger(Number(shelfLife)) && Number(shelfLife) >= 0 ? Number(shelfLife) : null;
   const [newCategoryName, setNewCategoryName] = useState("");
+  const [showSettings, setShowSettings] = useState(false);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogError, setCatalogError] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -240,6 +241,17 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   return <Dialog open={open} onOpenChange={busy ? undefined : onOpenChange}>
     <DialogContent aria-describedby={undefined} className="max-w-3xl max-h-[90dvh] overflow-y-auto">
       <DialogHeader><DialogTitle className="flex items-center gap-2"><Printer className="h-5 w-5" /> Étiquettes — Datamax-O’Neil I-4208</DialogTitle></DialogHeader>
+      <div className="rounded-md border p-3 space-y-3">
+        <div className="space-y-1"><Label htmlFor="label-category-filter">Catégorie des produits</Label><Select value={categoryFilter} onValueChange={value => { setCategoryFilter(value); if (productId.startsWith("label:") && value !== "all" && savedProducts.find(row => `label:${row.id}` === productId)?.category !== value) { generation.current += 1; setProductId(""); setFields(emptyFields()); setEntries([]); setEntryId("none"); } }} disabled={busy || catalogLoading}><SelectTrigger id="label-category-filter"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Toutes les catégories</SelectItem>{categories.map(row => <SelectItem key={row.id} value={row.name}>{row.name}</SelectItem>)}</SelectContent></Select></div>
+        <div className="space-y-1"><Label htmlFor="label-product">Produit</Label><Select value={productId} onValueChange={selectProduct} disabled={busy || catalogLoading}><SelectTrigger id="label-product"><SelectValue placeholder="Sélectionner un produit enregistré" /></SelectTrigger><SelectContent>{productId === "new" && <SelectItem value="new">Nouveau produit</SelectItem>}{savedProducts.filter(product => categoryFilter === "all" || (product.category || "Tartes") === categoryFilter).map(product => <SelectItem key={product.id} value={`label:${product.id}`}>{product.name} — Étiquette enregistrée</SelectItem>)}{!catalogLoading && !savedProducts.some(product => categoryFilter === "all" || (product.category || "Tartes") === categoryFilter) && productId !== "new" && <SelectItem value="no-registered" disabled>Aucun produit enregistré</SelectItem>}</SelectContent></Select>{canManage && <Button variant="outline" size="sm" onClick={newProduct} disabled={busy}><Plus className="h-4 w-4 mr-1" /> Nouveau produit d’étiquette</Button>}</div>
+        <div className="space-y-1"><Label htmlFor="label-collaborator">Collaborateur du PDV</Label><Select value={collaborator} onValueChange={setCollaborator} disabled={busy}><SelectTrigger id="label-collaborator"><SelectValue placeholder="Sélectionner un collaborateur" /></SelectTrigger><SelectContent>{operators.map(name => <SelectItem key={name} value={name}>{name}</SelectItem>)}{!operators.length && <SelectItem value="no-operator" disabled>Aucun collaborateur enregistré</SelectItem>}</SelectContent></Select><p className="text-xs text-muted-foreground">{collaborator ? `Code sur l’étiquette : ${printableFields.tracabilite}` : "Après choix, la date du jour et les initiales seront affichées : JJMM/INITIALES."}</p></div>
+        <div className="space-y-1"><Label htmlFor="label-quantity">Nombre d’étiquettes</Label><Input id="label-quantity" type="number" min="1" step="1" value={quantity} onChange={event => setQuantity(event.target.value)} disabled={busy} /></div>
+      </div>
+      {loading && <div className="flex gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Chargement des informations…</div>}
+      {loadError && <p role="alert" className="text-sm text-destructive">{loadError}</p>}
+      {catalogError && <p role="alert" className="text-sm text-destructive">{catalogError}</p>}
+      <Button type="button" variant="outline" className="self-start" aria-expanded={showSettings} onClick={() => setShowSettings(v => !v)}><Settings className="h-4 w-4 mr-2" />{showSettings ? "Masquer les paramètres" : "Paramètres"}</Button>
+      {showSettings && <div className="space-y-4 rounded-md border p-3">
       <div className="flex flex-wrap items-center gap-2">
         <span role="status" className={connected ? "text-success text-sm" : "text-muted-foreground text-sm"}>{connected ? (android ? "PC Windows connecté" : "QZ Tray connecté") : "QZ Tray déconnecté"}</span>
         <Button variant="outline" size="sm" onClick={connect} disabled={busy}><Cable className="h-4 w-4 mr-2" />{connected ? "Actualiser les imprimantes" : (android ? "Connecter au PC Windows" : "Connecter QZ Tray")}</Button>
@@ -258,21 +270,10 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
           <a className="inline-block text-primary underline" href="https://qz.io/docs/print-server" target="_blank" rel="noreferrer">Documentation officielle QZ Tray — Print Server</a>
         </div>
       </details>
-      <div className="rounded-md border p-3 space-y-3">
-        <div className="space-y-1"><Label htmlFor="label-category-filter">Catégorie des produits</Label><Select value={categoryFilter} onValueChange={value => { setCategoryFilter(value); if (productId.startsWith("label:") && value !== "all" && savedProducts.find(row => `label:${row.id}` === productId)?.category !== value) { generation.current += 1; setProductId(""); setFields(emptyFields()); setEntries([]); setEntryId("none"); } }} disabled={busy || catalogLoading}><SelectTrigger id="label-category-filter"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Toutes les catégories</SelectItem>{categories.map(row => <SelectItem key={row.id} value={row.name}>{row.name}</SelectItem>)}</SelectContent></Select></div>
         {canManage && <div className="flex flex-wrap items-end gap-2"><div className="flex-1 space-y-1"><Label htmlFor="label-new-category">Nouvelle catégorie</Label><Input id="label-new-category" value={newCategoryName} maxLength={80} onChange={event => setNewCategoryName(event.target.value)} disabled={busy || catalogLoading} /></div><Button variant="outline" onClick={createCategory} disabled={busy || catalogLoading || !newCategoryName.trim()}><Plus className="h-4 w-4 mr-1" />Ajouter la catégorie</Button></div>}
         <p className="text-xs text-muted-foreground">Les catégories servent uniquement à organiser la liste et ne sont pas imprimées sur les étiquettes.</p>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1"><Label htmlFor="label-printer">Imprimante Windows</Label><Select value={printer} onValueChange={setPrinter} disabled={!connected || busy}><SelectTrigger id="label-printer"><SelectValue placeholder="Sélectionner une imprimante" /></SelectTrigger><SelectContent>{printers.map(name => <SelectItem key={name} value={name}>{name}</SelectItem>)}</SelectContent></Select></div>
-        <div className="space-y-1"><Label htmlFor="label-product">Produit</Label><Select value={productId} onValueChange={selectProduct} disabled={busy || catalogLoading}><SelectTrigger id="label-product"><SelectValue placeholder="Sélectionner un produit enregistré" /></SelectTrigger><SelectContent>{productId === "new" && <SelectItem value="new">Nouveau produit</SelectItem>}{savedProducts.filter(product => categoryFilter === "all" || (product.category || "Tartes") === categoryFilter).map(product => <SelectItem key={product.id} value={`label:${product.id}`}>{product.name} — Étiquette enregistrée</SelectItem>)}{!catalogLoading && !savedProducts.some(product => categoryFilter === "all" || (product.category || "Tartes") === categoryFilter) && productId !== "new" && <SelectItem value="no-registered" disabled>Aucun produit enregistré</SelectItem>}</SelectContent></Select>{canManage && <Button variant="outline" size="sm" onClick={newProduct} disabled={busy}><Plus className="h-4 w-4 mr-1" /> Nouveau produit d’étiquette</Button>}</div>
         <div className="space-y-1"><Label htmlFor="label-entry">Fiche de production</Label><Select value={entryId} onValueChange={selectEntry} disabled={!entries.length || loading || busy}><SelectTrigger id="label-entry"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Nouvelle étiquette</SelectItem>{entries.map(entry => <SelectItem key={entry.id} value={entry.id}>{entry.controlDate.slice(0, 10)} — Lot {labelProduction(entry).lot || "non renseigné"} — DLC {entry.dlc || "non renseignée"}</SelectItem>)}</SelectContent></Select></div>
-        <div className="space-y-1"><Label htmlFor="label-quantity">Nombre d’étiquettes</Label><Input id="label-quantity" type="number" min="1" step="1" value={quantity} onChange={event => setQuantity(event.target.value)} disabled={busy} /></div>
-        <div className="space-y-1"><Label htmlFor="label-collaborator">Collaborateur du PDV</Label><Select value={collaborator} onValueChange={setCollaborator} disabled={busy}><SelectTrigger id="label-collaborator"><SelectValue placeholder="Sélectionner un collaborateur" /></SelectTrigger><SelectContent>{operators.map(name => <SelectItem key={name} value={name}>{name}</SelectItem>)}{!operators.length && <SelectItem value="no-operator" disabled>Aucun collaborateur enregistré</SelectItem>}</SelectContent></Select><p className="text-xs text-muted-foreground">{collaborator ? `Code sur l’étiquette : ${printableFields.tracabilite}` : "Après choix, la date du jour et les initiales seront affichées : JJMM/INITIALES."}</p></div>
-      </div>
-      {loading && <div className="flex gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Chargement des informations…</div>}
-      {loadError && <p role="alert" className="text-sm text-destructive">{loadError}</p>}
-      {catalogError && <p role="alert" className="text-sm text-destructive">{catalogError}</p>}
       <fieldset disabled={loading || busy || !productId} className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1 sm:col-span-2"><Label htmlFor="label-product-category">Catégorie du produit (non imprimée)</Label><Select value={productCategory} onValueChange={setProductCategory} disabled={!canManage || catalogLoading}><SelectTrigger id="label-product-category"><SelectValue placeholder="Choisir une catégorie" /></SelectTrigger><SelectContent>{categories.map(row => <SelectItem key={row.id} value={row.name}>{row.name}</SelectItem>)}</SelectContent></Select></div>
         <div className="space-y-1 sm:col-span-2"><Label htmlFor="label-nom">Nom</Label><Input id="label-nom" value={fields.nom} onChange={event => update("nom", event.target.value)} /></div>
@@ -309,6 +310,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
         <Label htmlFor="label-template">Modèle {mode.toUpperCase()}</Label><Textarea id="label-template" className="font-mono text-xs min-h-48" value={template} onChange={event => mode === "html" ? setHtmlTemplate(event.target.value) : setDplTemplate(event.target.value)} disabled={busy} />
       </div></details>
       <LabelLayoutPanel layout={layout} onChange={setLayout} userId={user?.id} fields={printableFields} template={htmlTemplate} mode={mode} busy={busy} canTest={connected && !!printer && !!template.trim()} onTest={testPrint} />
+      </div>}
       {productId && invalid && <p role="status" className="text-sm text-muted-foreground">{invalid}</p>}
       <Button onClick={print} disabled={busy || loading || !!loadError || !connected || !printer || !!invalid || !template.trim()}><Printer className="h-4 w-4 mr-2" />{busy ? "Veuillez patienter…" : "Imprimer les étiquettes"}</Button>
     </DialogContent>
