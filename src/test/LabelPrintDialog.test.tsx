@@ -31,7 +31,7 @@ describe("Formulaire étiquettes", () => {
     fireEvent.click(screen.getByRole("button", { name: "Nouveau produit d’étiquette" }));
     for (const [label, value] of [["Nom", "Gâteau"], ["Date de production", "2026-12-01"], ["DLC", "2026-12-03"], ["Lot", "G01"], ["Ingrédients (facultatif)", "Farine, œufs"], ["Allergènes validés (facultatif)", "Gluten, œufs"], ["Écritures libres (facultatif)", "À conserver au froid"]]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer ce produit d’étiquette" }));
-    await waitFor(() => expect(mocks.saveProduct).toHaveBeenCalledWith("pdv-test", { nom: "Gâteau", production: "2026-12-01", dlc: "2026-12-03", lot: "G01", ingredients: "Farine, œufs", allergenes: "Gluten, œufs", lignes: "À conserver au froid" }, undefined, "Tartes"));
+    await waitFor(() => expect(mocks.saveProduct).toHaveBeenCalledWith("pdv-test", { nom: "Gâteau", production: "2026-12-01", dlc: "2026-12-03", lot: "G01", ingredients: "Farine, œufs", allergenes: "Gluten, œufs", lignes: "À conserver au froid" }, undefined, "Tartes", null));
     await waitFor(() => expect(screen.getByLabelText("Produit")).toHaveTextContent("Gâteau — Étiquette enregistrée"));
     fireEvent.click(screen.getByRole("button", { name: "Nouveau produit d’étiquette" }));
     choose("Produit", "Gâteau — Étiquette enregistrée");
@@ -57,7 +57,7 @@ describe("Formulaire étiquettes", () => {
     expect(preview).toContain("G01");
     mocks.saveProduct.mockResolvedValue({ ...row, ingredients: "", allergens: "", custom_lines: "" });
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer ce produit d’étiquette" }));
-    await waitFor(() => expect(mocks.saveProduct).toHaveBeenLastCalledWith("pdv-test", expect.objectContaining({ ingredients: "", allergenes: "", lignes: "", lot: "G01" }), "saved1", "Tartes"));
+    await waitFor(() => expect(mocks.saveProduct).toHaveBeenLastCalledWith("pdv-test", expect.objectContaining({ ingredients: "", allergenes: "", lignes: "", lot: "G01" }), "saved1", "Tartes", null));
     fireEvent.click(screen.getByRole("button", { name: "Actualiser les imprimantes" }));
     await waitFor(() => expect(screen.getByLabelText("Imprimante Windows")).toHaveTextContent("I-4208"));
     fireEvent.click(screen.getByRole("button", { name: "Tester l’impression" }));
@@ -133,7 +133,7 @@ describe("Classement des produits d’étiquette", () => {
     choose("Catégorie du produit (non imprimée)", "Macarons");
     mocks.saveProduct.mockResolvedValue({ ...base, id: "tarte", name: "Citron", category: "Macarons" });
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer ce produit d’étiquette" }));
-    await waitFor(() => expect(mocks.saveProduct).toHaveBeenCalledWith("pdv-test", expect.objectContaining({ nom: "Citron" }), "tarte", "Macarons"));
+    await waitFor(() => expect(mocks.saveProduct).toHaveBeenCalledWith("pdv-test", expect.objectContaining({ nom: "Citron" }), "tarte", "Macarons", null));
     await waitFor(() => expect(screen.getByLabelText("Catégorie des produits")).toHaveTextContent("Toutes les catégories"));
     choose("Catégorie des produits", "Glaces");
     expect(screen.getByLabelText("Nom")).toHaveValue("");

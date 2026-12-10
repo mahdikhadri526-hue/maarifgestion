@@ -1267,6 +1267,7 @@ export type Database = {
           name: string
           pdv_id: string
           production_date: string
+          shelf_life_days: number | null
           updated_at: string
         }
         ComputedFields: never
@@ -1282,6 +1283,7 @@ export type Database = {
           name: string
           pdv_id: string
           production_date: string
+          shelf_life_days?: number | null
           updated_at?: string
         }
         Update: {
@@ -1296,6 +1298,7 @@ export type Database = {
           name?: string
           pdv_id?: string
           production_date?: string
+          shelf_life_days?: number | null
           updated_at?: string
         }
         Relationships: [

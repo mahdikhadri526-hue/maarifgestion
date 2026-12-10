@@ -8,7 +8,7 @@ import { fetchAllRows } from "@/lib/supabasePaginate";
 import { getAutocontrols, type AutocontrolEntry } from "@/lib/autocontrolData";
 import { useAuth } from "@/contexts/AuthContext";
 import { canDisplayAdminTable } from "@/lib/adminTableVisibility";
-import { addLabelCategory, loadLabelCategories, type LabelCategory, deleteLabelProduct, loadLabelProducts, saveLabelProduct, labelProductFields, type LabelProduct } from "@/lib/labelProducts";
+import { addLabelCategory, loadLabelCategories, type LabelCategory, deleteLabelProduct, loadLabelProducts, saveLabelProduct, labelProductFields, type LabelProduct, isMiseEnPlaceCategory, dlcFromShelfLife } from "@/lib/labelProducts";
 import { connectQz, disconnectQz, isAndroidDevice, isQzConnected, printQzLabel, qzConnectionError, QZ_PC_HOST, QZ_SECURE_PORT } from "@/lib/qzPrinting";
 import { declaredAllergens, defaultLabelTemplate, labelProduction, labelTraceCode, validateLabel, type LabelFields, type LabelMode } from "@/lib/labelPrinting";
 import { useOperators } from "@/lib/roster";
@@ -39,7 +39,11 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   const [savedProducts, setSavedProducts] = useState<LabelProduct[]>([]);
   const [categories, setCategories] = useState<LabelCategory[]>([]);
   const [categoryFilter, setCategoryFilter] = useState("all");
+  const [shelfLife, setShelfLife] = useState("");
+
   const [productCategory, setProductCategory] = useState("Tartes");
+  const usesShelfLife = isMiseEnPlaceCategory(productCategory);
+  const shelfLifeNumber = usesShelfLife && shelfLife.trim() !== "" && Number.isInteger(Number(shelfLife)) && Number(shelfLife) >= 0 ? Number(shelfLife) : null;
   const [newCategoryName, setNewCategoryName] = useState("");
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogError, setCatalogError] = useState("");
@@ -68,7 +72,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
 
   useEffect(() => {
     generation.current += 1;
-    setProductId(""); setFields(emptyFields()); setEntries([]); setEntryId("none"); setLoadError(""); setLoading(false); setConfirmDelete(false); setCollaborator(""); setCategoryFilter("all"); setProductCategory("Tartes"); setNewCategoryName("");
+    setProductId(""); setFields(emptyFields()); setEntries([]); setEntryId("none"); setLoadError(""); setLoading(false); setConfirmDelete(false); setCollaborator(""); setCategoryFilter("all"); setProductCategory("Tartes"); setNewCategoryName(""); setShelfLife("");
     if (!open) return;
     const timer = window.setInterval(() => setConnected(isQzConnected()), 1000);
     return () => window.clearInterval(timer);
@@ -112,7 +116,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
     const current = ++generation.current;
     const saved = savedProducts.find(row => `label:${row.id}` === id);
     if (saved) {
-      setProductId(id); setProductCategory(saved.category || "Tartes"); setFields(labelProductFields(saved)); setEntryId("none"); setEntries([]); setLoadError(""); setLoading(false);
+      setProductId(id); setProductCategory(saved.category || "Tartes"); setShelfLife(saved.shelf_life_days == null ? "" : String(saved.shelf_life_days)); setFields(labelProductFields(saved)); setEntryId("none"); setEntries([]); setLoadError(""); setLoading(false);
       return;
     }
     const product = products.find(row => row.id === id);
@@ -148,7 +152,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
     if (!canManage || !pdvId) return;
     setBusy(true);
     try {
-      const row = await saveLabelProduct(pdvId, fields, productId.startsWith("label:") ? productId.slice(6) : undefined, productCategory);
+      const row = await saveLabelProduct(pdvId, fields, productId.startsWith("label:") ? productId.slice(6) : undefined, productCategory, shelfLifeNumber);
       setSavedProducts(previous => [...previous.filter(product => product.id !== row.id), row].sort((a, b) => a.name.localeCompare(b.name, "fr")));
       setCategoryFilter("all"); setProductCategory(row.category || productCategory);
       setProductId(`label:${row.id}`); setFields(labelProductFields(row));
@@ -219,7 +223,16 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
     } finally { setBusy(false); }
   }
 
-  const update = (key: keyof LabelFields, value: string) => setFields(previous => ({ ...previous, [key]: value }));
+  const update = (key: keyof LabelFields, value: string) => setFields(previous => {
+    const next = { ...previous, [key]: value };
+    if (key === "production" && usesShelfLife && shelfLifeNumber != null) next.dlc = dlcFromShelfLife(value, shelfLifeNumber) || next.dlc;
+    return next;
+  });
+  const changeShelfLife = (value: string) => {
+    setShelfLife(value);
+    const days = value.trim() === "" ? null : Number(value);
+    if (days != null && Number.isInteger(days) && days >= 0) setFields(previous => ({ ...previous, dlc: dlcFromShelfLife(previous.production, days) || previous.dlc }));
+  };
   const template = mode === "html" ? htmlTemplate : dplTemplate;
   const invalid = validateLabel(fields, Number(quantity));
   return <Dialog open={open} onOpenChange={busy ? undefined : onOpenChange}>
@@ -262,6 +275,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
         <div className="space-y-1 sm:col-span-2"><Label htmlFor="label-product-category">Catégorie du produit (non imprimée)</Label><Select value={productCategory} onValueChange={setProductCategory} disabled={!canManage || catalogLoading}><SelectTrigger id="label-product-category"><SelectValue placeholder="Choisir une catégorie" /></SelectTrigger><SelectContent>{categories.map(row => <SelectItem key={row.id} value={row.name}>{row.name}</SelectItem>)}</SelectContent></Select></div>
         <div className="space-y-1 sm:col-span-2"><Label htmlFor="label-nom">Nom</Label><Input id="label-nom" value={fields.nom} onChange={event => update("nom", event.target.value)} /></div>
         <div className="space-y-1"><Label htmlFor="label-production">Date de production</Label><Input id="label-production" type="date" value={fields.production} onChange={event => update("production", event.target.value)} /></div>
+        {usesShelfLife && <div className="space-y-1 sm:col-span-2"><Label htmlFor="label-shelf-life">Durée de conservation (jours)</Label><Input id="label-shelf-life" type="number" min={0} max={3650} step={1} value={shelfLife} onChange={event => changeShelfLife(event.target.value)} disabled={!canManage} /><p className="text-xs text-muted-foreground">La DLC = date de production + cette durée. Réglez sa police et sa position dans « Déplacer chaque ligne ».</p></div>}
         <div className="space-y-1"><Label htmlFor="label-dlc">DLC</Label><Input id="label-dlc" type="date" value={fields.dlc} onChange={event => update("dlc", event.target.value)} /></div>
         <div className="space-y-1 sm:col-span-2"><Label htmlFor="label-lot">Lot</Label><Input id="label-lot" value={fields.lot} onChange={event => update("lot", event.target.value)} /></div>
         {([['ingredients', 'Ingrédients (facultatif)', 'Supprimer les ingrédients'], ['allergenes', 'Allergènes validés (facultatif)', 'Supprimer les allergènes'], ['lignes', 'Écritures libres (facultatif)', 'Supprimer les écritures libres']] as const).map(([key, title, remove]) => <div key={key} className="space-y-1 sm:col-span-2">

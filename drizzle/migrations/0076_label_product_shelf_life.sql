@@ -1,0 +1,1 @@
+ALTER TABLE public.label_products ADD COLUMN IF NOT EXISTS shelf_life_days integer CHECK (shelf_life_days IS NULL OR (shelf_life_days >= 0 AND shelf_life_days <= 3650));
