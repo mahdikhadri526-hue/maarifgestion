@@ -13,7 +13,7 @@ import { PATE_MANAGER_CONTROLS as CONTROLS, validatePateIngredients, validatePat
 export const PATE_FICHES: Record<string, { article: string; ingredients: string[] }> = {
   "Pâte à crêpe": {
     article: "Pâte à crêpe",
-    ingredients: ["Œuf", "Sucre granulé", "Beurre", "Lait"],
+    ingredients: ["Œuf", "Sucre granulé", "Beurre", "Lait", "Farine"],
   },
   "Pâte à gaufre": {
     article: "Pâte à gaufre",
