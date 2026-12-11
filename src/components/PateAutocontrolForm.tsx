@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getProducts } from "@/lib/stockData";
 import { useManagers } from "@/lib/roster";
-import { supabase } from "@/lib/db";
+import { fetchLotChoicesForProduct } from "@/lib/lotSuggestions";
 import { addAutocontrol, type FicheType, type ConformityStatus } from "@/lib/autocontrolData";
 import { formatDateFR } from "@/lib/utils";
 import { PATE_MANAGER_CONTROLS as CONTROLS, validatePateIngredients, validatePateManager } from "@/lib/pateValidation";
@@ -67,7 +67,8 @@ export function PateAutocontrolForm({
 
   const [lotChoices, setLotChoices] = useState<Record<string, string[]>>({});
 
-  // Trois derniers lots enregistrés pour chaque matière première (sauf l'œuf).
+  // Lots proposés pour chaque matière première (sauf l'œuf) : lots encore en
+  // stock d'abord (FIFO), complétés par les derniers lots reçus.
   const autoFillLots = async () => {
     const products = getProducts("alimentaire");
     const entries = await Promise.all(
@@ -75,15 +76,7 @@ export function PateAutocontrolForm({
         const pat = LOT_PATTERN[name];
         const prod = pat && products.find((p) => pat.test(p.name));
         if (!prod) return [name, []] as const;
-        const { data } = await supabase
-          .from("lot_entries")
-          .select("lot_number, entry_date, created_at")
-          .eq("product_id", prod.id)
-          .order("entry_date", { ascending: false })
-          .order("created_at", { ascending: false })
-          .limit(20);
-        const uniq = Array.from(new Set((data ?? []).map((r: any) => String(r.lot_number ?? "").trim()).filter(Boolean)));
-        return [name, uniq.slice(0, 3)] as const;
+        return [name, await fetchLotChoicesForProduct(prod.id, 3)] as const;
       }),
     );
     const map = Object.fromEntries(entries) as Record<string, string[]>;

@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { fetchFifoLotChoices } from "@/lib/glaceLotFifo";
+import { fetchLotChoicesForProduct } from "@/lib/lotSuggestions";
 import { formatDateFR, formatMaybeDate, cn } from "@/lib/utils";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -153,29 +154,9 @@ const DECORATION_TARTE_ARTICLE: Record<string, string> = {
 };
 
 export async function fetchFifoLotForProduct(productId: string): Promise<string | null> {
-  // 1) Priorité FIFO sur les lots encore en stock (remaining_quantity > 0)
-  const { data: avail, error: availErr } = await supabase
-    .from("lot_entries")
-    .select("lot_number, expiry_date")
-    .eq("product_id", productId)
-    .gt("remaining_quantity", 0)
-    .order("expiry_date", { ascending: true })
-    .limit(1);
-  if (!availErr && avail && avail.length > 0 && avail[0].lot_number?.trim()) {
-    return avail[0].lot_number;
-  }
-  // 2) Fallback : dernier lot enregistré pour ce produit (même si remaining_quantity=0
-  //    car le stock réel peut être présent sans synchro lot)
-  const { data: latest, error: latestErr } = await supabase
-    .from("lot_entries")
-    .select("lot_number, entry_date, created_at")
-    .eq("product_id", productId)
-    .order("entry_date", { ascending: false })
-    .order("created_at", { ascending: false })
-    .limit(1);
-  if (latestErr) return null;
-  const lot = latest?.[0]?.lot_number;
-  return lot && lot.trim().length > 0 ? lot : null;
+  // Lot à préremplir : le plus ancien encore en stock (FIFO), sinon le dernier reçu.
+  const [lot] = await fetchLotChoicesForProduct(productId, 1);
+  return lot ?? null;
 }
 
 async function fetchLatestGlaceLot(article: string): Promise<string | null> {
@@ -224,14 +205,7 @@ async function _unusedRecentGlaceLots(article: string): Promise<string[]> {
 }
 
 async function fetchRecentProductLots(productId: string): Promise<string[]> {
-  const { data } = await supabase
-    .from("lot_entries")
-    .select("lot_number, entry_date, created_at")
-    .eq("product_id", productId)
-    .order("entry_date", { ascending: false })
-    .order("created_at", { ascending: false })
-    .limit(20);
-  return uniqueLots(data as any);
+  return fetchLotChoicesForProduct(productId, 3);
 }
 
 async function fetchRecentAutocontrolLots(article: string): Promise<string[]> {
