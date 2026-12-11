@@ -109,10 +109,32 @@ export async function uploadLabelLogo(userId: string, file: File): Promise<Pick<
   return { logoPath, logoDataUrl };
 }
 
-export async function loadLabelLayout(userId: string): Promise<LabelLayout> {
+type StoredLabelSettings = Record<string, unknown> & { byCategory?: Record<string, unknown> };
+
+function asStored(value: unknown): StoredLabelSettings {
+  return value && typeof value === "object" && !Array.isArray(value) ? { ...(value as StoredLabelSettings) } : {};
+}
+
+/** Each category keeps its own saved layout; a category never saved falls back to the shared (legacy) layout. */
+export function pickCategoryLayout(settings: unknown, category?: string): LabelLayout {
+  const stored = asStored(settings);
+  const own = category ? stored.byCategory?.[category] : undefined;
+  const { byCategory: _ignored, ...shared } = stored;
+  return normalizeLabelLayout(own ?? shared);
+}
+
+/** Writes only the given category's layout, leaving every other category untouched. */
+export function mergeCategoryLayout(settings: unknown, layout: LabelLayout, category?: string): StoredLabelSettings {
+  const stored = asStored(settings);
+  const normalized = normalizeLabelLayout(layout) as unknown as Record<string, unknown>;
+  if (!category) return { ...normalized, ...(stored.byCategory ? { byCategory: stored.byCategory } : {}) };
+  return { ...stored, byCategory: { ...(stored.byCategory ?? {}), [category]: normalized } };
+}
+
+export async function loadLabelLayout(userId: string, category?: string): Promise<LabelLayout> {
   const { data, error } = await supabase.from("label_print_settings").select("settings").eq("user_id", userId).maybeSingle();
   if (error) throw error;
-  const layout = normalizeLabelLayout(data?.settings);
+  const layout = pickCategoryLayout(data?.settings, category);
   if (layout.logoPath) {
     const { data: logo, error: logoError } = await supabase.storage.from("label-logos").download(layout.logoPath);
     if (logoError) throw new Error("Impossible de charger votre logo. Réessayez avant d’imprimer.");
@@ -121,7 +143,10 @@ export async function loadLabelLayout(userId: string): Promise<LabelLayout> {
   return layout;
 }
 
-export async function saveLabelLayout(userId: string, layout: LabelLayout): Promise<void> {
-  const { error } = await supabase.from("label_print_settings").upsert({ user_id: userId, settings: normalizeLabelLayout(layout), updated_at: new Date().toISOString() });
+export async function saveLabelLayout(userId: string, layout: LabelLayout, category?: string): Promise<void> {
+  const { data, error: readError } = await supabase.from("label_print_settings").select("settings").eq("user_id", userId).maybeSingle();
+  if (readError) throw readError;
+  const settings = mergeCategoryLayout(data?.settings, layout, category);
+  const { error } = await supabase.from("label_print_settings").upsert({ user_id: userId, settings: settings as never, updated_at: new Date().toISOString() });
   if (error) throw error;
 }

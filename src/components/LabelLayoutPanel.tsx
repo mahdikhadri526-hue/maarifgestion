@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 
-type Props = { layout: LabelLayout; onChange: (l: LabelLayout) => void; userId?: string; fields: LabelFields; template: string; mode: LabelMode; busy: boolean; canTest: boolean; onTest: () => void };
+type Props = { layout: LabelLayout; onChange: (l: LabelLayout) => void; userId?: string; category?: string; fields: LabelFields; template: string; mode: LabelMode; busy: boolean; canTest: boolean; onTest: () => void };
 
 const groups: { title: string; items: [LabelNumericSetting, string, number][] }[] = [
   { title: "Dimensions (mm)", items: [["width", "Largeur", 1], ["height", "Hauteur", 1]] },
@@ -17,7 +17,7 @@ const groups: { title: string; items: [LabelNumericSetting, string, number][] }[
   { title: "Marges (mm)", items: [["marginTop", "Haut", 0.5], ["marginBottom", "Bas", 0.5], ["marginLeft", "Gauche", 0.5], ["marginRight", "Droite", 0.5]] },
 ];
 
-export function LabelLayoutPanel({ layout, onChange, userId, fields, template, mode, busy, canTest, onTest }: Props) {
+export function LabelLayoutPanel({ layout, onChange, userId, category, fields, template, mode, busy, canTest, onTest }: Props) {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   async function addLogo(file?: File) {
@@ -47,7 +47,7 @@ export function LabelLayoutPanel({ layout, onChange, userId, fields, template, m
   async function save() {
     if (!userId) return;
     setSaving(true);
-    try { await saveLabelLayout(userId, layout); toast.success("Réglages enregistrés pour les prochaines impressions"); }
+    try { await saveLabelLayout(userId, layout, category); toast.success(category ? `Réglages enregistrés pour la catégorie ${category}` : "Réglages enregistrés pour les prochaines impressions"); }
     catch (e) { toast.error("Réglages non enregistrés", { description: e instanceof Error ? e.message : String(e) }); }
     finally { setSaving(false); }
   }

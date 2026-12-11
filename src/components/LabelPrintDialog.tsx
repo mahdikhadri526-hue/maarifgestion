@@ -100,9 +100,9 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   useEffect(() => {
     if (!open || !user?.id) return;
     let active = true;
-    loadLabelLayout(user.id).then(saved => { if (active) setLayout(saved); }).catch(error => { if (active) toast.error("Réglages non chargés", { description: error instanceof Error ? error.message : String(error) }); });
+    loadLabelLayout(user.id, productCategory || undefined).then(saved => { if (active) setLayout(saved); }).catch(error => { if (active) toast.error("Réglages non chargés", { description: error instanceof Error ? error.message : String(error) }); });
     return () => { active = false; };
-  }, [open, user?.id]);
+  }, [open, user?.id, productCategory]);
 
   async function testPrint() {
     setBusy(true);
@@ -310,7 +310,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
         <Select value={mode} onValueChange={value => setMode(value as LabelMode)} disabled={busy}><SelectTrigger aria-label="Format d’impression"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="html">Pilote Windows — HTML</SelectItem><SelectItem value="dpl">Datamax — DPL</SelectItem></SelectContent></Select>
         <Label htmlFor="label-template">Modèle {mode.toUpperCase()}</Label><Textarea id="label-template" className="font-mono text-xs min-h-48" value={template} onChange={event => mode === "html" ? setHtmlTemplate(event.target.value) : setDplTemplate(event.target.value)} disabled={busy} />
       </div></details>
-      <LabelLayoutPanel layout={layout} onChange={setLayout} userId={user?.id} fields={printableFields} template={htmlTemplate} mode={mode} busy={busy} canTest={connected && !!printer && !!template.trim()} onTest={testPrint} />
+      <LabelLayoutPanel layout={layout} onChange={setLayout} userId={user?.id} category={productCategory || undefined} fields={printableFields} template={htmlTemplate} mode={mode} busy={busy} canTest={connected && !!printer && !!template.trim()} onTest={testPrint} />
       </div>}
       {productId && invalid && <p role="status" className="text-sm text-muted-foreground">{invalid}</p>}
       <Button onClick={print} disabled={busy || loading || !!loadError || !connected || !printer || !!invalid || !template.trim()}><Printer className="h-4 w-4 mr-2" />{busy ? "Veuillez patienter…" : "Imprimer les étiquettes"}</Button>
