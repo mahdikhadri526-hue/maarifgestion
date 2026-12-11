@@ -14,6 +14,7 @@ export type LabelProduct = {
   custom_lines: string;
   category?: string;
   shelf_life_days?: number | null;
+  photo?: string | null;
 };
 
 export function isMiseEnPlaceCategory(name?: string) {
@@ -33,7 +34,7 @@ export function labelProductFields(row: LabelProduct): LabelFields {
 
 export async function loadLabelProducts(pdvId: string): Promise<LabelProduct[]> {
   if (!pdvId) throw new Error("Sélectionnez un point de vente.");
-  return fetchAllRows<LabelProduct>(() => supabase.from("label_products").select("id,pdv_id,name,production_date,dlc,lot,ingredients,allergens,custom_lines,category,shelf_life_days").eq("pdv_id", pdvId));
+  return fetchAllRows<LabelProduct>(() => supabase.from("label_products").select("id,pdv_id,name,production_date,dlc,lot,ingredients,allergens,custom_lines,category,shelf_life_days,photo").eq("pdv_id", pdvId));
 }
 
 export async function deleteLabelProduct(pdvId: string, id: string): Promise<void> {
@@ -43,16 +44,16 @@ export async function deleteLabelProduct(pdvId: string, id: string): Promise<voi
   if (error) throw error;
 }
 
-export async function saveLabelProduct(pdvId: string, fields: LabelFields, id?: string, category = "Tartes", shelfLifeDays: number | null = null): Promise<LabelProduct> {
+export async function saveLabelProduct(pdvId: string, fields: LabelFields, id?: string, category = "Tartes", shelfLifeDays: number | null = null, photo?: string | null): Promise<LabelProduct> {
   if (!pdvId) throw new Error("Sélectionnez un point de vente.");
   const invalid = validateLabel(fields, 1);
   if (invalid) throw new Error(invalid);
   if (!category.trim()) throw new Error("Choisissez une catégorie.");
-  const payload = { category: category.trim(), name: fields.nom.trim(), production_date: fields.production, dlc: fields.dlc, lot: fields.lot.trim(), ingredients: fields.ingredients.trim(), allergens: fields.allergenes.trim(), custom_lines: fields.lignes.trim(), shelf_life_days: isMiseEnPlaceCategory(category) ? shelfLifeDays : null };
+  const payload = { category: category.trim(), name: fields.nom.trim(), production_date: fields.production, dlc: fields.dlc, lot: fields.lot.trim(), ingredients: fields.ingredients.trim(), allergens: fields.allergenes.trim(), custom_lines: fields.lignes.trim(), shelf_life_days: isMiseEnPlaceCategory(category) ? shelfLifeDays : null, ...(photo !== undefined ? { photo } : {}) };
   const query = id
     ? supabase.from("label_products").update(payload).eq("id", id).eq("pdv_id", pdvId)
     : supabase.from("label_products").insert({ ...payload, pdv_id: pdvId });
-  const { data, error } = await query.select("id,pdv_id,name,production_date,dlc,lot,ingredients,allergens,custom_lines,category,shelf_life_days").single();
+  const { data, error } = await query.select("id,pdv_id,name,production_date,dlc,lot,ingredients,allergens,custom_lines,category,shelf_life_days,photo").single();
   if (error) throw error;
   return data;
 }
@@ -70,4 +71,15 @@ export async function addLabelCategory(pdvId: string, name: string): Promise<Lab
   const { data, error } = await supabase.from("label_categories").insert({ pdv_id: pdvId, name: trimmed }).select("id,pdv_id,name").single();
   if (error) throw error;
   return data;
+}
+
+/** Shrinks a chosen photo to a small JPEG thumbnail stored with the label product. */
+export async function labelProductPhoto(file: File, size = 320): Promise<string> {
+  if (!file.type.startsWith("image/")) throw new Error("Choisissez une image.");
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, size / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale); canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.8);
 }

@@ -1,0 +1,1 @@
+ALTER TABLE public.label_products ADD COLUMN IF NOT EXISTS photo text CHECK (photo IS NULL OR length(photo) <= 400000);

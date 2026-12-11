@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, cleanup } from "@testing-library/react";
+import { within, fireEvent, render, screen, waitFor, cleanup } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ print: vi.fn().mockResolvedValue(undefined), connect: vi.fn().mockResolvedValue(["Datamax-O'Neil I-4208"]), get: vi.fn(), rows: vi.fn(), loadCategories: vi.fn().mockResolvedValue([{ id: "cat1", pdv_id: "pdv-test", name: "Tartes" }]), addCategory: vi.fn(), loadProducts: vi.fn().mockResolvedValue([]), saveProduct: vi.fn(), deleteProduct: vi.fn().mockResolvedValue(undefined), operators: ["ElMahdi Khadri", "Amina Berrada"], android: false }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ pdvId: "pdv-test", user: { id: "user-test", email: "khadri1982@gmail.com" }, hasAdminRole: true, can: () => true }) }));
@@ -18,6 +18,8 @@ beforeAll(() => {
   HTMLElement.prototype.releasePointerCapture = vi.fn();
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); mocks.android = false; });
+const productButtons = () => within(screen.getByRole("group", { name: "Produit" })).queryAllByRole("button").map(b => b.textContent);
+const pick = async (name: string) => fireEvent.click(await within(screen.getByRole("group", { name: "Produit" })).findByRole("button", { name }));
 function choose(label: string, option: string) {
   fireEvent.keyDown(screen.getByLabelText(label), { key: "ArrowDown" });
   fireEvent.click(screen.getByRole("option", { name: option }));
@@ -31,10 +33,10 @@ describe("Formulaire étiquettes", () => {
     fireEvent.click(screen.getByRole("button", { name: "Nouveau produit d’étiquette" }));
     for (const [label, value] of [["Nom", "Gâteau"], ["Date de production", "2026-12-01"], ["DLC", "2026-12-03"], ["Lot", "G01"], ["Ingrédients (facultatif)", "Farine, œufs"], ["Allergènes validés (facultatif)", "Gluten, œufs"], ["Écritures libres (facultatif)", "À conserver au froid"]]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer ce produit d’étiquette" }));
-    await waitFor(() => expect(mocks.saveProduct).toHaveBeenCalledWith("pdv-test", { nom: "Gâteau", production: "2026-12-01", dlc: "2026-12-03", lot: "G01", ingredients: "Farine, œufs", allergenes: "Gluten, œufs", lignes: "À conserver au froid" }, undefined, "Tartes", null));
-    await waitFor(() => expect(screen.getByLabelText("Produit")).toHaveTextContent("Gâteau — Étiquette enregistrée"));
+    await waitFor(() => expect(mocks.saveProduct).toHaveBeenCalledWith("pdv-test", { nom: "Gâteau", production: "2026-12-01", dlc: "2026-12-03", lot: "G01", ingredients: "Farine, œufs", allergenes: "Gluten, œufs", lignes: "À conserver au froid" }, undefined, "Tartes", null, null));
+    await waitFor(() => expect(within(screen.getByRole("group", { name: "Produit" })).getByRole("button", { name: "Gâteau" })).toHaveAttribute("aria-pressed", "true"));
     fireEvent.click(screen.getByRole("button", { name: "Nouveau produit d’étiquette" }));
-    choose("Produit", "Gâteau — Étiquette enregistrée");
+    await pick("Gâteau");
     expect(screen.getByLabelText("Allergènes validés (facultatif)")).toHaveValue("Gluten, œufs");
     expect(screen.getByLabelText("Lot")).toHaveValue("G01");
     expect(screen.getByLabelText("DLC")).toHaveValue("2026-12-03");
@@ -57,7 +59,7 @@ describe("Formulaire étiquettes", () => {
     expect(preview).toContain("G01");
     mocks.saveProduct.mockResolvedValue({ ...row, ingredients: "", allergens: "", custom_lines: "" });
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer ce produit d’étiquette" }));
-    await waitFor(() => expect(mocks.saveProduct).toHaveBeenLastCalledWith("pdv-test", expect.objectContaining({ ingredients: "", allergenes: "", lignes: "", lot: "G01" }), "saved1", "Tartes", null));
+    await waitFor(() => expect(mocks.saveProduct).toHaveBeenLastCalledWith("pdv-test", expect.objectContaining({ ingredients: "", allergenes: "", lignes: "", lot: "G01" }), "saved1", "Tartes", null, null));
     fireEvent.click(screen.getByRole("button", { name: "Actualiser les imprimantes" }));
     await waitFor(() => expect(screen.getByLabelText("Imprimante Windows")).toHaveTextContent("I-4208"));
     fireEvent.click(screen.getByRole("button", { name: "Tester l’impression" }));
@@ -69,10 +71,8 @@ describe("Formulaire étiquettes", () => {
     await waitFor(() => expect(mocks.loadProducts).toHaveBeenCalledWith("pdv-test"));
     fireEvent.click(screen.getByRole("button", { name: "Actualiser les imprimantes" }));
     await waitFor(() => expect(screen.getByLabelText("Imprimante Windows")).toHaveTextContent("I-4208"));
-    fireEvent.keyDown(screen.getByLabelText("Produit"), { key: "ArrowDown" });
-    const options = await screen.findAllByRole("option");
-    expect(options.map(option => option.textContent)).toEqual(["Crêpe — Étiquette enregistrée"]);
-    fireEvent.click(screen.getByRole("option", { name: "Crêpe — Étiquette enregistrée" }));
+    await pick("Crêpe");
+    expect(productButtons()).toEqual(["Crêpe"]);
     expect(screen.getByLabelText("Nom")).toHaveValue("Crêpe");
     expect(screen.getByLabelText("Ingrédients (facultatif)")).toHaveValue("Farine");
     expect(screen.getByLabelText("Allergènes validés (facultatif)")).toHaveValue("Gluten");
@@ -86,13 +86,13 @@ describe("Formulaire étiquettes", () => {
     mocks.loadProducts.mockResolvedValue([{ id: "saved3", pdv_id: "pdv-test", name: "Gaufre", production_date: "2026-12-09", dlc: "2026-12-10", lot: "G09", ingredients: "", allergens: "", custom_lines: "" }]);
     render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />); fireEvent.click(screen.getByRole("button", { name: "Paramètres" }));
     await waitFor(() => expect(mocks.loadProducts).toHaveBeenCalledWith("pdv-test"));
-    choose("Produit", "Gaufre — Étiquette enregistrée");
+    await pick("Gaufre");
     fireEvent.click(screen.getByRole("button", { name: "Supprimer ce produit d’étiquette" }));
     expect(screen.getByRole("alertdialog")).toHaveTextContent("Sa recette, son stock et ses autres données ne seront pas modifiés");
     fireEvent.click(screen.getByRole("button", { name: "Supprimer définitivement" }));
     await waitFor(() => expect(mocks.deleteProduct).toHaveBeenCalledWith("pdv-test", "saved3"));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
-    expect(screen.getByLabelText("Produit")).toHaveTextContent("Sélectionner un produit enregistré");
+    expect(within(screen.getByRole("group", { name: "Produit" })).queryAllByRole("button", { pressed: true })).toHaveLength(0);
     expect(mocks.rows).not.toHaveBeenCalled();
     expect(mocks.saveProduct).not.toHaveBeenCalled();
   });
@@ -100,7 +100,7 @@ describe("Formulaire étiquettes", () => {
     mocks.loadProducts.mockResolvedValue([{ id: "saved4", pdv_id: "pdv-test", name: "Crêpe", production_date: "2026-12-09", dlc: "2026-12-10", lot: "C09", ingredients: "", allergens: "", custom_lines: "" }]);
     render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />); fireEvent.click(screen.getByRole("button", { name: "Paramètres" }));
     await waitFor(() => expect(mocks.loadProducts).toHaveBeenCalledWith("pdv-test"));
-    choose("Produit", "Crêpe — Étiquette enregistrée");
+    await pick("Crêpe");
     choose("Collaborateur du PDV", "ElMahdi Khadri");
     const code = labelTraceCode("ElMahdi Khadri");
     expect(screen.getByText(`Code sur l’étiquette : ${code}`)).toBeInTheDocument();
@@ -119,11 +119,9 @@ describe("Classement des produits d’étiquette", () => {
     mocks.loadCategories.mockResolvedValue([{ id: "t", pdv_id: "pdv-test", name: "Tartes" }, { id: "g", pdv_id: "pdv-test", name: "Glaces" }]);
     mocks.addCategory.mockResolvedValue({ id: "m", pdv_id: "pdv-test", name: "Macarons" });
     render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />); fireEvent.click(screen.getByRole("button", { name: "Paramètres" }));
-    await waitFor(() => expect(screen.getByLabelText("Produit")).not.toBeDisabled());
-    choose("Catégorie des produits", "Tartes");
-    fireEvent.keyDown(screen.getByLabelText("Produit"), { key: "ArrowDown" });
-    expect(screen.getAllByRole("option").map(row => row.textContent)).toEqual(["Citron — Étiquette enregistrée"]);
-    fireEvent.click(screen.getByRole("option", { name: "Citron — Étiquette enregistrée" }));
+    await pick("Citron");
+    fireEvent.click(within(screen.getByRole("group", { name: "Catégorie des produits" })).getByRole("button", { name: "Tartes" }));
+    expect(productButtons()).toEqual(["Citron"]);
     expect(screen.getByLabelText("Catégorie du produit (non imprimée)")).toHaveTextContent("Tartes");
     expect(screen.getByTitle("Aperçu de l’étiquette").getAttribute("srcdoc")).not.toContain("Tartes");
     fireEvent.change(screen.getByLabelText("Nouvelle catégorie"), { target: { value: "Macarons" } });
@@ -133,11 +131,11 @@ describe("Classement des produits d’étiquette", () => {
     choose("Catégorie du produit (non imprimée)", "Macarons");
     mocks.saveProduct.mockResolvedValue({ ...base, id: "tarte", name: "Citron", category: "Macarons" });
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer ce produit d’étiquette" }));
-    await waitFor(() => expect(mocks.saveProduct).toHaveBeenCalledWith("pdv-test", expect.objectContaining({ nom: "Citron" }), "tarte", "Macarons", null));
-    await waitFor(() => expect(screen.getByLabelText("Catégorie des produits")).toHaveTextContent("Toutes les catégories"));
-    choose("Catégorie des produits", "Glaces");
+    await waitFor(() => expect(mocks.saveProduct).toHaveBeenCalledWith("pdv-test", expect.objectContaining({ nom: "Citron" }), "tarte", "Macarons", null, null));
+    await waitFor(() => expect(within(screen.getByRole("group", { name: "Catégorie des produits" })).getByRole("button", { name: "Toutes" })).toHaveAttribute("aria-pressed", "true"));
+    fireEvent.click(within(screen.getByRole("group", { name: "Catégorie des produits" })).getByRole("button", { name: "Glaces" }));
     expect(screen.getByLabelText("Nom")).toHaveValue("");
-    choose("Produit", "Vanille — Étiquette enregistrée");
+    await pick("Vanille");
     fireEvent.click(screen.getByRole("button", { name: "Actualiser les imprimantes" }));
     await waitFor(() => expect(screen.getByLabelText("Imprimante Windows")).toHaveTextContent("I-4208"));
     fireEvent.click(screen.getByRole("button", { name: "Imprimer les étiquettes" }));

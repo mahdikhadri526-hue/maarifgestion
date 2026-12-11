@@ -1266,6 +1266,7 @@ export type Database = {
           lot: string
           name: string
           pdv_id: string
+          photo: string | null
           production_date: string
           shelf_life_days: number | null
           updated_at: string
@@ -1282,6 +1283,7 @@ export type Database = {
           lot: string
           name: string
           pdv_id: string
+          photo?: string | null
           production_date: string
           shelf_life_days?: number | null
           updated_at?: string
@@ -1297,6 +1299,7 @@ export type Database = {
           lot?: string
           name?: string
           pdv_id?: string
+          photo?: string | null
           production_date?: string
           shelf_life_days?: number | null
           updated_at?: string
