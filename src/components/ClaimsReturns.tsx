@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -46,6 +46,17 @@ export function ClaimsReturns() {
   const [saving, setSaving] = useState(false);
   const managerOptions = useManagers();
   const isClaim = kind === "reclamation";
+
+  // Filtre par date : un jour, un mois, ou tout l'historique.
+  const [dateMode, setDateMode] = useState<"all" | "day" | "month">("all");
+  const [day, setDay] = useState(todayISO());
+  const [month, setMonth] = useState(todayISO().slice(0, 7));
+
+  const visibleRows = useMemo(() => {
+    if (dateMode === "day") return rows.filter((r) => (r.entryDate ?? "").slice(0, 10) === day);
+    if (dateMode === "month") return rows.filter((r) => (r.entryDate ?? "").slice(0, 7) === month);
+    return rows;
+  }, [rows, dateMode, day, month]);
 
   const load = useCallback(async () => {
     try {
@@ -101,7 +112,7 @@ export function ClaimsReturns() {
       filename: `${isClaim ? "reclamations" : "retours"}-${todayISO()}`,
       title: isClaim ? "Registre des réclamations" : "Registre des retours",
       subtitle: formatDateFR(todayISO()),
-      meta: [`Nombre de fiches : ${rows.length}`],
+      meta: [`Nombre de fiches : ${visibleRows.length}`],
       sections: [
         {
           title: isClaim ? "Réclamations" : "Retours",
@@ -123,7 +134,7 @@ export function ClaimsReturns() {
                 { header: "Description", dataKey: "description" },
                 { header: "Action corrective", dataKey: "action" },
               ],
-          rows: rows.map((r) => ({
+          rows: visibleRows.map((r) => ({
             date: formatDateFR(r.entryDate),
             time: r.entryTime ?? "",
             manager: r.manager ?? "",
@@ -155,6 +166,40 @@ export function ClaimsReturns() {
         <Button variant="outline" size="sm" onClick={handlePrint}>
           <Printer className="h-4 w-4 mr-1" /> Imprimer
         </Button>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 px-4 py-2 border-b bg-muted/20">
+        <span className="text-xs font-medium text-muted-foreground">Filtrer par date</span>
+        <Button size="sm" variant={dateMode === "day" ? "default" : "outline"} onClick={() => setDateMode("day")}>
+          Jour
+        </Button>
+        <Button size="sm" variant={dateMode === "month" ? "default" : "outline"} onClick={() => setDateMode("month")}>
+          Mois
+        </Button>
+        <Button size="sm" variant={dateMode === "all" ? "default" : "outline"} onClick={() => setDateMode("all")}>
+          Tous
+        </Button>
+        {dateMode === "day" && (
+          <Input
+            type="date"
+            value={day}
+            onChange={(e) => setDay(e.target.value)}
+            className="h-8 w-full sm:w-44"
+            aria-label="Jour à afficher"
+          />
+        )}
+        {dateMode === "month" && (
+          <Input
+            type="month"
+            value={month}
+            onChange={(e) => setMonth(e.target.value)}
+            className="h-8 w-full sm:w-44"
+            aria-label="Mois à afficher"
+          />
+        )}
+        <span className="ml-auto text-xs text-muted-foreground">
+          {visibleRows.length} fiche{visibleRows.length > 1 ? "s" : ""}
+        </span>
       </div>
 
       <form onSubmit={submit} className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 border-b">
@@ -262,14 +307,14 @@ export function ClaimsReturns() {
             </tr>
           </thead>
           <tbody>
-            {rows.length === 0 && (
+            {visibleRows.length === 0 && (
               <tr>
                 <td colSpan={isClaim ? 8 : 6} className="border p-4 text-center text-muted-foreground">
-                  Aucune fiche enregistrée
+                  {dateMode === "all" ? "Aucune fiche enregistrée" : "Aucune fiche pour ce filtre"}
                 </td>
               </tr>
             )}
-            {rows.map((r) => (
+            {visibleRows.map((r) => (
               <tr key={r.id}>
                 <td className="border p-2 whitespace-nowrap">{formatDateFR(r.entryDate)}</td>
                 <td className="border p-2 text-center">{r.entryTime ?? "—"}</td>
