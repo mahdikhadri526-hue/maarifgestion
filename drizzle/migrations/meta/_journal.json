@@ -547,6 +547,13 @@
       "when": 1797032018744,
       "tag": "0077_label_product_photo",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1797118353681,
+      "tag": "0078_open_pdv_handover_creation",
+      "breakpoints": true
     }
   ]
 }

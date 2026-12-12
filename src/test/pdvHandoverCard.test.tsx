@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { PdvHandoverCard } from "@/components/PdvHandoverCard";
 import type { PdvHandover } from "@/lib/pdvHandovers";
 
@@ -23,23 +23,38 @@ const row = (id: string, occurredAt: string, message: string): PdvHandover => ({
   created_at: occurredAt,
 });
 
+const auth = vi.hoisted(() => ({ role: "manager" as string | null }));
+const roster = vi.hoisted(() => ({ managers: ["Manager A", "Manager B"] as string[] }));
+
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({
     pdvId: "pdv-1",
     pdv: { name: "Maarif" },
     user: { id: "user-1" },
-    role: "manager",
+    role: auth.role,
     hasAdminRole: false,
     isRegionalAdmin: false,
   }),
 }));
 
-vi.mock("@/lib/roster", () => ({ useManagers: () => ["Manager A", "Manager B"] }));
+vi.mock("@/lib/roster", () => ({ useManagers: () => roster.managers }));
 
 const loadPdvHandovers = vi.fn();
+const saveWrittenPdvHandover = vi.fn();
 vi.mock("@/lib/pdvHandovers", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/pdvHandovers")>();
-  return { ...actual, loadPdvHandovers: (pdvId: string) => loadPdvHandovers(pdvId), loadReadHandoverIds: async () => new Set<string>() };
+  return {
+    ...actual,
+    loadPdvHandovers: (pdvId: string) => loadPdvHandovers(pdvId),
+    loadReadHandoverIds: async () => new Set<string>(),
+    saveWrittenPdvHandover: (input: unknown) => saveWrittenPdvHandover(input),
+  };
+});
+
+afterEach(() => {
+  auth.role = "manager";
+  roster.managers = ["Manager A", "Manager B"];
+  vi.clearAllMocks();
 });
 
 describe("Carte Passation du PDV", () => {
@@ -78,5 +93,30 @@ describe("Carte Passation du PDV", () => {
     expect(await screen.findByText("Aucune passation aujourd’hui ni hier.")).toBeInTheDocument();
     expect(screen.queryByText("Consigne ancienne")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Afficher plus/i })).toHaveTextContent("Afficher plus (2)");
+  });
+
+  it("affiche le bouton « Nouvelle passation » pour un compte non manager", async () => {
+    auth.role = "operator";
+    loadPdvHandovers.mockResolvedValue([row("a", at(0), "Consigne du jour")]);
+    render(<PdvHandoverCard />);
+
+    expect(await screen.findByRole("button", { name: /Nouvelle passation/i })).toBeInTheDocument();
+  });
+
+  it("enregistre une passation écrite avec un nom écrit à la main quand la liste du PDV est vide", async () => {
+    auth.role = "operator";
+    roster.managers = [];
+    loadPdvHandovers.mockResolvedValue([]);
+    saveWrittenPdvHandover.mockResolvedValue(row("n", at(0), "Consigne saisie"));
+    render(<PdvHandoverCard />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Nouvelle passation/i }));
+    fireEvent.change(screen.getByLabelText("Manager *"), { target: { value: "Salah" } });
+    fireEvent.change(screen.getByLabelText("Consignes et informations à transmettre *"), { target: { value: "Consigne saisie" } });
+    fireEvent.click(screen.getByRole("button", { name: /Enregistrer la passation/i }));
+
+    await waitFor(() => expect(saveWrittenPdvHandover).toHaveBeenCalledWith(
+      expect.objectContaining({ pdvId: "pdv-1", managerName: "Salah", message: "Consigne saisie" }),
+    ));
   });
 });

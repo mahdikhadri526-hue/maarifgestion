@@ -23,7 +23,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 
 const dateTimeFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" });
@@ -64,9 +63,10 @@ function HandoverAudio({ handover }: { handover: PdvHandover }) {
 }
 
 export function PdvHandoverCard() {
-  const { pdvId, pdv, user, role, hasAdminRole, isRegionalAdmin } = useAuth();
+  const { pdvId, pdv, user } = useAuth();
   const managers = useManagers();
-  const canCreate = role === "manager" || hasAdminRole || isRegionalAdmin;
+  // Tout compte rattaché au PDV peut consigner une passation ; la base vérifie l'accès au PDV.
+  const canCreate = Boolean(user);
   const [handovers, setHandovers] = useState<PdvHandover[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -241,13 +241,18 @@ export function PdvHandoverCard() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="handover-manager">Manager *</Label>
-                <Select value={managerName} onValueChange={setManagerName}>
-                  <SelectTrigger id="handover-manager"><SelectValue placeholder="Choisir dans la liste du PDV" /></SelectTrigger>
-                  <SelectContent>
-                    {managers.map((manager) => <SelectItem key={manager} value={manager}>{manager}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-                {managers.length === 0 && <p className="text-xs text-destructive">Aucun manager n’est enregistré dans la liste de ce PDV.</p>}
+                <Input
+                  id="handover-manager"
+                  list="handover-manager-list"
+                  value={managerName}
+                  onChange={(event) => setManagerName(event.target.value)}
+                  placeholder="Choisir dans la liste du PDV ou écrire le nom"
+                  autoComplete="off"
+                />
+                <datalist id="handover-manager-list">
+                  {managers.map((manager) => <option key={manager} value={manager} />)}
+                </datalist>
+                {managers.length === 0 && <p className="text-xs text-muted-foreground">Aucun nom dans la liste de ce PDV : écrivez le nom du manager.</p>}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="handover-time">Date et heure *</Label>
@@ -278,7 +283,7 @@ export function PdvHandoverCard() {
             )}
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button type="button" variant="outline" onClick={closeForm} disabled={saving}>Annuler</Button>
-              <Button type="button" onClick={() => void save()} disabled={saving || recording || managers.length === 0}>
+              <Button type="button" onClick={() => void save()} disabled={saving || recording}>
                 {saving ? <Loader2 className="animate-spin" /> : kind === "written" ? <FileText /> : <Mic />}Enregistrer la passation
               </Button>
             </div>
