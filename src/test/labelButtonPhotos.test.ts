@@ -1,0 +1,17 @@
+import { describe, expect, it } from "vitest";
+import { labelButtonPhoto } from "@/lib/labelButtonPhotos";
+
+describe("Photos des boutons d’étiquettes", () => {
+  it.each(["BISCUIT", "BROWNIE", "CAFÉ LIÉGOIS", "L'BASTA", "MACARON CAFE", "MACARON CARAMEL", "MACARON CHOCOLAT", "MACARON CITRON", "MACARON MANGUE", "MACARON PISTACHE", "NÉSTLÉ CARAMEL", "NUTELLA", "PECHE CONSERVE", "SIROP CARAMEL", "SIROP CHOCOLAT"])("complète la photo de %s", name => {
+    expect(labelButtonPhoto({ name, photo: null })).toMatch(/\.jpg$/);
+  });
+  it("conserve une photo personnelle à la place de l’illustration", () => {
+    expect(labelButtonPhoto({ name: "BROWNIE", photo: "data:image/jpeg;base64,personal" })).toBe("data:image/jpeg;base64,personal");
+  });
+  it("permet de retirer l’illustration sans la réafficher", () => {
+    expect(labelButtonPhoto({ name: "BROWNIE", photo: "" })).toBe("");
+  });
+  it("ne devine pas de photo pour un nouveau produit inconnu", () => {
+    expect(labelButtonPhoto({ name: "Produit personnel" })).toBeNull();
+  });
+});

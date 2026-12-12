@@ -16,3 +16,5 @@
 - Label categories are PDV-scoped organization metadata with the same read/create guards as label products; enforce category membership per PDV and never pass categories into printed LabelFields.
 - Mise en place label products may store shelf_life_days; DLC = production + days, computed client-side into the existing DLC field so the DLC line keeps its layout/styles.
 - Mise en place labels print « Préparation », collaborator name and preparation time as extra transient lines (inserted after production in older templates), each positionable/stylable by stable ID.
+
+- Label button illustrations are name-matched CDN assets via labelButtonPhoto; personal photos take priority and an empty photo explicitly hides the default, without modifying printing or product records on load.
