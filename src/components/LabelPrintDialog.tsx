@@ -297,15 +297,17 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
           {!!printItems.length && <p role="status" className="text-xs text-muted-foreground">{printItems.length} produit{printItems.length > 1 ? "s" : ""} sélectionné{printItems.length > 1 ? "s" : ""} — {selectedQuantityTotal} étiquette{selectedQuantityTotal > 1 ? "s" : ""}</p>}
           {!catalogLoading && !savedProducts.some(product => categoryFilter === "all" || (product.category || "Tartes") === categoryFilter) && <p className="text-sm text-muted-foreground">Aucun produit enregistré</p>}
           {productId === "new" && <p className="text-sm text-muted-foreground">Nouveau produit en cours (à compléter dans Paramètres).</p>}
-          {canManage && <Button variant="outline" size="sm" onClick={newProduct} disabled={busy}><Plus className="h-4 w-4 mr-1" /> Nouveau produit d’étiquette</Button>}
         </div>
-        <div className="space-y-1"><Label htmlFor="label-collaborator">Collaborateur du PDV</Label><Select value={collaborator} onValueChange={setCollaborator} disabled={busy}><SelectTrigger id="label-collaborator"><SelectValue placeholder="Sélectionner un collaborateur" /></SelectTrigger><SelectContent>{operators.map(name => <SelectItem key={name} value={name}>{name}</SelectItem>)}{!operators.length && <SelectItem value="no-operator" disabled>Aucun collaborateur enregistré</SelectItem>}</SelectContent></Select><p className="text-xs text-muted-foreground">{collaborator ? `Code sur l’étiquette : ${printableFields.tracabilite}` : "Après choix, la date du jour et les initiales seront affichées : JJMM/INITIALES."}</p></div>
+        <div className="space-y-2 rounded-md border-2 border-primary/40 bg-primary/10 p-3"><Label htmlFor="label-collaborator" className="text-base font-semibold text-primary">Collaborateur du PDV</Label><Select value={collaborator} onValueChange={setCollaborator} disabled={busy}><SelectTrigger id="label-collaborator" className="border-primary/50 bg-background text-base"><SelectValue placeholder="Sélectionner un collaborateur" /></SelectTrigger><SelectContent>{operators.map(name => <SelectItem key={name} value={name}>{name}</SelectItem>)}{!operators.length && <SelectItem value="no-operator" disabled>Aucun collaborateur enregistré</SelectItem>}</SelectContent></Select><p className="text-xs text-foreground">{collaborator ? `Code sur l’étiquette : ${printableFields.tracabilite}` : "Après choix, la date du jour et les initiales seront affichées : JJMM/INITIALES."}</p></div>
       </div>
       {loading && <div className="flex gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Chargement des informations…</div>}
       {loadError && <p role="alert" className="text-sm text-destructive">{loadError}</p>}
       {catalogError && <p role="alert" className="text-sm text-destructive">{catalogError}</p>}
       {!showSettings && productId && <LabelPreview layout={layout} fields={printableFields} template={htmlTemplate} />}
-      <Button type="button" variant="outline" className="self-start" aria-expanded={showSettings} onClick={() => setShowSettings(v => !v)}><Settings className="h-4 w-4 mr-2" />{showSettings ? "Masquer les paramètres" : "Paramètres"}</Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" variant="outline" aria-expanded={showSettings} onClick={() => setShowSettings(v => !v)}><Settings className="h-4 w-4 mr-2" />{showSettings ? "Masquer les paramètres" : "Paramètres"}</Button>
+        {canManage && <Button type="button" variant="outline" onClick={newProduct} disabled={busy}><Plus className="h-4 w-4 mr-1" /> Nouveau produit d’étiquette</Button>}
+      </div>
       {showSettings && <div className="space-y-4 rounded-md border p-3">
       <div className="flex flex-wrap items-center gap-2">
         <span role="status" className={connected ? "text-success text-sm" : "text-muted-foreground text-sm"}>{connected ? (android ? "PC Windows connecté" : "QZ Tray connecté") : connecting ? "Connexion automatique au PC…" : "QZ Tray déconnecté"}</span>
