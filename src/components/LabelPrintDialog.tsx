@@ -55,7 +55,6 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   const [fields, setFields] = useState<LabelFields>(emptyFields);
   const [entries, setEntries] = useState<AutocontrolEntry[]>([]);
   const [entryId, setEntryId] = useState("none");
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [printers, setPrinters] = useState<string[]>([]);
   const [printer, setPrinter] = useState("");
@@ -80,7 +79,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
 
   useEffect(() => {
     generation.current += 1;
-    setProductId(""); setFields(emptyFields()); setEntries([]); setEntryId("none"); setSelectedIds([]); setQuantities({}); setLoadError(""); setLoading(false); setConfirmDelete(false); setCollaborator(""); setPrepTime(format(new Date(), "HH:mm")); setCategoryFilter("all"); setProductCategory("Tartes"); setNewCategoryName(""); setShelfLife(""); setPhoto(null);
+    setProductId(""); setFields(emptyFields()); setEntries([]); setEntryId("none"); setQuantities({}); setLoadError(""); setLoading(false); setConfirmDelete(false); setCollaborator(""); setPrepTime(format(new Date(), "HH:mm")); setCategoryFilter("all"); setProductCategory("Tartes"); setNewCategoryName(""); setShelfLife(""); setPhoto(null);
     if (!open) return;
     const timer = window.setInterval(() => setConnected(isQzConnected()), 1000);
     return () => window.clearInterval(timer);
@@ -132,8 +131,6 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
     const current = ++generation.current;
     const saved = savedProducts.find(row => `label:${row.id}` === id);
     if (saved) {
-      setSelectedIds(previous => previous.includes(saved.id) ? previous.filter(selectedId => selectedId !== saved.id) : [...previous, saved.id]);
-      setQuantities(previous => previous[saved.id] ? previous : { ...previous, [saved.id]: "1" });
       setProductId(id); setProductCategory(saved.category || "Tartes"); setShelfLife(saved.shelf_life_days == null ? "" : String(saved.shelf_life_days)); setPhoto(saved.photo ?? null); setFields(labelProductFields(saved)); setEntryId("none"); setEntries([]); setLoadError(""); setLoading(false);
       return;
     }
@@ -172,8 +169,6 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
     try {
       const row = await saveLabelProduct(pdvId, fields, productId.startsWith("label:") ? productId.slice(6) : undefined, productCategory, shelfLifeNumber, photo);
       setSavedProducts(previous => [...previous.filter(product => product.id !== row.id), row].sort((a, b) => a.name.localeCompare(b.name, "fr")));
-      setSelectedIds(previous => previous.includes(row.id) ? previous : [...previous, row.id]);
-      setQuantities(previous => previous[row.id] ? previous : { ...previous, [row.id]: "1" });
       setCategoryFilter("all"); setProductCategory(row.category || productCategory);
       setProductId(`label:${row.id}`); setFields(labelProductFields(row));
       toast.success("Produit d’étiquette enregistré");
@@ -205,7 +200,6 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
     try {
       await deleteLabelProduct(pdvId, id);
       setSavedProducts(previous => previous.filter(product => product.id !== id));
-      setSelectedIds(previous => previous.filter(selectedId => selectedId !== id));
       setQuantities(previous => { const next = { ...previous }; delete next[id]; return next; });
       generation.current += 1;
       setProductId(""); setFields(emptyFields()); setEntryId("none"); setEntries([]); setLoadError(""); setLoading(false);
@@ -222,13 +216,13 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
     setFields(previous => ({ ...previous, ...(entry ? labelProduction(entry) : { production: format(new Date(), "yyyy-MM-dd"), dlc: "", lot: "" }) }));
   }
 
-  const printItems = savedProducts.filter(product => selectedIds.includes(product.id)).map(product => {
+  const printItems = savedProducts.filter(product => Number(quantities[product.id] ?? "0") > 0).map(product => {
     const active = productId === `label:${product.id}`;
     const category = active ? productCategory : (product.category || "Tartes");
     const base = active ? printableFields : labelProductFields(product);
     const traced = active || !collaborator ? base : { ...base, tracabilite: labelTraceCode(collaborator) };
     const itemFields = active || !isMiseEnPlaceCategory(category) ? traced : { ...traced, preparation: true, collaborateur: collaborator, heure: prepTime };
-    return { product, category, active, fields: itemFields, quantity: Number(quantities[product.id] ?? "1") };
+    return { product, category, active, fields: itemFields, quantity: Number(quantities[product.id] ?? "0") };
   });
   const selectedQuantityTotal = printItems.reduce((total, item) => total + (Number.isSafeInteger(item.quantity) && item.quantity > 0 ? item.quantity : 0), 0);
   const invalidPrintItem = printItems.find(item => validateLabel(item.fields, item.quantity));
@@ -276,7 +270,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
     if (days != null && Number.isInteger(days) && days >= 0) setFields(previous => ({ ...previous, dlc: dlcFromShelfLife(previous.production, days) || previous.dlc }));
   };
   const template = mode === "html" ? htmlTemplate : dplTemplate;
-  const activeQuantity = productId.startsWith("label:") ? Number(quantities[productId.slice(6)] ?? "1") : 1;
+  const activeQuantity = productId.startsWith("label:") ? Math.max(1, Number(quantities[productId.slice(6)] ?? "0")) : 1;
   const invalid = validateLabel(fields, activeQuantity);
   return <Dialog open={open} onOpenChange={busy ? undefined : onOpenChange}>
     <DialogContent aria-describedby={undefined} className="max-w-3xl max-h-[90dvh] overflow-y-auto">
@@ -284,9 +278,9 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
       <div className="rounded-md border p-3 space-y-3">
         <div className="space-y-1"><p className="text-sm font-medium">Catégorie</p><div className="flex flex-wrap gap-2" role="group" aria-label="Catégorie des produits">{[{ id: "all", name: "all" }, ...categories].map(row => <Button key={row.id} type="button" size="sm" variant={categoryFilter === row.name ? "default" : "outline"} aria-pressed={categoryFilter === row.name} disabled={busy || catalogLoading} onClick={() => { const value = row.name; setCategoryFilter(value); if (productId.startsWith("label:") && value !== "all" && savedProducts.find(p => `label:${p.id}` === productId)?.category !== value) { generation.current += 1; setProductId(""); setFields(emptyFields()); setEntries([]); setEntryId("none"); } }}>{row.name === "all" ? "Toutes" : row.name}</Button>)}</div></div>
         <div className="space-y-2">
-          <div><p className="text-sm font-medium">Produits à imprimer</p><p className="text-xs text-muted-foreground">Cliquez sur plusieurs produits et choisissez le nombre d’étiquettes de chacun.</p></div>
+          <div><p className="text-sm font-medium">Produits à imprimer</p><p className="text-xs text-muted-foreground">Renseignez les quantités des produits à imprimer ensemble. Laissez 0 pour les autres.</p></div>
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-2" role="group" aria-label="Produit">{savedProducts.filter(product => categoryFilter === "all" || (product.category || "Tartes") === categoryFilter).map(product => {
-            const selected = selectedIds.includes(product.id);
+            const selected = Number(quantities[product.id] ?? "0") > 0;
             const buttonPhoto = labelButtonPhoto(product);
             return <div key={product.id} className={`flex items-center sm:block overflow-hidden rounded-md border transition-colors ${selected ? "border-primary ring-2 ring-primary" : ""}`}>
               <button type="button" aria-pressed={selected} disabled={busy || catalogLoading} onClick={() => void selectProduct(`label:${product.id}`)} className="block w-16 shrink-0 sm:w-full disabled:opacity-50">
@@ -295,7 +289,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
               </button>
               <div className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2 sm:gap-1 sm:px-1.5 sm:py-1">
                 <span className="min-w-0 flex-1 break-words text-base font-semibold leading-snug sm:text-sm" title={product.name}>{product.name}</span>
-                <div className="w-14 shrink-0"><Label htmlFor={`label-quantity-${product.id}`} className="sr-only">Nombre d’étiquettes — {product.name}</Label><Input id={`label-quantity-${product.id}`} type="number" min="1" step="1" value={quantities[product.id] ?? "1"} onChange={event => setQuantities(previous => ({ ...previous, [product.id]: event.target.value }))} disabled={busy || catalogLoading} className="h-10 px-1 text-center text-base sm:h-7 sm:text-xs" /></div>
+                <div className="w-14 shrink-0"><Label htmlFor={`label-quantity-${product.id}`} className="sr-only">Nombre d’étiquettes — {product.name}</Label><Input id={`label-quantity-${product.id}`} type="number" min="0" step="1" value={quantities[product.id] ?? "0"} onChange={event => setQuantities(previous => ({ ...previous, [product.id]: event.target.value }))} disabled={busy || catalogLoading} className="h-10 px-1 text-center text-base sm:h-7 sm:text-xs" /></div>
               </div>
             </div>;
           })}</div>
