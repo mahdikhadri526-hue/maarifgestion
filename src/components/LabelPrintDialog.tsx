@@ -73,6 +73,8 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   const canReadProduction = can("view_autocontrol");
   const operators = useOperators();
   const [collaborator, setCollaborator] = useState("");
+  const hasCollaborator = !!collaborator.trim();
+  const collaboratorRequiredMessage = "Sélectionnez un collaborateur du PDV pour pouvoir imprimer.";
   const [prepTime, setPrepTime] = useState(() => format(new Date(), "HH:mm"));
   const baseFields: LabelFields = collaborator ? { ...fields, tracabilite: labelTraceCode(collaborator) } : fields;
   const printableFields: LabelFields = usesShelfLife ? { ...baseFields, preparation: true, collaborateur: collaborator, heure: prepTime } : baseFields;
@@ -117,6 +119,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   }, [open, user?.id, productCategory]);
 
   async function testPrint() {
+    if (!hasCollaborator) { toast.error("Impression refusée", { description: collaboratorRequiredMessage }); return; }
     setBusy(true);
     try {
       const sample = invalid ? { nom: fields.nom || "Test étiquette", production: format(new Date(), "yyyy-MM-dd"), dlc: format(new Date(), "yyyy-MM-dd"), lot: fields.lot || "TEST", ingredients: fields.ingredients, allergenes: fields.allergenes, lignes: fields.lignes, tracabilite: printableFields.tracabilite ?? "", ...(usesShelfLife ? { preparation: true, collaborateur: collaborator, heure: prepTime } : {}) } : printableFields;
@@ -242,6 +245,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   }
 
   async function print() {
+    if (!hasCollaborator) { toast.error("Impression refusée", { description: collaboratorRequiredMessage }); return; }
     setBusy(true);
     try {
       const loadedLayouts = new Map<string, LabelLayout>();
@@ -298,7 +302,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
           {!catalogLoading && !savedProducts.some(product => categoryFilter === "all" || (product.category || "Tartes") === categoryFilter) && <p className="text-sm text-muted-foreground">Aucun produit enregistré</p>}
           {productId === "new" && <p className="text-sm text-muted-foreground">Nouveau produit en cours (à compléter dans Paramètres).</p>}
         </div>
-        <div className="space-y-2 rounded-md border-2 border-primary/40 bg-primary/10 p-3"><Label htmlFor="label-collaborator" className="text-base font-semibold text-primary">Collaborateur du PDV</Label><Select value={collaborator} onValueChange={setCollaborator} disabled={busy}><SelectTrigger id="label-collaborator" className="border-primary/50 bg-background text-base"><SelectValue placeholder="Sélectionner un collaborateur" /></SelectTrigger><SelectContent>{operators.map(name => <SelectItem key={name} value={name}>{name}</SelectItem>)}{!operators.length && <SelectItem value="no-operator" disabled>Aucun collaborateur enregistré</SelectItem>}</SelectContent></Select><p className="text-xs text-foreground">{collaborator ? `Code sur l’étiquette : ${printableFields.tracabilite}` : "Après choix, la date du jour et les initiales seront affichées : JJMM/INITIALES."}</p></div>
+        <div className="space-y-2 rounded-md border-2 border-primary/40 bg-primary/10 p-3"><Label htmlFor="label-collaborator" className="text-base font-semibold text-primary">Collaborateur du PDV</Label><Select value={collaborator} onValueChange={setCollaborator} disabled={busy}><SelectTrigger id="label-collaborator" aria-required="true" className="border-primary/50 bg-background text-base"><SelectValue placeholder="Sélectionner un collaborateur" /></SelectTrigger><SelectContent>{operators.map(name => <SelectItem key={name} value={name}>{name}</SelectItem>)}{!operators.length && <SelectItem value="no-operator" disabled>Aucun collaborateur enregistré</SelectItem>}</SelectContent></Select><p className="text-xs text-foreground">{collaborator ? `Code sur l’étiquette : ${printableFields.tracabilite}` : collaboratorRequiredMessage}</p></div>
       </div>
       {loading && <div className="flex gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Chargement des informations…</div>}
       {loadError && <p role="alert" className="text-sm text-destructive">{loadError}</p>}
@@ -367,10 +371,10 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
         <Select value={mode} onValueChange={value => setMode(value as LabelMode)} disabled={busy}><SelectTrigger aria-label="Format d’impression"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="html">Pilote Windows — HTML</SelectItem><SelectItem value="dpl">Datamax — DPL</SelectItem></SelectContent></Select>
         <Label htmlFor="label-template">Modèle {mode.toUpperCase()}</Label><Textarea id="label-template" className="font-mono text-xs min-h-48" value={template} onChange={event => mode === "html" ? setHtmlTemplate(event.target.value) : setDplTemplate(event.target.value)} disabled={busy} />
       </div></details>
-      <LabelLayoutPanel layout={layout} onChange={setLayout} userId={user?.id} category={productCategory || undefined} fields={printableFields} template={htmlTemplate} mode={mode} busy={busy} canTest={connected && !!printer && !!template.trim()} onTest={testPrint} />
+      <LabelLayoutPanel layout={layout} onChange={setLayout} userId={user?.id} category={productCategory || undefined} fields={printableFields} template={htmlTemplate} mode={mode} busy={busy} canTest={hasCollaborator && connected && !!printer && !!template.trim()} onTest={testPrint} />
       </div>}
       {selectionError ? <p role="status" className="text-sm text-muted-foreground">{selectionError}</p> : productId && invalid && <p role="status" className="text-sm text-muted-foreground">{invalid}</p>}
-      <Button onClick={print} disabled={busy || loading || !!loadError || !connected || !printer || !printItems.length || !!selectionError || !template.trim()}><Printer className="h-4 w-4 mr-2" />{busy ? "Veuillez patienter…" : printItems.length > 1 ? `Imprimer la sélection (${selectedQuantityTotal})` : "Imprimer les étiquettes"}</Button>
+      <Button onClick={print} disabled={!hasCollaborator || busy || loading || !!loadError || !connected || !printer || !printItems.length || !!selectionError || !template.trim()}><Printer className="h-4 w-4 mr-2" />{busy ? "Veuillez patienter…" : printItems.length > 1 ? `Imprimer la sélection (${selectedQuantityTotal})` : "Imprimer les étiquettes"}</Button>
     </DialogContent>
   </Dialog>;
 }
