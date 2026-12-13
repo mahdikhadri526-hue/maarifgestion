@@ -15,7 +15,7 @@ import photo13 from "@/assets/label-products/sirop-chocolat-white.asset.json";
 import photo14 from "@/assets/label-products/lbasta-white.asset.json";
 
 import siropBlanc from "@/assets/label-products/sirop-blanc.asset.json";
-import cremeChantilly from "@/assets/label-products/creme-chantilly.asset.json";
+import cremeChantilly from "@/assets/label-products/creme-chantilly-2.asset.json";
 import confiture from "@/assets/label-products/confiture.asset.json";
 import miel from "@/assets/label-products/miel.asset.json";
 
