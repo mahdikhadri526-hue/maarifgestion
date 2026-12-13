@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { labelButtonPhoto } from "@/lib/labelButtonPhotos";
 
 describe("Photos des boutons d’étiquettes", () => {
-  it.each(["SIROP BLANC", "BISCUIT", "BROWNIE", "CAFÉ LIÉGOIS", "L'BASTA", "MACARON CAFE", "MACARON CARAMEL", "MACARON CHOCOLAT", "MACARON CITRON", "MACARON MANGUE", "MACARON PISTACHE", "NÉSTLÉ CARAMEL", "NUTELLA", "PECHE CONSERVE", "SIROP CARAMEL", "SIROP CHOCOLAT", "CREME CHANTILLY"])("complète la photo de %s", name => {
+  it.each(["SIROP BLANC", "BISCUIT", "BROWNIE", "CAFÉ LIÉGOIS", "L'BASTA", "MACARON CAFE", "MACARON CARAMEL", "MACARON CHOCOLAT", "MACARON CITRON", "MACARON MANGUE", "MACARON PISTACHE", "NÉSTLÉ CARAMEL", "NUTELLA", "PECHE CONSERVE", "SIROP CARAMEL", "SIROP CHOCOLAT", "CREME CHANTILLY", "CONFITURE", "MIEL"])("complète la photo de %s", name => {
     expect(labelButtonPhoto({ name, photo: null })).toMatch(/\.jpg$/);
   });
   it("conserve une photo personnelle à la place de l’illustration", () => {
