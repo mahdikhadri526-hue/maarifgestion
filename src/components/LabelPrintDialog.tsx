@@ -253,6 +253,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
         }
         await printQzLabel(printer, item.fields, item.quantity, mode === "html" ? htmlTemplate : dplTemplate, mode, itemLayout);
       }
+      setQuantities({});
       toast.success("Étiquettes envoyées à l’imprimante", { description: `${selectedQuantityTotal} étiquette${selectedQuantityTotal > 1 ? "s" : ""} — ${printItems.length} produit${printItems.length > 1 ? "s" : ""}` });
     } catch (error) {
       toast.error("Impression non envoyée", { description: error instanceof Error ? error.message : String(error) });

@@ -130,6 +130,30 @@ describe("Formulaire étiquettes", () => {
     fireEvent.click(screen.getByRole("button", { name: "Imprimer la sélection (5)" }));
     await waitFor(() => expect(mocks.print).toHaveBeenCalledTimes(2));
     expect(mocks.print.mock.calls.map(call => [call[1].nom, call[2]])).toEqual([["Crêpe", 2], ["Gaufre", 3]]);
+    await waitFor(() => expect(screen.getByLabelText("Nombre d’étiquettes — Crêpe")).toHaveValue(0));
+    expect(screen.getByLabelText("Nombre d’étiquettes — Gaufre")).toHaveValue(0);
+    expect(screen.getByLabelText("Nombre d’étiquettes — Biscuit")).toHaveValue(0);
+    expect(screen.queryByText("2 produits sélectionnés — 5 étiquettes")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Imprimer les étiquettes" })).toBeDisabled();
+  });
+  it("conserve les quantités pendant l’envoi et après un échec partiel sans renvoyer automatiquement", async () => {
+    const base = { pdv_id: "pdv-test", production_date: "2026-12-13", dlc: "2026-12-15", ingredients: "", allergens: "", custom_lines: "", lot: "L13" };
+    mocks.loadProducts.mockResolvedValue([{ ...base, id: "failure-crepe", name: "Crêpe" }, { ...base, id: "failure-gaufre", name: "Gaufre" }]);
+    let rejectLast!: (error: Error) => void;
+    mocks.print.mockResolvedValueOnce(undefined).mockImplementationOnce(() => new Promise<void>((_, reject) => { rejectLast = reject; }));
+    render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />);
+    await waitFor(() => expect(screen.getByLabelText("Nombre d’étiquettes — Crêpe")).toHaveValue(0));
+    fireEvent.change(screen.getByLabelText("Nombre d’étiquettes — Crêpe"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Nombre d’étiquettes — Gaufre"), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Imprimer la sélection (5)" }));
+    await waitFor(() => expect(mocks.print).toHaveBeenCalledTimes(2));
+    expect(screen.getByLabelText("Nombre d’étiquettes — Crêpe")).toHaveValue(2);
+    expect(screen.getByLabelText("Nombre d’étiquettes — Gaufre")).toHaveValue(3);
+    rejectLast(new Error("Imprimante indisponible"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Imprimer la sélection (5)" })).toBeEnabled());
+    expect(screen.getByLabelText("Nombre d’étiquettes — Crêpe")).toHaveValue(2);
+    expect(screen.getByLabelText("Nombre d’étiquettes — Gaufre")).toHaveValue(3);
+    expect(mocks.print).toHaveBeenCalledTimes(2);
   });
   it("laisse les produits utilisables pendant la connexion automatique", async () => {
     mocks.loadProducts.mockResolvedValue([{ id: "pending-connect", pdv_id: "pdv-test", name: "Crêpe", production_date: "2026-12-13", dlc: "2026-12-15", lot: "C13", ingredients: "", allergens: "", custom_lines: "" }]);
