@@ -1,22 +1,25 @@
-import photo0 from "@/assets/label-products/biscuit.asset.json";
-import photo1 from "@/assets/label-products/brownie.asset.json";
-import photo2 from "@/assets/label-products/cafe-liegeois.asset.json";
-import photo3 from "@/assets/label-products/macaron-cafe.asset.json";
-import photo4 from "@/assets/label-products/macaron-caramel.asset.json";
-import photo5 from "@/assets/label-products/macaron-chocolat.asset.json";
-import photo6 from "@/assets/label-products/macaron-citron.asset.json";
-import photo7 from "@/assets/label-products/macaron-mangue.asset.json";
-import photo8 from "@/assets/label-products/macaron-pistache.asset.json";
-import photo9 from "@/assets/label-products/nestle-caramel.asset.json";
-import photo10 from "@/assets/label-products/nutella.asset.json";
-import photo11 from "@/assets/label-products/peche-conserve.asset.json";
-import photo12 from "@/assets/label-products/sirop-caramel.asset.json";
-import photo13 from "@/assets/label-products/sirop-chocolat.asset.json";
-import photo14 from "@/assets/label-products/lbasta.asset.json";
+import photo0 from "@/assets/label-products/biscuit-personnel.asset.json";
+import photo1 from "@/assets/label-products/brownie-white.asset.json";
+import photo2 from "@/assets/label-products/cafe-liegeois-white.asset.json";
+import photo3 from "@/assets/label-products/macaron-cafe-white.asset.json";
+import photo4 from "@/assets/label-products/macaron-caramel-white.asset.json";
+import photo5 from "@/assets/label-products/macaron-chocolat-white.asset.json";
+import photo6 from "@/assets/label-products/macaron-citron-white.asset.json";
+import photo7 from "@/assets/label-products/macaron-mangue-white.asset.json";
+import photo8 from "@/assets/label-products/macaron-pistache-white.asset.json";
+import photo9 from "@/assets/label-products/nestle-caramel-white.asset.json";
+import photo10 from "@/assets/label-products/nutella-white.asset.json";
+import photo11 from "@/assets/label-products/peche-conserve-white.asset.json";
+import photo12 from "@/assets/label-products/sirop-caramel-white.asset.json";
+import photo13 from "@/assets/label-products/sirop-chocolat-white.asset.json";
+import photo14 from "@/assets/label-products/lbasta-white.asset.json";
+
+import siropBlanc from "@/assets/label-products/sirop-blanc.asset.json";
 
 const normalize = (name: string) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’]/g, "'").trim().toUpperCase();
 const photos: Record<string, string> = {
   "BISCUIT": photo0.url,
+  "SIROP BLANC": siropBlanc.url,
   "BROWNIE": photo1.url,
   "CAFE LIEGOIS": photo2.url,
   "MACARON CAFE": photo3.url,
