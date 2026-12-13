@@ -196,6 +196,12 @@ describe("Formulaire étiquettes", () => {
     await waitFor(() => expect(mocks.print).toHaveBeenCalledWith("Datamax-O'Neil I-4208", expect.objectContaining({ nom: "Crêpe", tracabilite: code }), 1, expect.any(String), "html", expect.any(Object)));
     expect(mocks.saveProduct).not.toHaveBeenCalled();
   });
+  it("ne propose la création d’un produit que dans les paramètres", async () => {
+    render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />);
+    expect(screen.queryByRole("button", { name: "Nouveau produit d’étiquette" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Paramètres" }));
+    expect(screen.getByRole("button", { name: "Nouveau produit d’étiquette" })).toBeInTheDocument();
+  });
 });
 describe("Classement des produits d’étiquette", () => {
   it("ajoute une catégorie, filtre les produits et conserve la catégorie hors de l’impression", async () => {

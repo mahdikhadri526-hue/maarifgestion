@@ -306,9 +306,9 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
       {!showSettings && productId && <LabelPreview layout={layout} fields={printableFields} template={htmlTemplate} />}
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" aria-expanded={showSettings} onClick={() => setShowSettings(v => !v)}><Settings className="h-4 w-4 mr-2" />{showSettings ? "Masquer les paramètres" : "Paramètres"}</Button>
-        {canManage && <Button type="button" variant="outline" onClick={newProduct} disabled={busy}><Plus className="h-4 w-4 mr-1" /> Nouveau produit d’étiquette</Button>}
       </div>
       {showSettings && <div className="space-y-4 rounded-md border p-3">
+      {canManage && <div className="flex flex-wrap items-center gap-2"><Button type="button" variant="outline" onClick={newProduct} disabled={busy}><Plus className="h-4 w-4 mr-1" /> Nouveau produit d’étiquette</Button><p className="text-xs text-muted-foreground">Créez un produit dans les paramètres, complétez ses textes puis enregistrez-le.</p></div>}
       <div className="flex flex-wrap items-center gap-2">
         <span role="status" className={connected ? "text-success text-sm" : "text-muted-foreground text-sm"}>{connected ? (android ? "PC Windows connecté" : "QZ Tray connecté") : connecting ? "Connexion automatique au PC…" : "QZ Tray déconnecté"}</span>
         <Button variant="outline" size="sm" onClick={() => void connect()} disabled={busy || connecting}><Cable className="h-4 w-4 mr-2" />{connected ? "Actualiser les imprimantes" : (android ? "Connecter au PC Windows" : "Connecter QZ Tray")}</Button>
