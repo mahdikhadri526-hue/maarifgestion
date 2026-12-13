@@ -23,7 +23,8 @@ import cakeMarbre from "@/assets/label-products/cake-marbre.asset.json";
 import jusCitron from "@/assets/label-products/jus-citron.asset.json";
 import jusOrange from "@/assets/label-products/jus-orange.asset.json";
 import fruitsMacedoine from "@/assets/label-products/fruits-macedoine.asset.json";
-import painSavoie from "@/assets/label-products/pain-savoie.asset.json";
+import painSavoie from "@/assets/label-products/pain-savoie-rectangle.asset.json";
+import jusCitronSec from "@/assets/label-products/jus-citron-sec.asset.json";
 import chocolatBlanc from "@/assets/label-products/chocolat-blanc.asset.json";
 
 const normalize = (name: string) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’]/g, "'").trim().toUpperCase();
@@ -50,6 +51,7 @@ const photos: Record<string, string> = {
   "CAKE CITRON": cakeCitron.url,
   "CAKE MARBRE": cakeMarbre.url,
   "JUS DE CITRON": jusCitron.url,
+  "JUS DE CITRON SEC": jusCitronSec.url,
   "JUS D'ORANGE": jusOrange.url,
   "FRUITS MACEDOINE": fruitsMacedoine.url,
   "PAIN DE SAVOIE": painSavoie.url,
