@@ -13,6 +13,12 @@ beforeEach(() => {
   mock.fetch.mockImplementation(async factory => { factory(); return [row]; });
 });
 describe("Produits d’étiquette par PDV", () => {
+  it.each(["PAIN DE SAVOIE", "CHOCOLAT BLANC"])("conserve sept jours de conservation pour %s", async name => {
+    const dlc = dlcFromShelfLife("2026-12-13", 7);
+    expect(dlc).toBe("2026-12-20");
+    await saveLabelProduct("pdv1", { ...fields, nom: name, production: "2026-12-13", dlc }, undefined, "MISE EN PLACE", 7);
+    expect(mock.insert).toHaveBeenCalledWith(expect.objectContaining({ name, dlc: "2026-12-20", shelf_life_days: 7, category: "MISE EN PLACE" }));
+  });
   it.each(["JUS DE CITRON", "JUS D’ORANGE", "FRUITS MACÉDOINE"])("conserve un jour de conservation pour %s", async name => {
     const production = "2026-12-13";
     const dlc = dlcFromShelfLife(production, 1);
