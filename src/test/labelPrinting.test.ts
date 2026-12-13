@@ -21,10 +21,18 @@ describe("Étiquettes de production", () => {
     const mise = { ...fields, preparation: true, collaborateur: "ElMahdi Khadri", heure: "15:30" };
     const html = renderLabelTemplate(defaultLabelTemplate, mise, "html", true);
     expect(html).toContain('<p data-label-line="dlc">DLC : 01.12.2026 à 15h30</p>');
-    expect(html).toContain("Heure de préparation : 15h30");
+    expect(html).not.toContain("Heure de préparation");
+    expect(html).not.toContain('data-label-line="heure"');
     const other = renderLabelTemplate(defaultLabelTemplate, { ...fields, heure: "15:30" }, "html");
     expect(other).toContain("DLC : 01.12.2026</p>");
     expect(other).not.toContain("à 15h30");
+  });
+  it("retire la ligne heure des anciens modèles Mise en place sans retirer la DLC", () => {
+    const template = defaultLabelTemplate.replace("<p>DLC", '<p style="font-size:12px">Heure de préparation : {{heure}}</p><p>DLC');
+    const html = renderLabelTemplate(template, { ...fields, preparation: true, heure: "15:30" }, "html", true);
+    expect(html).not.toContain("Heure de préparation");
+    expect(html).toContain("DLC : 01.12.2026 à 15h30");
+    expect(html).toContain("Lot : LOT30");
   });
   it("supprime les rubriques ingrédients et allergènes vides sans toucher aux autres textes", () => {
     const cleared = { ...fields, ingredients: "", allergenes: "", lignes: "Conserver au froid" };

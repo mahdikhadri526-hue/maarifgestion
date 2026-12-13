@@ -1,5 +1,6 @@
 - [x] Paquet serveur du 21/11/2026 : version publiée sans RH, récapitulatif intégral depuis le 30/10, recettes/liaisons/regroupements inclus ; 118 tests ciblés, imports et conflits testés sur PostgreSQL local, installateur et connexion du paquet vérifiés ; aucun accès/installation sur le serveur réel, simulation obligatoire fournie.
 # Roadmap
+- [x] Étiquettes Mise en place : ligne séparée Heure de préparation retirée des modèles HTML, heure après DLC et saisie conservées ; tests ciblés, sans publication.
 - [x] Étiquettes : Jus de citron sec ajouté à Mise en place (5 jours) et photo Pain de Savoie remplacée par un gâteau rectangulaire sur blanc ; 52 tests réussis, photos et durée vérifiées dans l’application avec un compte temporaire, accès retirés, non publié.
 - [x] Étiquettes : Pain de Savoie et Chocolat blanc ajoutés dans Mise en place du PDV Maarif avec conservation de 7 jours et photos sur blanc remplaçables ; 45 tests réussis, affichage vérifié avec compte temporaire, accès retirés, lots à renseigner, non publié.
 - [x] Étiquettes : Jus de citron, Jus d’orange et Fruits Macédoine ajoutés à Mise en place du PDV Maarif avec conservation de 1 jour et photos sur blanc remplaçables ; 41 tests réussis, affichage vérifié avec compte temporaire, accès retirés, lots à renseigner, non publié.

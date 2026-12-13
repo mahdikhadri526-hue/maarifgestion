@@ -86,8 +86,10 @@ export function renderLabelTemplate(template: string, fields: LabelFields, mode:
   const missing = (["nom", "production", "dlc", "lot"] as const).filter(key => !template.includes(`{{${key}}}`));
   if (missing.length) throw new Error(`Informations absentes du modèle : ${missing.join(", ")}.`);
   if (mode === "html") {
+    // Hide the standalone preparation-time line, including older saved templates; DLC keeps its time.
+    if (fields.preparation) template = template.replace(/<(h[1-6]|p)\b[^>]*>(?:(?!<\/(?:h[1-6]|p)>)[\s\S])*?\{\{heure\}\}(?:(?!<\/(?:h[1-6]|p)>)[\s\S])*?<\/\1>/gi, "");
     // Mise en place lines are inserted after the production line, even in older saved templates.
-    const extra = [["collaborateur", "Préparé par"], ["heure", "Heure de préparation"]] as const;
+    const extra = fields.preparation ? [["collaborateur", "Préparé par"]] as const : [["collaborateur", "Préparé par"], ["heure", "Heure de préparation"]] as const;
     for (const [key, title] of extra) {
       if (fields[key]?.trim() && !template.includes(`{{${key}}}`)) template = template.replace(/(<(h[1-6]|p)[^>]*>[^\n]*\{\{production\}\}[^\n]*?<\/\2>)/i, `$1\n<p>${title} : {{${key}}}</p>`);
     }

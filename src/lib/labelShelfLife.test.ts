@@ -10,9 +10,9 @@ describe("durée de conservation mise en place", () => {
 import { renderLabelTemplate, defaultLabelTemplate } from "@/lib/labelPrinting";
 describe("étiquette mise en place", () => {
   const base = { nom: "Sauce", production: "2026-12-10", dlc: "2026-12-12", lot: "L1", ingredients: "", allergenes: "", lignes: "" };
-  it("affiche préparation, collaborateur et heure", () => {
+  it("affiche préparation et collaborateur, avec l’heure seulement après la DLC", () => {
     const out = renderLabelTemplate(defaultLabelTemplate, { ...base, preparation: true, collaborateur: "Ali Ben", heure: "08:30" }, "html");
-    expect(out).toContain("Préparation : 10.12.2026"); expect(out).toContain("Préparé par : Ali Ben"); expect(out).toContain("Heure de préparation : 08h30"); expect(out).toContain("DLC : 12.12.2026 à 08h30");
+    expect(out).toContain("Préparation : 10.12.2026"); expect(out).toContain("Préparé par : Ali Ben"); expect(out).not.toContain("Heure de préparation"); expect(out).toContain("DLC : 12.12.2026 à 08h30");
   });
   it("laisse les autres catégories inchangées", () => {
     const out = renderLabelTemplate(defaultLabelTemplate, base, "html");
