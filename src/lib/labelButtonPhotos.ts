@@ -15,6 +15,7 @@ import photo13 from "@/assets/label-products/sirop-chocolat-white.asset.json";
 import photo14 from "@/assets/label-products/lbasta-white.asset.json";
 
 import siropBlanc from "@/assets/label-products/sirop-blanc.asset.json";
+import cremeChantilly from "@/assets/label-products/creme-chantilly.asset.json";
 
 const normalize = (name: string) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’]/g, "'").trim().toUpperCase();
 const photos: Record<string, string> = {
@@ -34,6 +35,7 @@ const photos: Record<string, string> = {
   "SIROP CARAMEL": photo12.url,
   "SIROP CHOCOLAT": photo13.url,
   "L'BASTA": photo14.url,
+  "CREME CHANTILLY": cremeChantilly.url,
 };
 
 /** Personal photos win; an empty string explicitly hides the illustrative photo. */

@@ -1,5 +1,6 @@
 - [x] Paquet serveur du 21/11/2026 : version publiée sans RH, récapitulatif intégral depuis le 30/10, recettes/liaisons/regroupements inclus ; 118 tests ciblés, imports et conflits testés sur PostgreSQL local, installateur et connexion du paquet vérifiés ; aucun accès/installation sur le serveur réel, simulation obligatoire fournie.
 # Roadmap
+- [x] Étiquettes : photo de la crème chantilly ajoutée sur fond blanc, reliée au produit CREME CHANTILLY ; 20 tests réussis, non publié.
 - [x] Étiquettes : collaborateur obligatoire avant impression normale ou de test ; refus sans choix, 12 tests réussis, impression physique non vérifiée, non publié.
 - [x] Étiquettes : création d’un produit déplacée dans le menu Paramètres, absente de la première fenêtre ; 11 tests réussis, fenêtre vérifiée dans l’application avec un compte temporaire (0 bouton avant ouverture des paramètres, panneau ouvert), non publié.
 - [x] Étiquettes : bouton de création regroupé en bas avec Paramètres ; collaborateur mis en évidence en bleu, affichage contrôlé sur téléphone avec un compte temporaire ; 10 tests réussis, droits de création inchangés, non publié.
