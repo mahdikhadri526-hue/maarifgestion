@@ -3,7 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ print: vi.fn().mockResolvedValue(undefined), connect: vi.fn().mockResolvedValue(["Datamax-O'Neil I-4208"]), get: vi.fn(), rows: vi.fn(), loadCategories: vi.fn().mockResolvedValue([{ id: "cat1", pdv_id: "pdv-test", name: "Tartes" }]), addCategory: vi.fn(), loadProducts: vi.fn().mockResolvedValue([]), saveProduct: vi.fn(), deleteProduct: vi.fn().mockResolvedValue(undefined), operators: ["ElMahdi Khadri", "Amina Berrada"], android: false }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ pdvId: "pdv-test", user: { id: "user-test", email: "khadri1982@gmail.com" }, hasAdminRole: true, can: () => true }) }));
 vi.mock("@/lib/labelProducts", async () => ({ ...(await vi.importActual<typeof import("@/lib/labelProducts")>("@/lib/labelProducts")), loadLabelCategories: mocks.loadCategories, addLabelCategory: mocks.addCategory, loadLabelProducts: mocks.loadProducts, saveLabelProduct: mocks.saveProduct, deleteLabelProduct: mocks.deleteProduct }));
-vi.mock("@/lib/qzPrinting", () => ({ connectQz: mocks.connect, disconnectQz: vi.fn(), isQzConnected: () => true, printQzLabel: mocks.print, isAndroidDevice: () => mocks.android, qzConnectionError: (error: unknown) => String(error), QZ_PC_HOST: "192.168.110.23", QZ_SECURE_PORT: 8181 }));
+vi.mock("@/lib/qzPrinting", () => ({ connectQz: mocks.connect, disconnectQz: vi.fn(), isQzConnected: () => true, printQzLabel: mocks.print, isAndroidDevice: () => mocks.android, qzConnectionError: (error: unknown) => String(error), QZ_PC_HOST: "192.168.110.24", QZ_SECURE_PORT: 8181 }));
 vi.mock("@/lib/autocontrolData", () => ({ getAutocontrols: mocks.get }));
 vi.mock("@/lib/roster", () => ({ useOperators: () => mocks.operators }));
 vi.mock("@/lib/supabasePaginate", () => ({ fetchAllRows: mocks.rows }));
@@ -78,9 +78,38 @@ describe("Formulaire étiquettes", () => {
     expect(screen.getByLabelText("Allergènes validés (facultatif)")).toHaveValue("Gluten");
     expect(screen.getByLabelText("Lot")).toHaveValue("LOT30");
     expect(mocks.rows).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText("Nombre d’étiquettes"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Nombre d’étiquettes — Crêpe"), { target: { value: "2" } });
     fireEvent.click(screen.getByRole("button", { name: "Imprimer les étiquettes" }));
     await waitFor(() => expect(mocks.print).toHaveBeenCalledWith("Datamax-O'Neil I-4208", { nom: "Crêpe", production: "2026-11-30", dlc: "2026-12-01", lot: "LOT30", ingredients: "Farine", allergenes: "Gluten", lignes: "" }, 2, expect.any(String), "html", expect.objectContaining({ width: expect.any(Number) })));
+  });
+  it("connecte QZ Tray à l’ouverture et imprime plusieurs produits avec leur propre quantité", async () => {
+    const base = { pdv_id: "pdv-test", production_date: "2026-12-13", dlc: "2026-12-15", ingredients: "", allergens: "", custom_lines: "" };
+    mocks.loadProducts.mockResolvedValue([{ ...base, id: "multi-crepe", name: "Crêpe", lot: "C13" }, { ...base, id: "multi-gaufre", name: "Gaufre", lot: "G13" }]);
+    render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Paramètres" }));
+    await waitFor(() => expect(mocks.connect).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByLabelText("Imprimante Windows")).toHaveTextContent("I-4208"));
+    await pick("Crêpe");
+    fireEvent.change(screen.getByLabelText("Nombre d’étiquettes — Crêpe"), { target: { value: "2" } });
+    await pick("Gaufre");
+    fireEvent.change(screen.getByLabelText("Nombre d’étiquettes — Gaufre"), { target: { value: "3" } });
+    expect(within(screen.getByRole("group", { name: "Produit" })).getByRole("button", { name: "Crêpe" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(screen.getByRole("group", { name: "Produit" })).getByRole("button", { name: "Gaufre" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("2 produits sélectionnés — 5 étiquettes")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Imprimer la sélection (5)" }));
+    await waitFor(() => expect(mocks.print).toHaveBeenCalledTimes(2));
+    expect(mocks.print.mock.calls[0]).toEqual(["Datamax-O'Neil I-4208", expect.objectContaining({ nom: "Crêpe", lot: "C13" }), 2, expect.any(String), "html", expect.any(Object)]);
+    expect(mocks.print.mock.calls[1]).toEqual(["Datamax-O'Neil I-4208", expect.objectContaining({ nom: "Gaufre", lot: "G13" }), 3, expect.any(String), "html", expect.any(Object)]);
+  });
+  it("laisse les produits utilisables pendant la connexion automatique", async () => {
+    mocks.loadProducts.mockResolvedValue([{ id: "pending-connect", pdv_id: "pdv-test", name: "Crêpe", production_date: "2026-12-13", dlc: "2026-12-15", lot: "C13", ingredients: "", allergens: "", custom_lines: "" }]);
+    let finishConnect!: (printers: string[]) => void;
+    mocks.connect.mockImplementationOnce(() => new Promise<string[]>(resolve => { finishConnect = resolve; }));
+    render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />);
+    await waitFor(() => expect(mocks.connect).toHaveBeenCalledTimes(1));
+    await pick("Crêpe");
+    expect(within(screen.getByRole("group", { name: "Produit" })).getByRole("button", { name: "Crêpe" })).toHaveAttribute("aria-pressed", "true");
+    finishConnect(["Datamax-O'Neil I-4208"]);
   });
   it("supprime le produit enregistré après confirmation sans appeler les recettes ni les stocks", async () => {
     mocks.loadProducts.mockResolvedValue([{ id: "saved3", pdv_id: "pdv-test", name: "Gaufre", production_date: "2026-12-09", dlc: "2026-12-10", lot: "G09", ingredients: "", allergens: "", custom_lines: "" }]);
@@ -138,7 +167,7 @@ describe("Classement des produits d’étiquette", () => {
     await pick("Vanille");
     fireEvent.click(screen.getByRole("button", { name: "Actualiser les imprimantes" }));
     await waitFor(() => expect(screen.getByLabelText("Imprimante Windows")).toHaveTextContent("I-4208"));
-    fireEvent.click(screen.getByRole("button", { name: "Imprimer les étiquettes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Imprimer la sélection (2)" }));
     await waitFor(() => expect(mocks.print).toHaveBeenCalled());
     const printed = mocks.print.mock.calls.at(-1)?.[1];
     expect(printed.nom).toBe("Vanille");
