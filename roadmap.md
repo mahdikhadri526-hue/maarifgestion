@@ -1,5 +1,6 @@
 - [x] Paquet serveur du 21/11/2026 : version publiée sans RH, récapitulatif intégral depuis le 30/10, recettes/liaisons/regroupements inclus ; 118 tests ciblés, imports et conflits testés sur PostgreSQL local, installateur et connexion du paquet vérifiés ; aucun accès/installation sur le serveur réel, simulation obligatoire fournie.
 # Roadmap
+- [x] Étiquettes : CAKE CITRON et CAKE MARBRÉ ajoutés à Mise en place du PDV Maarif principal avec conservation de 7 jours et photos sur fond blanc remplaçables ; 36 tests réussis, affichage et chargement vérifiés, non publié.
 - [x] Étiquettes : photos du Café liégeois et du Chocolat liégeois remplacées par la version sur fond blanc ; chargement et affichage vérifiés dans l’application, textes et étiquettes inchangés, non publié.
 - [x] Étiquettes : photo de la crème chantilly remplacée par la nouvelle photo fournie, détourée sur fond blanc ; 34 tests réussis et chargement vérifié dans l’application, non publié.
 - [x] Étiquettes : CONFITURE et MIEL ajoutés à Mise en place du PDV Maarif principal avec conservation de 7 jours, photos sur fond blanc remplaçables ; 34 tests réussis, présence et chargement des images vérifiés dans l’application, non publié.
