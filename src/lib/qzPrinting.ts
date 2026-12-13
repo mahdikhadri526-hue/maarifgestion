@@ -3,7 +3,7 @@ import { applyLabelLayout, type LabelLayout } from "@/lib/labelLayout";
 import { renderLabelTemplate, validateLabel, type LabelFields, type LabelMode } from "@/lib/labelPrinting";
 
 // Adresse du PC Windows où QZ Tray et l'imprimante Datamax-O'Neil I-4208 sont installés.
-export const QZ_PC_HOST = "192.168.110.23";
+export const QZ_PC_HOST = "192.168.110.24";
 export const QZ_SECURE_PORT = 8181;
 
 let connecting: Promise<void> | null = null;
