@@ -44,3 +44,4 @@
 - Built-in weekly tabs hide per PDV via pdv_permissions `weekly_followup_off:<tab>`; data kept.
 
 - Stock display categories use PDV-scoped stock_categories and product_catalog.stock_category_key; retain native alimentaire/emballage types for units, lots and calculations, archive categories without rewriting operational records.
+- Label print layouts (per category) and logos are shared per PDV in label_pdv_print_settings and label-logos/<pdvId>/, so every device of a PDV prints the same; label_print_settings is legacy per-user data.

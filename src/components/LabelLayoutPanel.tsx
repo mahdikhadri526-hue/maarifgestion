@@ -62,7 +62,7 @@ export function LabelLayoutPanel({ layout, onChange, userId, category, fields, t
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={layout.showDlc !== false} disabled={busy || saving || uploading} onChange={e => onChange({ ...layout, showDlc: e.target.checked })} />Afficher la DLC</label>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={layout.showLot !== false} disabled={busy || saving || uploading} onChange={e => onChange({ ...layout, showLot: e.target.checked })} />Afficher le lot</label>
           <p className="text-xs text-muted-foreground">Masquer ne supprime pas les données du produit. Enregistrez vos réglages pour conserver ce choix.</p>
-          <div className="space-y-1"><Label htmlFor="label-logo">Ajouter un logo</Label><Input id="label-logo" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy || saving || uploading || !userId} onChange={e => { void addLogo(e.target.files?.[0]); e.target.value = ""; }} /><p className="text-xs text-muted-foreground">PNG, JPEG ou WebP, 1 Mo maximum. Le logo est conservé dans votre espace privé.</p></div>
+          <div className="space-y-1"><Label htmlFor="label-logo">Ajouter un logo</Label><Input id="label-logo" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy || saving || uploading || !userId} onChange={e => { void addLogo(e.target.files?.[0]); e.target.value = ""; }} /><p className="text-xs text-muted-foreground">PNG, JPEG ou WebP, 1 Mo maximum. Le logo est partagé avec les appareils du PDV.</p></div>
           {uploading && <p role="status" className="text-sm">Ajout du logo…</p>}
           {layout.logoPath && <div className="space-y-2"><Label htmlFor="label-logo-width">Largeur du logo (mm)</Label><Input id="label-logo-width" type="number" min={1} max={100} value={layout.logoWidth ?? 20} disabled={busy || saving || uploading} onChange={e => { const value = Number(e.target.value); if (Number.isFinite(value)) onChange({ ...layout, logoWidth: Math.max(1, Math.min(100, value)) }); }} /><Button type="button" size="sm" variant="outline" disabled={busy || saving || uploading} onClick={() => onChange({ ...layout, logoPath: undefined, logoDataUrl: undefined })}>Retirer le logo</Button></div>}
         </div>}
@@ -92,7 +92,7 @@ export function LabelLayoutPanel({ layout, onChange, userId, category, fields, t
             <Input id={`layout-${key}`} type="number" step={step} value={layout[key]} disabled={busy} onChange={e => { const v = Number(e.target.value); if (Number.isFinite(v)) onChange({ ...layout, [key]: v }); }} />
           </div>)}</div></div>)}
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" onClick={save} disabled={busy || saving || uploading || !userId}><Save className="h-4 w-4 mr-1" />Enregistrer mes réglages</Button>
+          <Button size="sm" onClick={save} disabled={busy || saving || uploading || !userId}><Save className="h-4 w-4 mr-1" />Enregistrer pour le PDV</Button>
           <Button size="sm" variant="ghost" onClick={() => onChange(defaultLabelLayout)} disabled={busy || uploading}><RotateCcw className="h-4 w-4 mr-1" />Valeurs par défaut</Button>
         </div>
       </div>

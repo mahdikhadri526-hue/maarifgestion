@@ -98,12 +98,12 @@ function imageDataUrl(blob: Blob): Promise<string> {
   });
 }
 
-export async function uploadLabelLogo(userId: string, file: File): Promise<Pick<LabelLayout, "logoPath" | "logoDataUrl">> {
+export async function uploadLabelLogo(pdvId: string, file: File): Promise<Pick<LabelLayout, "logoPath" | "logoDataUrl">> {
   const extensions = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
   const ext = extensions[file.type as keyof typeof extensions];
   if (!ext || !file.size || file.size > 1024 * 1024) throw new Error("Choisissez un logo PNG, JPEG ou WebP de 1 Mo maximum.");
   const logoDataUrl = await imageDataUrl(file);
-  const logoPath = `${userId}/${crypto.randomUUID()}.${ext}`;
+  const logoPath = `${pdvId}/${crypto.randomUUID()}.${ext}`;
   const { error } = await supabase.storage.from("label-logos").upload(logoPath, file, { contentType: file.type, upsert: false });
   if (error) throw error;
   return { logoPath, logoDataUrl };
@@ -131,8 +131,9 @@ export function mergeCategoryLayout(settings: unknown, layout: LabelLayout, cate
   return { ...stored, byCategory: { ...(stored.byCategory ?? {}), [category]: normalized } };
 }
 
-export async function loadLabelLayout(userId: string, category?: string): Promise<LabelLayout> {
-  const { data, error } = await supabase.from("label_print_settings").select("settings").eq("user_id", userId).maybeSingle();
+/** Label settings are shared by every account and device of the same PDV. */
+export async function loadLabelLayout(pdvId: string, category?: string): Promise<LabelLayout> {
+  const { data, error } = await supabase.from("label_pdv_print_settings").select("settings").eq("pdv_id", pdvId).maybeSingle();
   if (error) throw error;
   const layout = pickCategoryLayout(data?.settings, category);
   if (layout.logoPath) {
@@ -143,10 +144,10 @@ export async function loadLabelLayout(userId: string, category?: string): Promis
   return layout;
 }
 
-export async function saveLabelLayout(userId: string, layout: LabelLayout, category?: string): Promise<void> {
-  const { data, error: readError } = await supabase.from("label_print_settings").select("settings").eq("user_id", userId).maybeSingle();
+export async function saveLabelLayout(pdvId: string, layout: LabelLayout, category?: string): Promise<void> {
+  const { data, error: readError } = await supabase.from("label_pdv_print_settings").select("settings").eq("pdv_id", pdvId).maybeSingle();
   if (readError) throw readError;
   const settings = mergeCategoryLayout(data?.settings, layout, category);
-  const { error } = await supabase.from("label_print_settings").upsert({ user_id: userId, settings: settings as never, updated_at: new Date().toISOString() });
+  const { error } = await supabase.from("label_pdv_print_settings").upsert({ pdv_id: pdvId, settings: settings as never, updated_at: new Date().toISOString() });
   if (error) throw error;
 }

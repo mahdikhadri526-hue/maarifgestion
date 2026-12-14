@@ -554,6 +554,20 @@
       "when": 1797118353681,
       "tag": "0078_open_pdv_handover_creation",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1797250772574,
+      "tag": "0079_share_label_settings_per_pdv",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1797250791112,
+      "tag": "0080_share_label_logos_per_pdv",
+      "breakpoints": true
     }
   ]
 }

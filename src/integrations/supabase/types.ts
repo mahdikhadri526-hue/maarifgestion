@@ -1235,6 +1235,36 @@ export type Database = {
           },
         ]
       }
+      label_pdv_print_settings: {
+        Row: {
+          pdv_id: string
+          settings: NonNullable<Json>
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          pdv_id: string
+          settings?: NonNullable<Json>
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          pdv_id?: string
+          settings?: NonNullable<Json>
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "label_pdv_print_settings_pdv_id_fkey"
+            columns: ["pdv_id"]
+            isOneToOne: true
+            referencedRelation: "pdvs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       label_print_settings: {
         Row: {
           settings: NonNullable<Json>
