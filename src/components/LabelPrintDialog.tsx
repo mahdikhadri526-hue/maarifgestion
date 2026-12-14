@@ -283,7 +283,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
       <div className="rounded-md border p-3 space-y-3">
         <div className="space-y-1"><p className="text-sm font-medium">Catégorie</p><div className="flex flex-wrap gap-2" role="group" aria-label="Catégorie des produits">{[{ id: "all", name: "all" }, ...categories].map(row => <Button key={row.id} type="button" size="sm" variant={categoryFilter === row.name ? "default" : "outline"} aria-pressed={categoryFilter === row.name} disabled={busy || catalogLoading} onClick={() => { const value = row.name; setCategoryFilter(value); if (productId.startsWith("label:") && value !== "all" && savedProducts.find(p => `label:${p.id}` === productId)?.category !== value) { generation.current += 1; setProductId(""); setFields(emptyFields()); setEntries([]); setEntryId("none"); } }}>{row.name === "all" ? "Toutes" : row.name}</Button>)}</div></div>
         <div className="space-y-2">
-          <div><p className="text-sm font-medium">Produits à imprimer</p><p className="text-xs text-muted-foreground">Renseignez les quantités des produits à imprimer ensemble. Laissez 0 pour les autres.</p></div>
+          <div><p className="text-sm font-medium">Produits à imprimer</p><p className="text-xs text-muted-foreground">Renseignez les quantités des produits à imprimer ensemble. Laissez vide pour les autres.</p></div>
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-2" role="group" aria-label="Produit">{savedProducts.filter(product => categoryFilter === "all" || (product.category || "Tartes") === categoryFilter).map(product => {
             const selected = Number(quantities[product.id] ?? "0") > 0;
             const buttonPhoto = labelButtonPhoto(product);
@@ -294,7 +294,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
               </button>
               <div className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2 sm:gap-1 sm:px-1.5 sm:py-1">
                 <span className="min-w-0 flex-1 break-words text-base font-semibold leading-snug sm:text-sm" title={product.name}>{product.name}</span>
-                <div className="w-14 shrink-0"><Label htmlFor={`label-quantity-${product.id}`} className="sr-only">Nombre d’étiquettes — {product.name}</Label><Input id={`label-quantity-${product.id}`} type="number" min="0" step="1" value={quantities[product.id] ?? "0"} onChange={event => setQuantities(previous => ({ ...previous, [product.id]: event.target.value }))} disabled={busy || catalogLoading} className="h-10 px-1 text-center text-base sm:h-7 sm:text-xs" /></div>
+                <div className="w-14 shrink-0"><Label htmlFor={`label-quantity-${product.id}`} className="sr-only">Nombre d’étiquettes — {product.name}</Label><Input id={`label-quantity-${product.id}`} type="number" min="0" step="1" value={quantities[product.id] ?? ""} onChange={event => setQuantities(previous => ({ ...previous, [product.id]: event.target.value }))} disabled={busy || catalogLoading} className="h-10 px-1 text-center text-base sm:h-7 sm:text-xs" /></div>
               </div>
             </div>;
           })}</div>
