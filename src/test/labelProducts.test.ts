@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mock = vi.hoisted(() => ({ from: vi.fn(), update: vi.fn(), insert: vi.fn(), delete: vi.fn(), eq: vi.fn(), select: vi.fn(), single: vi.fn(), fetch: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: mock.from } }));
 vi.mock("@/lib/supabasePaginate", () => ({ fetchAllRows: mock.fetch }));
-import { addLabelCategory, loadLabelCategories, deleteLabelProduct, dlcFromShelfLife, labelProductFields, loadLabelProducts, saveLabelProduct } from "@/lib/labelProducts";
+import { addLabelCategory, loadLabelCategories, deleteLabelProduct, dlcFromShelfLife, labelProductFields, labelProductFieldsForPreparation, loadLabelProducts, saveLabelProduct } from "@/lib/labelProducts";
 const row = { id: "label1", pdv_id: "pdv1", category: "Tartes", name: "Gâteau", production_date: "2026-12-01", dlc: "2026-12-03", lot: "G01", ingredients: "Farine, œufs", allergens: "Gluten, œufs", custom_lines: "À conserver au froid" };
 const fields = { nom: "Gâteau", production: "2026-12-01", dlc: "2026-12-03", lot: "G01", ingredients: "Farine, œufs", allergenes: "Gluten, œufs", lignes: "À conserver au froid" };
 beforeEach(() => {
@@ -42,6 +42,16 @@ describe("Produits d’étiquette par PDV", () => {
     const rows = await loadLabelProducts("pdv1");
     expect(mock.eq).toHaveBeenCalledWith("pdv_id", "pdv1");
     expect(labelProductFields(rows[0])).toEqual(fields);
+  });
+  it("prépare une étiquette Mise en place à la date du jour et recalcule sa DLC sans modifier le produit enregistré", () => {
+    const saved = { ...row, category: "MISE EN PLACE", production_date: "2026-12-13", dlc: "2026-12-18", shelf_life_days: 5 };
+    expect(labelProductFieldsForPreparation(saved, "2026-12-14")).toEqual({ ...fields, production: "2026-12-14", dlc: "2026-12-19" });
+    expect(saved.production_date).toBe("2026-12-13");
+    expect(saved.dlc).toBe("2026-12-18");
+  });
+  it("conserve les dates enregistrées hors Mise en place ou sans durée de conservation", () => {
+    expect(labelProductFieldsForPreparation(row, "2026-12-14")).toEqual(fields);
+    expect(labelProductFieldsForPreparation({ ...row, category: "MISE EN PLACE", shelf_life_days: null }, "2026-12-14")).toEqual(fields);
   });
   it("ne sauvegarde pas un produit incomplet ni sans PDV", async () => {
     await expect(saveLabelProduct("pdv1", { ...fields, lot: "" })).rejects.toThrow("Complétez");

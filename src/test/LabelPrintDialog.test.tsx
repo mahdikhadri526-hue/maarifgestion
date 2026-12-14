@@ -1,4 +1,5 @@
 import { within, fireEvent, render, screen, waitFor, cleanup } from "@testing-library/react";
+import { format } from "date-fns";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ print: vi.fn().mockResolvedValue(undefined), connect: vi.fn().mockResolvedValue(["Datamax-O'Neil I-4208"]), get: vi.fn(), rows: vi.fn(), loadCategories: vi.fn().mockResolvedValue([{ id: "cat1", pdv_id: "pdv-test", name: "Tartes" }]), addCategory: vi.fn(), loadProducts: vi.fn().mockResolvedValue([]), saveProduct: vi.fn(), deleteProduct: vi.fn().mockResolvedValue(undefined), operators: ["ElMahdi Khadri", "Amina Berrada"], android: false }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ pdvId: "pdv-test", user: { id: "user-test", email: "khadri1982@gmail.com" }, hasAdminRole: true, can: () => true }) }));
@@ -11,6 +12,7 @@ vi.mock("@/lib/db", () => ({ supabase: {} }));
 vi.mock("@/lib/labelLayout", async () => ({ ...(await vi.importActual<typeof import("@/lib/labelLayout")>("@/lib/labelLayout")), loadLabelLayout: vi.fn().mockResolvedValue((await vi.importActual<typeof import("@/lib/labelLayout")>("@/lib/labelLayout")).defaultLabelLayout), saveLabelLayout: vi.fn() }));
 import { LabelPrintDialog } from "@/components/LabelPrintDialog";
 import { labelTraceCode } from "@/lib/labelPrinting";
+import { dlcFromShelfLife } from "@/lib/labelProducts";
 beforeAll(() => {
   HTMLElement.prototype.scrollIntoView = vi.fn();
   HTMLElement.prototype.hasPointerCapture = () => false;
@@ -103,6 +105,31 @@ describe("Formulaire étiquettes", () => {
     await waitFor(() => expect(mocks.print).toHaveBeenCalledTimes(2));
     expect(mocks.print.mock.calls[0]).toEqual(["Datamax-O'Neil I-4208", expect.objectContaining({ nom: "Crêpe", lot: "C13" }), 2, expect.any(String), "html", expect.any(Object)]);
     expect(mocks.print.mock.calls[1]).toEqual(["Datamax-O'Neil I-4208", expect.objectContaining({ nom: "Gaufre", lot: "G13" }), 3, expect.any(String), "html", expect.any(Object)]);
+  });
+  it("imprime la date de préparation du jour et la DLC de chaque produit Mise en place, actif ou seulement sélectionné", async () => {
+    const base = { pdv_id: "pdv-test", category: "MISE EN PLACE", production_date: "2026-12-13", ingredients: "", allergens: "", custom_lines: "" };
+    mocks.loadCategories.mockResolvedValue([{ id: "mep", pdv_id: "pdv-test", name: "MISE EN PLACE" }]);
+    mocks.loadProducts.mockResolvedValue([
+      { ...base, id: "date-jus", name: "Jus de citron", dlc: "2026-12-14", shelf_life_days: 1, lot: "J13" },
+      { ...base, id: "date-miel", name: "Miel", dlc: "2026-12-20", shelf_life_days: 7, lot: "M13" },
+    ]);
+    render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Paramètres" }));
+    await waitFor(() => expect(screen.getByLabelText("Imprimante Windows")).toHaveTextContent("I-4208"));
+    const today = format(new Date(), "yyyy-MM-dd");
+    await pick("Jus de citron");
+    expect(screen.getByLabelText("Date de préparation")).toHaveValue(today);
+    expect(screen.getByLabelText("DLC")).toHaveValue(dlcFromShelfLife(today, 1));
+    fireEvent.change(screen.getByLabelText("Nombre d’étiquettes — Jus de citron"), { target: { value: "1" } });
+    await pick("Miel");
+    expect(screen.getByLabelText("Date de préparation")).toHaveValue(today);
+    expect(screen.getByLabelText("DLC")).toHaveValue(dlcFromShelfLife(today, 7));
+    fireEvent.change(screen.getByLabelText("Nombre d’étiquettes — Miel"), { target: { value: "1" } });
+    choose("Collaborateur du PDV", "ElMahdi Khadri");
+    fireEvent.click(screen.getByRole("button", { name: "Imprimer la sélection (2)" }));
+    await waitFor(() => expect(mocks.print).toHaveBeenCalledTimes(2));
+    expect(mocks.print.mock.calls[0][1]).toEqual(expect.objectContaining({ nom: "Jus de citron", production: today, dlc: dlcFromShelfLife(today, 1) }));
+    expect(mocks.print.mock.calls[1][1]).toEqual(expect.objectContaining({ nom: "Miel", production: today, dlc: dlcFromShelfLife(today, 7) }));
   });
   it("commence à zéro, conserve zéro au clic et réinitialise les quantités à la réouverture", async () => {
     const base = { pdv_id: "pdv-test", production_date: "2026-12-13", dlc: "2026-12-15", ingredients: "", allergens: "", custom_lines: "", lot: "L13" };

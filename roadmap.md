@@ -1,5 +1,6 @@
 - [x] Paquet serveur du 21/11/2026 : version publiée sans RH, récapitulatif intégral depuis le 30/10, recettes/liaisons/regroupements inclus ; 118 tests ciblés, imports et conflits testés sur PostgreSQL local, installateur et connexion du paquet vérifiés ; aucun accès/installation sur le serveur réel, simulation obligatoire fournie.
 # Roadmap
+- [x] Étiquettes Mise en place : date de préparation du jour à la sélection et dans l’impression groupée, DLC recalculée selon la durée de chaque produit sans réécrire les dates enregistrées ; 54 tests réussis ; Jus de citron vérifié dans l’application avec un compte temporaire (préparation 14.12.2026, durée réelle 3 jours, DLC 17.12.2026), accès retiré ; impression physique non vérifiée, non publié.
 - [x] Étiquettes : la case du nombre d’étiquettes est vide par défaut, sans 0 prérempli ; une case vide compte comme 0 et l’impression groupée reste inchangée ; 45 tests réussis, non publié.
 - [x] Étiquettes Mise en place : ligne séparée Heure de préparation retirée des modèles HTML, heure après DLC et saisie conservées ; tests ciblés, sans publication.
 - [x] Étiquettes : Jus de citron sec ajouté à Mise en place (5 jours) et photo Pain de Savoie remplacée par un gâteau rectangulaire sur blanc ; 52 tests réussis, photos et durée vérifiées dans l’application avec un compte temporaire, accès retirés, non publié.

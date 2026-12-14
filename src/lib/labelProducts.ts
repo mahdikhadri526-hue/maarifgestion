@@ -32,6 +32,13 @@ export function labelProductFields(row: LabelProduct): LabelFields {
   return { nom: row.name, production: row.production_date, dlc: row.dlc, lot: row.lot, ingredients: row.ingredients, allergenes: row.allergens, lignes: row.custom_lines };
 }
 
+/** Mise en place with a shelf life is prepared on the printing day; stored dates remain unchanged. */
+export function labelProductFieldsForPreparation(row: LabelProduct, productionDate: string): LabelFields {
+  const fields = labelProductFields(row);
+  if (!isMiseEnPlaceCategory(row.category) || row.shelf_life_days == null) return fields;
+  return { ...fields, production: productionDate, dlc: dlcFromShelfLife(productionDate, row.shelf_life_days) || fields.dlc };
+}
+
 export async function loadLabelProducts(pdvId: string): Promise<LabelProduct[]> {
   if (!pdvId) throw new Error("Sélectionnez un point de vente.");
   return fetchAllRows<LabelProduct>(() => supabase.from("label_products").select("id,pdv_id,name,production_date,dlc,lot,ingredients,allergens,custom_lines,category,shelf_life_days,photo").eq("pdv_id", pdvId));

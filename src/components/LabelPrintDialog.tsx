@@ -8,7 +8,7 @@ import { fetchAllRows } from "@/lib/supabasePaginate";
 import { getAutocontrols, type AutocontrolEntry } from "@/lib/autocontrolData";
 import { useAuth } from "@/contexts/AuthContext";
 import { canDisplayAdminTable } from "@/lib/adminTableVisibility";
-import { addLabelCategory, loadLabelCategories, type LabelCategory, deleteLabelProduct, loadLabelProducts, saveLabelProduct, labelProductFields, type LabelProduct, isMiseEnPlaceCategory, dlcFromShelfLife, labelProductPhoto } from "@/lib/labelProducts";
+import { addLabelCategory, loadLabelCategories, type LabelCategory, deleteLabelProduct, loadLabelProducts, saveLabelProduct, labelProductFields, labelProductFieldsForPreparation, type LabelProduct, isMiseEnPlaceCategory, dlcFromShelfLife, labelProductPhoto } from "@/lib/labelProducts";
 import { connectQz, disconnectQz, isAndroidDevice, isQzConnected, printQzLabel, qzConnectionError, QZ_PC_HOST, QZ_SECURE_PORT } from "@/lib/qzPrinting";
 import { declaredAllergens, defaultLabelTemplate, labelProduction, labelTraceCode, validateLabel, type LabelFields, type LabelMode } from "@/lib/labelPrinting";
 import { labelButtonPhoto } from "@/lib/labelButtonPhotos";
@@ -134,7 +134,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
     const current = ++generation.current;
     const saved = savedProducts.find(row => `label:${row.id}` === id);
     if (saved) {
-      setProductId(id); setProductCategory(saved.category || "Tartes"); setShelfLife(saved.shelf_life_days == null ? "" : String(saved.shelf_life_days)); setPhoto(saved.photo ?? null); setFields(labelProductFields(saved)); setEntryId("none"); setEntries([]); setLoadError(""); setLoading(false);
+      setProductId(id); setProductCategory(saved.category || "Tartes"); setShelfLife(saved.shelf_life_days == null ? "" : String(saved.shelf_life_days)); setPhoto(saved.photo ?? null); setFields(labelProductFieldsForPreparation(saved, format(new Date(), "yyyy-MM-dd"))); setEntryId("none"); setEntries([]); setLoadError(""); setLoading(false);
       return;
     }
     const product = products.find(row => row.id === id);
@@ -219,10 +219,11 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
     setFields(previous => ({ ...previous, ...(entry ? labelProduction(entry) : { production: format(new Date(), "yyyy-MM-dd"), dlc: "", lot: "" }) }));
   }
 
+  const preparationDate = format(new Date(), "yyyy-MM-dd");
   const printItems = savedProducts.filter(product => Number(quantities[product.id] ?? "0") > 0).map(product => {
     const active = productId === `label:${product.id}`;
     const category = active ? productCategory : (product.category || "Tartes");
-    const base = active ? printableFields : labelProductFields(product);
+    const base = active ? printableFields : labelProductFieldsForPreparation(product, preparationDate);
     const traced = active || !collaborator ? base : { ...base, tracabilite: labelTraceCode(collaborator) };
     const itemFields = active || !isMiseEnPlaceCategory(category) ? traced : { ...traced, preparation: true, collaborateur: collaborator, heure: prepTime };
     return { product, category, active, fields: itemFields, quantity: Number(quantities[product.id] ?? "0") };
