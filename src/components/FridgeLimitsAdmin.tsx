@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { useToast } from "@/hooks/use-toast";
 import { Thermometer, Save } from "lucide-react";
 import type { FridgeEquipment } from "@/lib/fridgeData";
-import { parseLimitInput, type FridgeLimit } from "@/lib/fridgeLimits";
+import { normalizeLimitRange, parseLimitInput, type FridgeLimit } from "@/lib/fridgeLimits";
 
 type Draft = { temp_min: string; temp_max: string; product_temp_min: string; product_temp_max: string };
 const FIELDS: (keyof Draft)[] = ["temp_min", "temp_max", "product_temp_min", "product_temp_max"];
@@ -64,11 +64,9 @@ export function FridgeLimitsAdmin({
         toast({ title: "Valeur invalide", description: `${eq.name} (${eq.zone}) : saisissez des nombres, par exemple -18 ou 4.`, variant: "destructive" });
         return;
       }
-      const [tMin, tMax, pMin, pMax] = parsed as (number | null)[];
-      if ((tMin !== null && tMax !== null && tMin > tMax) || (pMin !== null && pMax !== null && pMin > pMax)) {
-        toast({ title: "Plage invalide", description: `${eq.name} (${eq.zone}) : le minimum doit être inférieur ou égal au maximum.`, variant: "destructive" });
-        return;
-      }
+      const [rawTMin, rawTMax, rawPMin, rawPMax] = parsed as (number | null)[];
+      const [tMin, tMax] = normalizeLimitRange(rawTMin, rawTMax);
+      const [pMin, pMax] = normalizeLimitRange(rawPMin, rawPMax);
       if (parsed.every((v) => v === null)) {
         if (limits[eq.code]) removals.push(eq.code);
         continue;

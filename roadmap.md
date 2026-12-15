@@ -157,3 +157,4 @@
 - [x] Liste déroulante des produits d’étiquette : uniquement les produits enregistrés ; les autres produits ne sont plus proposés, aperçu et impression conservés.
 - [x] Passation du PDV : bouton « Nouvelle passation » visible pour tous les comptes rattachés au PDV (politiques base élargies, migration 0078), chaque PDV ne voyant que ses propres passations ; nom du manager écrit à la main si la liste du PDV est vide ; 16 tests, non publié.
 - [x] Températures : plages conformes par matériel et par PDV fixées par l’admin (matériel + produits), NC automatique hors plage, température des produits saisie en cas de NC, historique et PDF complétés ; essai réel fait sans enregistrer de relevé, non publié.
+- [x] Températures conformes : accepter les bornes minimales/maximales saisies dans l’ordre inverse et les remettre automatiquement dans l’ordre numérique ; enregistrement et réouverture vérifiés dans l’application, données d’essai retirées, non publié.

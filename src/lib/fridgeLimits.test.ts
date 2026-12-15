@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evaluateConformity, formatRange, parseLimitInput } from "./fridgeLimits";
+import { evaluateConformity, formatRange, normalizeLimitRange, parseLimitInput } from "./fridgeLimits";
 
 describe("températures conformes fixées par l'administrateur", () => {
   it("déclare non conforme une température hors de la plage du matériel", () => {
@@ -32,5 +32,13 @@ describe("températures conformes fixées par l'administrateur", () => {
     expect(parseLimitInput("abc")).toBeUndefined();
     expect(formatRange(-22, -18)).toBe("de -22 à -18 °C");
     expect(formatRange(null, 4)).toBe("+4 °C maximum");
+  });
+
+  it("enregistre les deux bornes même si elles sont saisies dans l'ordre inverse", () => {
+    expect(normalizeLimitRange(-18, -22)).toEqual([-22, -18]);
+    expect(normalizeLimitRange(4, 0)).toEqual([0, 4]);
+    expect(normalizeLimitRange(-22, -18)).toEqual([-22, -18]);
+    expect(normalizeLimitRange(null, -18)).toEqual([null, -18]);
+    expect(normalizeLimitRange(0, null)).toEqual([0, null]);
   });
 });

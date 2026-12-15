@@ -48,6 +48,15 @@ export function parseLimitInput(value: string): number | null | undefined {
   return Number.isFinite(num) ? num : undefined;
 }
 
+/** Replace les deux bornes dans l'ordre numérique, notamment pour les températures négatives. */
+export function normalizeLimitRange(
+  min: number | null,
+  max: number | null,
+): [number | null, number | null] {
+  if (min !== null && max !== null && min > max) return [max, min];
+  return [min, max];
+}
+
 const toNum = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
 
 export async function fetchFridgeLimits(pdvId: string): Promise<FridgeLimit[]> {
