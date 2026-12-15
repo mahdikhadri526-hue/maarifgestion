@@ -2,10 +2,27 @@ import { describe, expect, it } from "vitest";
 import { evaluateConformity, formatRange, normalizeLimitRange, parseLimitInput, productTemperatureRequirementMet } from "./fridgeLimits";
 
 describe("températures conformes fixées par l'administrateur", () => {
-  it("déclare non conforme une température hors de la plage du matériel", () => {
+  it("déclare non conforme une température au-dessus du maximum du matériel", () => {
     expect(evaluateConformity(-12, -22, -18)).toBe("non_conforme");
-    expect(evaluateConformity(-25, -22, -18)).toBe("non_conforme");
     expect(evaluateConformity(6, 0, 4)).toBe("non_conforme");
+  });
+
+  it("accepte les températures négatives plus froides que -23 pour une plage -23 à -18", () => {
+    for (const temperature of [-23.1, -23.2, -24, -25]) {
+      expect(evaluateConformity(temperature, -23, -18)).toBe("conforme");
+      expect(evaluateConformity(temperature, -18, -23)).toBe("conforme");
+    }
+    expect(evaluateConformity(-18, -23, -18)).toBe("conforme");
+    expect(evaluateConformity(-17.9, -23, -18)).toBe("non_conforme");
+  });
+
+  it("accepte les températures positives plus froides que 1 pour une plage 1 à 4", () => {
+    for (const temperature of [0.9, 0.8, 0.7, 0]) {
+      expect(evaluateConformity(temperature, 1, 4)).toBe("conforme");
+      expect(evaluateConformity(temperature, 4, 1)).toBe("conforme");
+    }
+    expect(evaluateConformity(4, 1, 4)).toBe("conforme");
+    expect(evaluateConformity(4.1, 1, 4)).toBe("non_conforme");
   });
 
   it("déclare conforme une température dans la plage, bornes comprises", () => {
@@ -30,7 +47,7 @@ describe("températures conformes fixées par l'administrateur", () => {
     expect(parseLimitInput("+4,5")).toBe(4.5);
     expect(parseLimitInput("")).toBeNull();
     expect(parseLimitInput("abc")).toBeUndefined();
-    expect(formatRange(-22, -18)).toBe("de -22 à -18 °C");
+    expect(formatRange(-22, -18)).toBe("-18 °C maximum (plus froid accepté)");
     expect(formatRange(null, 4)).toBe("+4 °C maximum");
   });
 

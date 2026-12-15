@@ -26,7 +26,7 @@ export function hasRange(min: number | null | undefined, max: number | null | un
   return (min !== null && min !== undefined) || (max !== null && max !== undefined);
 }
 
-/** Hors plage = non conforme ; sans plage définie ou sans valeur, aucune décision automatique. */
+/** Avec un maximum, plus froid reste conforme ; sans plage ou valeur, aucune décision automatique. */
 export function evaluateConformity(
   temp: number | null | undefined,
   min: number | null | undefined,
@@ -34,8 +34,11 @@ export function evaluateConformity(
 ): Conformity {
   if (temp === null || temp === undefined || Number.isNaN(temp)) return "";
   if (!hasRange(min, max)) return "";
+  if (max !== null && max !== undefined) {
+    const ceiling = min !== null && min !== undefined ? Math.max(min, max) : max;
+    return temp <= ceiling ? "conforme" : "non_conforme";
+  }
   if (min !== null && min !== undefined && temp < min) return "non_conforme";
-  if (max !== null && max !== undefined && temp > max) return "non_conforme";
   return "conforme";
 }
 
@@ -44,7 +47,7 @@ const fmt = (n: number) => `${n > 0 ? "+" : ""}${n}`;
 export function formatRange(min: number | null | undefined, max: number | null | undefined): string {
   const hasMin = min !== null && min !== undefined;
   const hasMax = max !== null && max !== undefined;
-  if (hasMin && hasMax) return `de ${fmt(min)} à ${fmt(max)} °C`;
+  if (hasMin && hasMax) return `${fmt(Math.max(min, max))} °C maximum (plus froid accepté)`;
   if (hasMax) return `${fmt(max)} °C maximum`;
   if (hasMin) return `${fmt(min)} °C minimum`;
   return "";
