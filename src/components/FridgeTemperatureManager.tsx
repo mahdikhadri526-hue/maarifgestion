@@ -21,7 +21,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useFridgeEquipments } from "@/lib/fridgeEquipments";
 import { FridgeEquipmentManager } from "@/components/FridgeEquipmentManager";
 import { FridgeLimitsAdmin } from "@/components/FridgeLimitsAdmin";
-import { evaluateConformity, formatRange, hasRange, useFridgeLimits, type FridgeLimit } from "@/lib/fridgeLimits";
+import { evaluateConformity, formatRange, hasRange, productTemperatureRequirementMet, useFridgeLimits, type FridgeLimit } from "@/lib/fridgeLimits";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 
@@ -142,7 +142,7 @@ function ProductTempField({ row, type, limit, editable, onChange }: {
   const range = limit ? formatRange(limit.product_temp_min, limit.product_temp_max) : "";
   return (
     <div className="mt-2 rounded-md border border-destructive/40 bg-destructive/5 p-2">
-      <Label className="text-[11px] text-destructive">Température des produits (°C)</Label>
+      <Label className="text-[11px] text-destructive">Température des produits (°C) *</Label>
       <div className="flex flex-wrap items-center gap-2">
         <Input
           type="text"
@@ -502,6 +502,15 @@ export function FridgeTemperatureManager() {
       toast({ title: "Saisir la température", variant: "destructive" });
       return;
     }
+    const conformity = conformityPayload(eq, row, isDegiv);
+    if (!productTemperatureRequirementMet(conformity.conformite, conformity.product_temperature)) {
+      toast({
+        title: "Température des produits obligatoire",
+        description: `${eq.name} : saisissez la température des produits pour enregistrer un relevé non conforme.`,
+        variant: "destructive",
+      });
+      return;
+    }
     const operator = zoneOperator[eq.zone] || slotOperator || row.performed_by;
     if (!operator) {
       toast({ title: "Opérateur requis", description: "Sélectionnez l'opérateur (Effectué par)", variant: "destructive" });
@@ -517,7 +526,7 @@ export function FridgeTemperatureManager() {
       equipment_type: eq.type,
       temperature_haut: isOff || isDegiv ? null : tVal,
       temperature_bas: null,
-      ...conformityPayload(eq, row, isDegiv),
+      ...conformity,
       commentaire: isOff
         ? "OFF"
         : isDegiv
@@ -564,6 +573,20 @@ export function FridgeTemperatureManager() {
     });
     if (zoneEquips.length === 0) {
       toast({ title: "Aucune température saisie dans cette zone" });
+      return;
+    }
+    const missingProductTemp = zoneEquips.find((eq) => {
+      const r = rows[eq.code];
+      const isDegiv = r.temperature.trim().toUpperCase() === DEGIV_SENTINEL;
+      const conformity = conformityPayload(eq, r, isDegiv);
+      return !productTemperatureRequirementMet(conformity.conformite, conformity.product_temperature);
+    });
+    if (missingProductTemp) {
+      toast({
+        title: "Température des produits obligatoire",
+        description: `${missingProductTemp.name} : saisissez la température des produits avant d'enregistrer la zone. Aucun relevé n'a été enregistré.`,
+        variant: "destructive",
+      });
       return;
     }
     setSavingZone(zone);

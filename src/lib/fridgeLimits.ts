@@ -12,6 +12,16 @@ export interface FridgeLimit {
 
 export type Conformity = "" | "conforme" | "non_conforme";
 
+/** Un relevé NC exige une température produit numérique ; les autres relevés n'en exigent pas. */
+export function productTemperatureRequirementMet(
+  conformity: Conformity | null,
+  productTemperature: number | null | undefined,
+): boolean {
+  return conformity !== "non_conforme" || (
+    productTemperature !== null && productTemperature !== undefined && Number.isFinite(productTemperature)
+  );
+}
+
 export function hasRange(min: number | null | undefined, max: number | null | undefined): boolean {
   return (min !== null && min !== undefined) || (max !== null && max !== undefined);
 }

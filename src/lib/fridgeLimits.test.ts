@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evaluateConformity, formatRange, normalizeLimitRange, parseLimitInput } from "./fridgeLimits";
+import { evaluateConformity, formatRange, normalizeLimitRange, parseLimitInput, productTemperatureRequirementMet } from "./fridgeLimits";
 
 describe("températures conformes fixées par l'administrateur", () => {
   it("déclare non conforme une température hors de la plage du matériel", () => {
@@ -40,5 +40,19 @@ describe("températures conformes fixées par l'administrateur", () => {
     expect(normalizeLimitRange(-22, -18)).toEqual([-22, -18]);
     expect(normalizeLimitRange(null, -18)).toEqual([null, -18]);
     expect(normalizeLimitRange(0, null)).toEqual([0, null]);
+  });
+
+  it("refuse un relevé NC sans température des produits numérique", () => {
+    expect(productTemperatureRequirementMet("non_conforme", null)).toBe(false);
+    expect(productTemperatureRequirementMet("non_conforme", undefined)).toBe(false);
+    expect(productTemperatureRequirementMet("non_conforme", Number.NaN)).toBe(false);
+    expect(productTemperatureRequirementMet("non_conforme", -20)).toBe(true);
+    expect(productTemperatureRequirementMet("non_conforme", 0)).toBe(true);
+  });
+
+  it("n'exige pas de température des produits pour un relevé conforme ou indéterminé", () => {
+    expect(productTemperatureRequirementMet("conforme", null)).toBe(true);
+    expect(productTemperatureRequirementMet("", null)).toBe(true);
+    expect(productTemperatureRequirementMet(null, null)).toBe(true);
   });
 });
