@@ -213,6 +213,8 @@ const Index = () => {
 
       <main data-voice-guide-scope className="max-w-7xl mx-auto px-4 py-6 space-y-6 overflow-x-hidden min-w-0">
         <VoiceGuideManager moduleKey={tab} />
+        {/* La passation reste accessible même si le PDV ne peut pas ouvrir le tableau de bord. */}
+        {!isTechAccount && !can("view_dashboard") && <PdvHandoverCard />}
         {tabs.length === 0 && (
           <div className="bg-card border rounded-xl p-8 text-center">
             <h2 className="text-lg font-semibold mb-2">Aucune permission</h2>
@@ -240,7 +242,7 @@ const Index = () => {
             </div>
 
           {/* Passation entre managers — première rubrique sous l’accueil */}
-          {!isTechAccount && <PdvHandoverCard />}
+          {!isTechAccount && can("view_dashboard") && <PdvHandoverCard />}
 
           {/* Les actualisations du catalogue ne doivent pas fermer une passation en cours. */}
           <div key={refreshKey}>
