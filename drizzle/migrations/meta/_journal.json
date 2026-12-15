@@ -568,6 +568,13 @@
       "when": 1797250791112,
       "tag": "0080_share_label_logos_per_pdv",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1797341300659,
+      "tag": "0081_fridge_temperature_limits",
+      "breakpoints": true
     }
   ]
 }

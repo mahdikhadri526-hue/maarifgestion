@@ -20,6 +20,8 @@ import { useOperators, useManagers } from "@/lib/roster";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFridgeEquipments } from "@/lib/fridgeEquipments";
 import { FridgeEquipmentManager } from "@/components/FridgeEquipmentManager";
+import { FridgeLimitsAdmin } from "@/components/FridgeLimitsAdmin";
+import { evaluateConformity, formatRange, hasRange, useFridgeLimits, type FridgeLimit } from "@/lib/fridgeLimits";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 
@@ -29,6 +31,7 @@ interface RowState {
   conformite: "" | "conforme" | "non_conforme";
   commentaire: string;
   action_corrective: string;
+  product_temperature: string;
   performed_by: string;
   visa_manager: string;
   created_at?: string;
@@ -40,7 +43,7 @@ interface MissingTemperatureAlert {
 }
 
 function emptyRow(): RowState {
-  return { temperature: "", conformite: "conforme", commentaire: "", action_corrective: "", performed_by: "", visa_manager: "" };
+  return { temperature: "", conformite: "conforme", commentaire: "", action_corrective: "", product_temperature: "", performed_by: "", visa_manager: "" };
 }
 
 const DEGIV_SENTINEL = "DEGIV";
@@ -120,9 +123,53 @@ function formatTime(ts?: string): string {
   return d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
+/** Valeur signée d'une saisie, avec le signe habituel du matériel quand il n'est pas tapé. */
+function signedTemp(value: string, type: string): number | null {
+  const upper = value.trim().toUpperCase();
+  if (upper === "" || upper === "OFF" || upper === DEGIV_SENTINEL) return null;
+  return parseDisplayTemp(formatWithSign(value, getSign(value, type)));
+}
+
+function productConformity(row: RowState, type: string, limit?: FridgeLimit): RowState["conformite"] {
+  if (!limit) return "";
+  return evaluateConformity(signedTemp(row.product_temperature, type), limit.product_temp_min, limit.product_temp_max);
+}
+
+function ProductTempField({ row, type, limit, editable, onChange }: {
+  row: RowState; type: string; limit?: FridgeLimit; editable: boolean; onChange: (value: string) => void;
+}) {
+  const verdict = productConformity(row, type, limit);
+  const range = limit ? formatRange(limit.product_temp_min, limit.product_temp_max) : "";
+  return (
+    <div className="mt-2 rounded-md border border-destructive/40 bg-destructive/5 p-2">
+      <Label className="text-[11px] text-destructive">Température des produits (°C)</Label>
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          type="text"
+          inputMode="decimal"
+          value={row.product_temperature}
+          onChange={(e) => onChange(e.target.value)}
+          onBlur={() => {
+            if (row.product_temperature.trim() === "") return;
+            const formatted = formatWithSign(row.product_temperature, getSign(row.product_temperature, type));
+            if (formatted !== row.product_temperature) onChange(formatted);
+          }}
+          disabled={!editable}
+          className="h-9 w-24"
+          placeholder="Produits"
+        />
+        {verdict === "conforme" && <Badge className="bg-success text-success-foreground">Produits conformes</Badge>}
+        {verdict === "non_conforme" && <Badge variant="destructive">Produits non conformes</Badge>}
+      </div>
+      {range && <div className="mt-1 text-[10px] text-muted-foreground">Produits conformes : {range}</div>}
+    </div>
+  );
+}
+
 export function FridgeTemperatureManager() {
   const { can, user, isAdmin, pdvId: zonesPdvId } = useAuth();
   const { custom: customEquipments, equipments: ALL_EQUIPMENTS, reload: reloadEquipments } = useFridgeEquipments();
+  const { byCode: limitByCode, reload: reloadLimits } = useFridgeLimits(zonesPdvId);
   const [disabledZones, setDisabledZones] = useState<Set<string>>(new Set());
   useEffect(() => {
     if (!zonesPdvId) { setDisabledZones(new Set()); return; }
@@ -364,6 +411,9 @@ export function FridgeTemperatureManager() {
         conformite: (r.conformite as RowState["conformite"]) ?? "",
         commentaire: r.commentaire ?? "",
         action_corrective: r.action_corrective ?? "",
+        product_temperature: r.product_temperature !== null && r.product_temperature !== undefined
+          ? formatDisplayTemp(r.product_temperature, eq?.type)
+          : "",
         performed_by: r.performed_by ?? "",
         visa_manager: r.visa_manager ?? "",
         created_at: r.created_at,
@@ -412,8 +462,32 @@ export function FridgeTemperatureManager() {
   useEffect(() => { loadHistory(); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [historyDate, historyZone]);
 
+  /** Conformité imposée par la plage de l'administrateur, sinon celle déjà choisie. */
+  function autoConformity(code: string, type: string, temperature: string, fallback: RowState["conformite"]): RowState["conformite"] {
+    const limit = limitByCode[code];
+    if (!limit || !hasRange(limit.temp_min, limit.temp_max)) return fallback;
+    const value = signedTemp(temperature, type);
+    return value === null ? fallback : evaluateConformity(value, limit.temp_min, limit.temp_max);
+  }
+
   function updateRow(code: string, patch: Partial<RowState>) {
-    setRows((prev) => ({ ...prev, [code]: { ...(prev[code] ?? emptyRow()), ...patch } }));
+    const type = ALL_EQUIPMENTS.find((e) => e.code === code)?.type ?? "";
+    setRows((prev) => {
+      const next = { ...(prev[code] ?? emptyRow()), ...patch };
+      if (patch.temperature !== undefined) next.conformite = autoConformity(code, type, next.temperature, next.conformite);
+      return { ...prev, [code]: next };
+    });
+  }
+
+  /** Champs enregistrés avec le relevé : conformité et température des produits (seulement si non conforme). */
+  function conformityPayload(eq: { code: string; type: string }, row: RowState, isDegiv: boolean) {
+    const conformite = isDegiv ? "" : autoConformity(eq.code, eq.type, row.temperature, row.conformite);
+    const productTemp = conformite === "non_conforme" ? signedTemp(row.product_temperature, eq.type) : null;
+    return {
+      conformite: conformite || null,
+      product_temperature: productTemp,
+      product_conformite: productTemp === null ? null : (productConformity(row, eq.type, limitByCode[eq.code]) || null),
+    };
   }
 
   async function saveRow(code: string) {
@@ -443,7 +517,7 @@ export function FridgeTemperatureManager() {
       equipment_type: eq.type,
       temperature_haut: isOff || isDegiv ? null : tVal,
       temperature_bas: null,
-      conformite: isDegiv ? null : (row.conformite || null),
+      ...conformityPayload(eq, row, isDegiv),
       commentaire: isOff
         ? "OFF"
         : isDegiv
@@ -507,7 +581,7 @@ export function FridgeTemperatureManager() {
         control_date: date, slot, zone: eq.zone,
         equipment_code: eq.code, equipment_name: eq.name, equipment_type: eq.type,
         temperature_haut: isOff || isDegiv ? null : tVal, temperature_bas: null,
-        conformite: isDegiv ? null : (r.conformite || null),
+        ...conformityPayload(eq, r, isDegiv),
         commentaire: isOff
           ? "OFF"
           : isDegiv
@@ -571,6 +645,7 @@ export function FridgeTemperatureManager() {
             ? "DÉGIVRAGE"
             : (r.temperature || "—"),
         r.conformite === "conforme" ? "Conforme" : r.conformite === "non_conforme" ? "Non conforme" : "—",
+        r.conformite === "non_conforme" && r.product_temperature ? r.product_temperature : "—",
         r.action_corrective || "—",
         r.commentaire || "—",
         r.visa_manager || "—",
@@ -578,7 +653,7 @@ export function FridgeTemperatureManager() {
     });
     autoTable(doc, {
       startY: 26,
-      head: [["Code", "Équipement", "Zone", "Temp (°C)", "Conforme", "Action si non conforme", "Commentaire", "Visa manager"]],
+      head: [["Code", "Équipement", "Zone", "Temp (°C)", "Conforme", "Temp. produits", "Action si non conforme", "Commentaire", "Visa manager"]],
       body,
       styles: { fontSize: 8, cellPadding: 1.5 },
       headStyles: { fillColor: [30, 64, 175] },
@@ -662,7 +737,8 @@ export function FridgeTemperatureManager() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
+              {isAdmin && <FridgeLimitsAdmin pdvId={zonesPdvId} equipments={EQUIPMENTS} limits={limitByCode} onChanged={reloadLimits} />}
               <FridgeEquipmentManager zones={ZONES} custom={customEquipments} onChanged={reloadEquipments} />
               <Button variant="outline" onClick={exportPdf}>
                 <FileDown className="h-4 w-4 mr-1" /> Exporter PDF
@@ -782,7 +858,7 @@ export function FridgeTemperatureManager() {
                         <TableHead className="min-w-[110px]">Code</TableHead>
                         <TableHead className="min-w-[180px] sticky left-0 z-20 bg-background shadow-[2px_0_4px_-2px_rgba(0,0,0,0.1)]">Équipement</TableHead>
                         <TableHead className="min-w-[120px]">Température (°C)</TableHead>
-                        <TableHead className="min-w-[100px]">Conforme</TableHead>
+                        <TableHead className="min-w-[170px]">Conforme</TableHead>
                         <TableHead className="min-w-[200px]">Commentaire</TableHead>
                         <TableHead className="min-w-[220px]">Action en cas non conforme</TableHead>
                       </TableRow>
@@ -803,6 +879,9 @@ export function FridgeTemperatureManager() {
                             <TableCell className={`sticky left-0 z-10 bg-card ${row.id ? "border-l-4 border-l-success" : ""} shadow-[2px_0_4px_-2px_rgba(0,0,0,0.1)]`}>
                               <div className="font-medium">{eq.name}</div>
                               <div className="text-xs text-muted-foreground">{eq.type}</div>
+                              {limitByCode[eq.code] && hasRange(limitByCode[eq.code].temp_min, limitByCode[eq.code].temp_max) && (
+                                <div className="text-[11px] font-medium text-primary">Conforme : {formatRange(limitByCode[eq.code].temp_min, limitByCode[eq.code].temp_max)}</div>
+                              )}
                             </TableCell>
                             <TableCell>
                               <div className="flex items-center gap-1">
@@ -873,7 +952,7 @@ export function FridgeTemperatureManager() {
                               <Select
                                 value={row.conformite || "__none"}
                                 onValueChange={(v) => updateRow(eq.code, { conformite: v === "__none" ? "" : (v as RowState["conformite"]) })}
-                                disabled={!editable}
+                                disabled={!editable || (!!limitByCode[eq.code] && hasRange(limitByCode[eq.code].temp_min, limitByCode[eq.code].temp_max) && signedTemp(row.temperature, eq.type) !== null)}
                               >
                                 <SelectTrigger className="h-9"><SelectValue placeholder="—" /></SelectTrigger>
                                 <SelectContent>
@@ -887,6 +966,9 @@ export function FridgeTemperatureManager() {
                               )}
                               {row.conformite === "non_conforme" && (
                                 <Badge className="mt-1" variant="destructive"><AlertTriangle className="h-3 w-3 mr-1" />Non conforme</Badge>
+                              )}
+                              {row.conformite === "non_conforme" && (
+                                <ProductTempField row={row} type={eq.type} limit={limitByCode[eq.code]} editable={editable} onChange={(v) => updateRow(eq.code, { product_temperature: v })} />
                               )}
                             </TableCell>
                             <TableCell>
@@ -936,6 +1018,9 @@ export function FridgeTemperatureManager() {
                             <div className="min-w-0">
                               <div className="font-semibold text-sm leading-tight truncate">{eq.name}</div>
                               <div className="text-[11px] text-muted-foreground font-mono">{eq.code} · {eq.type}</div>
+                              {limitByCode[eq.code] && hasRange(limitByCode[eq.code].temp_min, limitByCode[eq.code].temp_max) && (
+                                <div className="text-[11px] font-medium text-primary">Conforme : {formatRange(limitByCode[eq.code].temp_min, limitByCode[eq.code].temp_max)}</div>
+                              )}
                             </div>
                             {status === "conforme" && (
                               <Badge className="bg-success text-success-foreground shrink-0"><CheckCircle2 className="h-3 w-3 mr-1" />OK</Badge>
@@ -1016,7 +1101,7 @@ export function FridgeTemperatureManager() {
                               <Select
                                 value={row.conformite || "__none"}
                                 onValueChange={(v) => updateRow(eq.code, { conformite: v === "__none" ? "" : (v as RowState["conformite"]) })}
-                                disabled={!editable}
+                                disabled={!editable || (!!limitByCode[eq.code] && hasRange(limitByCode[eq.code].temp_min, limitByCode[eq.code].temp_max) && signedTemp(row.temperature, eq.type) !== null)}
                               >
                                 <SelectTrigger className="h-10"><SelectValue placeholder="—" /></SelectTrigger>
                                 <SelectContent>
@@ -1050,6 +1135,9 @@ export function FridgeTemperatureManager() {
                               className="min-h-9 text-sm"
                             />
                           </div>
+                          )}
+                          {status === "non_conforme" && (
+                            <ProductTempField row={row} type={eq.type} limit={limitByCode[eq.code]} editable={editable} onChange={(v) => updateRow(eq.code, { product_temperature: v })} />
                           )}
                           {row.created_at && (
                             <div className="mt-2 text-[10px] text-muted-foreground">
@@ -1143,6 +1231,7 @@ export function FridgeTemperatureManager() {
                     <TableHead>Équipement</TableHead>
                     <TableHead>Temp.</TableHead>
                     <TableHead>Conforme</TableHead>
+                    <TableHead>Temp. produits</TableHead>
                     <TableHead>Effectué par</TableHead>
                     <TableHead>Visa</TableHead>
                     <TableHead>Heure</TableHead>
@@ -1166,6 +1255,11 @@ export function FridgeTemperatureManager() {
                         <TableCell className="text-xs font-semibold">{temp}</TableCell>
                         <TableCell className="text-xs">
                           {r.conformite === "conforme" ? "✓" : r.conformite === "non_conforme" ? "✗" : "—"}
+                        </TableCell>
+                        <TableCell className="text-xs">
+                          {r.product_temperature !== null && r.product_temperature !== undefined
+                            ? `${formatDisplayTemp(r.product_temperature, r.equipment_type)}${r.product_conformite === "non_conforme" ? " ✗" : r.product_conformite === "conforme" ? " ✓" : ""}`
+                            : "—"}
                         </TableCell>
                         <TableCell className="text-xs">{r.performed_by || "—"}</TableCell>
                         <TableCell className="text-xs">{r.visa_manager || "—"}</TableCell>

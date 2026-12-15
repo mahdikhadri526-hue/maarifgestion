@@ -1,0 +1,81 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+
+/** Températures conformes fixées par l'administrateur pour un matériel d'un PDV. */
+export interface FridgeLimit {
+  equipment_code: string;
+  temp_min: number | null;
+  temp_max: number | null;
+  product_temp_min: number | null;
+  product_temp_max: number | null;
+}
+
+export type Conformity = "" | "conforme" | "non_conforme";
+
+export function hasRange(min: number | null | undefined, max: number | null | undefined): boolean {
+  return (min !== null && min !== undefined) || (max !== null && max !== undefined);
+}
+
+/** Hors plage = non conforme ; sans plage définie ou sans valeur, aucune décision automatique. */
+export function evaluateConformity(
+  temp: number | null | undefined,
+  min: number | null | undefined,
+  max: number | null | undefined,
+): Conformity {
+  if (temp === null || temp === undefined || Number.isNaN(temp)) return "";
+  if (!hasRange(min, max)) return "";
+  if (min !== null && min !== undefined && temp < min) return "non_conforme";
+  if (max !== null && max !== undefined && temp > max) return "non_conforme";
+  return "conforme";
+}
+
+const fmt = (n: number) => `${n > 0 ? "+" : ""}${n}`;
+
+export function formatRange(min: number | null | undefined, max: number | null | undefined): string {
+  const hasMin = min !== null && min !== undefined;
+  const hasMax = max !== null && max !== undefined;
+  if (hasMin && hasMax) return `de ${fmt(min)} à ${fmt(max)} °C`;
+  if (hasMax) return `${fmt(max)} °C maximum`;
+  if (hasMin) return `${fmt(min)} °C minimum`;
+  return "";
+}
+
+/** Convertit une saisie admin (« -18 », « 4,5 », vide) ; undefined = saisie invalide. */
+export function parseLimitInput(value: string): number | null | undefined {
+  const cleaned = value.trim().replace(",", ".").replace(/^\+/, "");
+  if (cleaned === "") return null;
+  const num = Number(cleaned);
+  return Number.isFinite(num) ? num : undefined;
+}
+
+const toNum = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
+
+export async function fetchFridgeLimits(pdvId: string): Promise<FridgeLimit[]> {
+  const { data, error } = await supabase
+    .from("fridge_temperature_limits")
+    .select("equipment_code,temp_min,temp_max,product_temp_min,product_temp_max")
+    .eq("pdv_id", pdvId);
+  if (error) throw error;
+  return (data ?? []).map((r) => ({
+    equipment_code: r.equipment_code,
+    temp_min: toNum(r.temp_min),
+    temp_max: toNum(r.temp_max),
+    product_temp_min: toNum(r.product_temp_min),
+    product_temp_max: toNum(r.product_temp_max),
+  }));
+}
+
+export function useFridgeLimits(pdvId?: string | null) {
+  const [limits, setLimits] = useState<FridgeLimit[]>([]);
+  const reload = useCallback(async () => {
+    if (!pdvId) { setLimits([]); return; }
+    try { setLimits(await fetchFridgeLimits(pdvId)); } catch { setLimits([]); }
+  }, [pdvId]);
+  useEffect(() => { void reload(); }, [reload]);
+  const byCode = useMemo(() => {
+    const map: Record<string, FridgeLimit> = {};
+    limits.forEach((l) => { map[l.equipment_code] = l; });
+    return map;
+  }, [limits]);
+  return { limits, byCode, reload };
+}

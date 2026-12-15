@@ -600,6 +600,48 @@ export type Database = {
           },
         ]
       }
+      fridge_temperature_limits: {
+        Row: {
+          equipment_code: string
+          pdv_id: string
+          product_temp_max: number | null
+          product_temp_min: number | null
+          temp_max: number | null
+          temp_min: number | null
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          equipment_code: string
+          pdv_id: string
+          product_temp_max?: number | null
+          product_temp_min?: number | null
+          temp_max?: number | null
+          temp_min?: number | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          equipment_code?: string
+          pdv_id?: string
+          product_temp_max?: number | null
+          product_temp_min?: number | null
+          temp_max?: number | null
+          temp_min?: number | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fridge_temperature_limits_pdv_id_fkey"
+            columns: ["pdv_id"]
+            isOneToOne: false
+            referencedRelation: "pdvs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       fridge_temperatures: {
         Row: {
           action_corrective: string | null
@@ -613,6 +655,8 @@ export type Database = {
           id: string
           pdv_id: string
           performed_by: string
+          product_conformite: string | null
+          product_temperature: number | null
           slot: string
           temperature_bas: number | null
           temperature_haut: number | null
@@ -633,6 +677,8 @@ export type Database = {
           id?: string
           pdv_id?: string
           performed_by: string
+          product_conformite?: string | null
+          product_temperature?: number | null
           slot: string
           temperature_bas?: number | null
           temperature_haut?: number | null
@@ -652,6 +698,8 @@ export type Database = {
           id?: string
           pdv_id?: string
           performed_by?: string
+          product_conformite?: string | null
+          product_temperature?: number | null
           slot?: string
           temperature_bas?: number | null
           temperature_haut?: number | null
