@@ -52,6 +52,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   const [catalogError, setCatalogError] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [productId, setProductId] = useState("");
+  const [productDirty, setProductDirty] = useState(false);
   const [fields, setFields] = useState<LabelFields>(emptyFields);
   const [entries, setEntries] = useState<AutocontrolEntry[]>([]);
   const [entryId, setEntryId] = useState("none");
@@ -81,7 +82,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
 
   useEffect(() => {
     generation.current += 1;
-    setProductId(""); setFields(emptyFields()); setEntries([]); setEntryId("none"); setQuantities({}); setLoadError(""); setLoading(false); setConfirmDelete(false); setCollaborator(""); setPrepTime(format(new Date(), "HH:mm")); setCategoryFilter("all"); setProductCategory("Tartes"); setNewCategoryName(""); setShelfLife(""); setPhoto(null);
+    setProductId(""); setProductDirty(false); setFields(emptyFields()); setEntries([]); setEntryId("none"); setQuantities({}); setLoadError(""); setLoading(false); setConfirmDelete(false); setCollaborator(""); setPrepTime(format(new Date(), "HH:mm")); setCategoryFilter("all"); setProductCategory("Tartes"); setNewCategoryName(""); setShelfLife(""); setPhoto(null);
     if (!open) return;
     const timer = window.setInterval(() => setConnected(isQzConnected()), 1000);
     return () => window.clearInterval(timer);
@@ -134,13 +135,13 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
     const current = ++generation.current;
     const saved = savedProducts.find(row => `label:${row.id}` === id);
     if (saved) {
-      setProductId(id); setProductCategory(saved.category || "Tartes"); setShelfLife(saved.shelf_life_days == null ? "" : String(saved.shelf_life_days)); setPhoto(saved.photo ?? null); setFields(labelProductFieldsForPreparation(saved, format(new Date(), "yyyy-MM-dd"))); setEntryId("none"); setEntries([]); setLoadError(""); setLoading(false);
+      setProductId(id); setProductDirty(false); setProductCategory(saved.category || "Tartes"); setShelfLife(saved.shelf_life_days == null ? "" : String(saved.shelf_life_days)); setPhoto(saved.photo ?? null); setFields(labelProductFieldsForPreparation(saved, format(new Date(), "yyyy-MM-dd"))); setEntryId("none"); setEntries([]); setLoadError(""); setLoading(false);
       return;
     }
     const product = products.find(row => row.id === id);
     const recipe = recipes.find(row => row.finished_product_id === id);
     if (!product) return;
-    setProductId(id); setEntryId("none"); setEntries([]); setLoadError(""); setLoading(true);
+    setProductId(id); setProductDirty(false); setEntryId("none"); setEntries([]); setLoadError(""); setLoading(true);
     setFields({ ...emptyFields(), nom: product.name, allergenes: declaredAllergens(product.notes) });
     try {
       const [ingredients, productions] = await Promise.all([
@@ -163,20 +164,22 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   function newProduct() {
     generation.current += 1; setPhoto(null);
     setProductCategory(categoryFilter !== "all" ? categoryFilter : categories.find(row => row.name === "Tartes")?.name || categories[0]?.name || "");
-    setProductId("new"); setFields(emptyFields()); setEntryId("none"); setEntries([]); setLoadError(""); setLoading(false);
+    setProductId("new"); setProductDirty(false); setFields(emptyFields()); setEntryId("none"); setEntries([]); setLoadError(""); setLoading(false);
   }
 
-  async function saveProduct() {
-    if (!canManage || !pdvId) return;
+  async function saveProduct(showSuccess = true): Promise<boolean> {
+    if (!canManage || !pdvId) return false;
     setBusy(true);
     try {
       const row = await saveLabelProduct(pdvId, fields, productId.startsWith("label:") ? productId.slice(6) : undefined, productCategory, shelfLifeNumber, photo);
       setSavedProducts(previous => [...previous.filter(product => product.id !== row.id), row].sort((a, b) => a.name.localeCompare(b.name, "fr")));
       setCategoryFilter("all"); setProductCategory(row.category || productCategory);
-      setProductId(`label:${row.id}`); setFields(labelProductFields(row));
-      toast.success("Produit d’étiquette enregistré");
+      setProductId(`label:${row.id}`); setFields(labelProductFields(row)); setProductDirty(false);
+      if (showSuccess) toast.success("Produit d’étiquette enregistré");
+      return true;
     } catch (error) {
       toast.error("Produit non enregistré", { description: error instanceof Error ? error.message : String(error) });
+      return false;
     } finally { setBusy(false); }
   }
 
@@ -265,12 +268,16 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
     } finally { setBusy(false); }
   }
 
-  const update = (key: keyof LabelFields, value: string) => setFields(previous => {
-    const next = { ...previous, [key]: value };
-    if (key === "production" && usesShelfLife && shelfLifeNumber != null) next.dlc = dlcFromShelfLife(value, shelfLifeNumber) || next.dlc;
-    return next;
-  });
+  const update = (key: keyof LabelFields, value: string) => {
+    setProductDirty(true);
+    setFields(previous => {
+      const next = { ...previous, [key]: value };
+      if (key === "production" && usesShelfLife && shelfLifeNumber != null) next.dlc = dlcFromShelfLife(value, shelfLifeNumber) || next.dlc;
+      return next;
+    });
+  };
   const changeShelfLife = (value: string) => {
+    setProductDirty(true);
     setShelfLife(value);
     const days = value.trim() === "" ? null : Number(value);
     if (days != null && Number.isInteger(days) && days >= 0) setFields(previous => ({ ...previous, dlc: dlcFromShelfLife(previous.production, days) || previous.dlc }));
@@ -337,8 +344,8 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
         <div className="space-y-1"><Label htmlFor="label-printer">Imprimante Windows</Label><Select value={printer} onValueChange={setPrinter} disabled={!connected || busy}><SelectTrigger id="label-printer"><SelectValue placeholder="Sélectionner une imprimante" /></SelectTrigger><SelectContent>{printers.map(name => <SelectItem key={name} value={name}>{name}</SelectItem>)}</SelectContent></Select></div>
         <div className="space-y-1"><Label htmlFor="label-entry">Fiche de production</Label><Select value={entryId} onValueChange={selectEntry} disabled={!entries.length || loading || busy}><SelectTrigger id="label-entry"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Nouvelle étiquette</SelectItem>{entries.map(entry => <SelectItem key={entry.id} value={entry.id}>{entry.controlDate.slice(0, 10)} — Lot {labelProduction(entry).lot || "non renseigné"} — DLC {entry.dlc || "non renseignée"}</SelectItem>)}</SelectContent></Select></div>
       <fieldset disabled={loading || busy || !productId} className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1 sm:col-span-2"><Label htmlFor="label-product-category">Catégorie du produit (non imprimée)</Label><Select value={productCategory} onValueChange={setProductCategory} disabled={!canManage || catalogLoading}><SelectTrigger id="label-product-category"><SelectValue placeholder="Choisir une catégorie" /></SelectTrigger><SelectContent>{categories.map(row => <SelectItem key={row.id} value={row.name}>{row.name}</SelectItem>)}</SelectContent></Select></div>
-        {canManage && <div className="space-y-1 sm:col-span-2"><Label htmlFor="label-photo">Photo du produit (non imprimée)</Label><div className="flex items-center gap-2">{labelButtonPhoto({ name: fields.nom, photo }) && <img src={labelButtonPhoto({ name: fields.nom, photo })!} alt="" className="h-12 w-12 rounded object-cover border" />}<Input id="label-photo" type="file" accept="image/*" onChange={async event => { const file = event.target.files?.[0]; event.target.value = ""; if (!file) return; try { setPhoto(await labelProductPhoto(file)); } catch (error) { toast.error("Photo non ajoutée", { description: error instanceof Error ? error.message : String(error) }); } }} />{labelButtonPhoto({ name: fields.nom, photo }) && <Button type="button" variant="outline" size="sm" onClick={() => setPhoto("")}>Retirer</Button>}</div><p className="text-xs text-muted-foreground">Choisissez une photo pour remplacer l’image proposée, puis enregistrez le produit. La photo n’est jamais imprimée.</p></div>}
+        <div className="space-y-1 sm:col-span-2"><Label htmlFor="label-product-category">Catégorie du produit (non imprimée)</Label><Select value={productCategory} onValueChange={value => { setProductCategory(value); setProductDirty(true); }} disabled={!canManage || catalogLoading}><SelectTrigger id="label-product-category"><SelectValue placeholder="Choisir une catégorie" /></SelectTrigger><SelectContent>{categories.map(row => <SelectItem key={row.id} value={row.name}>{row.name}</SelectItem>)}</SelectContent></Select></div>
+        {canManage && <div className="space-y-1 sm:col-span-2"><Label htmlFor="label-photo">Photo du produit (non imprimée)</Label><div className="flex items-center gap-2">{labelButtonPhoto({ name: fields.nom, photo }) && <img src={labelButtonPhoto({ name: fields.nom, photo })!} alt="" className="h-12 w-12 rounded object-cover border" />}<Input id="label-photo" type="file" accept="image/*" onChange={async event => { const file = event.target.files?.[0]; event.target.value = ""; if (!file) return; try { setPhoto(await labelProductPhoto(file)); setProductDirty(true); } catch (error) { toast.error("Photo non ajoutée", { description: error instanceof Error ? error.message : String(error) }); } }} />{labelButtonPhoto({ name: fields.nom, photo }) && <Button type="button" variant="outline" size="sm" onClick={() => { setPhoto(""); setProductDirty(true); }}>Retirer</Button>}</div><p className="text-xs text-muted-foreground">Choisissez une photo pour remplacer l’image proposée, puis enregistrez le produit. La photo n’est jamais imprimée.</p></div>}
         <div className="space-y-1 sm:col-span-2"><Label htmlFor="label-nom">Nom</Label><Input id="label-nom" value={fields.nom} onChange={event => update("nom", event.target.value)} /></div>
         <div className="space-y-1"><Label htmlFor="label-production">{usesShelfLife ? "Date de préparation" : "Date de production"}</Label><Input id="label-production" type="date" value={fields.production} onChange={event => update("production", event.target.value)} /></div>
         {usesShelfLife && <div className="space-y-1"><Label htmlFor="label-prep-time">Heure de préparation</Label><Input id="label-prep-time" type="time" value={prepTime} onChange={event => setPrepTime(event.target.value)} /></div>}
@@ -353,7 +360,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
         <p className="text-xs text-muted-foreground sm:col-span-2">Les rubriques vides ne figurent plus sur l’étiquette. Enregistrez ce produit d’étiquette pour conserver les suppressions, sans modifier sa recette.</p>
       </fieldset>
       <div className="flex flex-wrap gap-2">
-        {canManage && productId && <Button variant="outline" onClick={saveProduct} disabled={busy || loading || catalogLoading || !categories.some(row => row.name === productCategory) || !!loadError || !!validateLabel(fields, 1)}><Save className="h-4 w-4 mr-2" />Enregistrer ce produit d’étiquette</Button>}
+        {canManage && productId && <Button variant="outline" onClick={() => void saveProduct()} disabled={busy || loading || catalogLoading || !categories.some(row => row.name === productCategory) || !!loadError || !!validateLabel(fields, 1)}><Save className="h-4 w-4 mr-2" />Enregistrer ce produit d’étiquette</Button>}
         {canManage && productId.startsWith("label:") && <Button variant="destructive" onClick={() => setConfirmDelete(true)} disabled={busy || loading}><Trash2 className="h-4 w-4 mr-2" />Supprimer ce produit d’étiquette</Button>}
       </div>
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
@@ -372,7 +379,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
         <Select value={mode} onValueChange={value => setMode(value as LabelMode)} disabled={busy}><SelectTrigger aria-label="Format d’impression"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="html">Pilote Windows — HTML</SelectItem><SelectItem value="dpl">Datamax — DPL</SelectItem></SelectContent></Select>
         <Label htmlFor="label-template">Modèle {mode.toUpperCase()}</Label><Textarea id="label-template" className="font-mono text-xs min-h-48" value={template} onChange={event => mode === "html" ? setHtmlTemplate(event.target.value) : setDplTemplate(event.target.value)} disabled={busy} />
       </div></details>
-      <LabelLayoutPanel layout={layout} onChange={setLayout} userId={pdvId ?? undefined} category={productCategory || undefined} fields={printableFields} template={htmlTemplate} mode={mode} busy={busy} canTest={hasCollaborator && connected && !!printer && !!template.trim()} onTest={testPrint} />
+      <LabelLayoutPanel layout={layout} onChange={setLayout} userId={pdvId ?? undefined} category={productCategory || undefined} fields={printableFields} template={htmlTemplate} mode={mode} busy={busy} canTest={hasCollaborator && connected && !!printer && !!template.trim()} onTest={testPrint} onSaveProduct={canManage && productId.startsWith("label:") && productDirty ? () => saveProduct(false) : undefined} />
       </div>}
       {selectionError ? <p role="status" className="text-sm text-muted-foreground">{selectionError}</p> : productId && invalid && <p role="status" className="text-sm text-muted-foreground">{invalid}</p>}
       <Button onClick={print} disabled={!hasCollaborator || busy || loading || !!loadError || !connected || !printer || !printItems.length || !!selectionError || !template.trim()}><Printer className="h-4 w-4 mr-2" />{busy ? "Veuillez patienter…" : printItems.length > 1 ? `Imprimer la sélection (${selectedQuantityTotal})` : "Imprimer les étiquettes"}</Button>
