@@ -8,7 +8,7 @@ import { fetchAllRows } from "@/lib/supabasePaginate";
 import { getAutocontrols, type AutocontrolEntry } from "@/lib/autocontrolData";
 import { useAuth } from "@/contexts/AuthContext";
 import { canDisplayAdminTable } from "@/lib/adminTableVisibility";
-import { addLabelCategory, loadLabelCategories, type LabelCategory, deleteLabelProduct, loadLabelProducts, saveLabelProduct, labelProductFields, labelProductFieldsForPreparation, type LabelProduct, isMiseEnPlaceCategory, dlcFromShelfLife, labelProductPhoto } from "@/lib/labelProducts";
+import { addLabelCategory, loadLabelCategories, type LabelCategory, deleteLabelProduct, loadLabelProducts, saveLabelProduct, saveTarteLabelProduct, labelProductFields, labelProductFieldsForPreparation, type LabelProduct, isMiseEnPlaceCategory, isTartesCategory, dlcFromShelfLife, labelProductPhoto } from "@/lib/labelProducts";
 import { connectQz, disconnectQz, isAndroidDevice, isQzConnected, printQzLabel, qzConnectionError, QZ_PC_HOST, QZ_SECURE_PORT } from "@/lib/qzPrinting";
 import { declaredAllergens, defaultLabelTemplate, labelProduction, labelTraceCode, validateLabel, type LabelFields, type LabelMode } from "@/lib/labelPrinting";
 import { labelButtonPhoto } from "@/lib/labelButtonPhotos";
@@ -171,11 +171,19 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
     if (!canManage || !pdvId) return false;
     setBusy(true);
     try {
-      const row = await saveLabelProduct(pdvId, fields, productId.startsWith("label:") ? productId.slice(6) : undefined, productCategory, shelfLifeNumber, photo);
-      setSavedProducts(previous => [...previous.filter(product => product.id !== row.id), row].sort((a, b) => a.name.localeCompare(b.name, "fr")));
+      const id = productId.startsWith("label:") ? productId.slice(6) : undefined;
+      const previousProduct = id ? savedProducts.find(product => product.id === id) : undefined;
+      const shareTarteLines = !!id && isTartesCategory(previousProduct?.category) && isTartesCategory(productCategory);
+      const row = shareTarteLines
+        ? await saveTarteLabelProduct(pdvId, fields, id, productCategory, shelfLifeNumber, photo)
+        : await saveLabelProduct(pdvId, fields, id, productCategory, shelfLifeNumber, photo);
+      setSavedProducts(previous => [...previous
+        .filter(product => product.id !== row.id)
+        .map(product => shareTarteLines && product.category === row.category ? { ...product, custom_lines: row.custom_lines } : product), row]
+        .sort((a, b) => a.name.localeCompare(b.name, "fr")));
       setCategoryFilter("all"); setProductCategory(row.category || productCategory);
       setProductId(`label:${row.id}`); setFields(labelProductFields(row)); setProductDirty(false);
-      if (showSuccess) toast.success("Produit d’étiquette enregistré");
+      if (showSuccess) toast.success(shareTarteLines ? "Produit et écritures des Tartes enregistrés" : "Produit d’étiquette enregistré");
       return true;
     } catch (error) {
       toast.error("Produit non enregistré", { description: error instanceof Error ? error.message : String(error) });
@@ -355,7 +363,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
         {([['ingredients', 'Ingrédients (facultatif)', 'Supprimer les ingrédients'], ['allergenes', 'Allergènes validés (facultatif)', 'Supprimer les allergènes'], ['lignes', 'Écritures libres (facultatif)', 'Supprimer les écritures libres']] as const).map(([key, title, remove]) => <div key={key} className="space-y-1 sm:col-span-2">
           <div className="flex items-center justify-between gap-2"><Label htmlFor={`label-${key}`}>{title}</Label><Button type="button" variant="ghost" size="sm" aria-label={remove} disabled={!fields[key].trim()} onClick={() => update(key, "")}><Trash2 className="h-4 w-4 mr-1" />Supprimer</Button></div>
           <Textarea id={`label-${key}`} value={fields[key]} onChange={event => update(key, event.target.value)} />
-          {key === 'lignes' && <p className="text-xs text-muted-foreground">Une écriture par ligne : vous pouvez aussi effacer une seule ligne dans ce champ. Elles s’ajoutent en bas du modèle ou à l’emplacement de <span className="font-mono">{"{{lignes}}"}</span>.</p>}
+          {key === 'lignes' && <p className="text-xs text-muted-foreground">Une écriture par ligne : vous pouvez aussi effacer une seule ligne dans ce champ. Elles s’ajoutent en bas du modèle ou à l’emplacement de <span className="font-mono">{"{{lignes}}"}</span>.{isTartesCategory(productCategory) && <> À l’enregistrement, ces écritures sont appliquées à toutes les Tartes de ce PDV, sans modifier les autres catégories.</>}</p>}
         </div>)}
         <p className="text-xs text-muted-foreground sm:col-span-2">Les rubriques vides ne figurent plus sur l’étiquette. Enregistrez ce produit d’étiquette pour conserver les suppressions, sans modifier sa recette.</p>
       </fieldset>

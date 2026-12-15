@@ -575,6 +575,20 @@
       "when": 1797341300659,
       "tag": "0081_fridge_temperature_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1797364878213,
+      "tag": "0082_share_tarte_label_lines",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1797364926387,
+      "tag": "0083_guard_tarte_label_line_sharing",
+      "breakpoints": true
     }
   ]
 }

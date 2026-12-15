@@ -3476,6 +3476,44 @@ export type Database = {
       }
       is_quality_account: { Args: { _user_id: string }; Returns: boolean }
       is_regional_admin: { Args: { _user_id: string }; Returns: boolean }
+      save_tarte_label_product: {
+        Args: {
+          p_allergens: string
+          p_category: string
+          p_custom_lines: string
+          p_dlc: string
+          p_id: string
+          p_ingredients: string
+          p_lot: string
+          p_name: string
+          p_pdv_id: string
+          p_photo: string
+          p_production_date: string
+          p_shelf_life_days: number
+        }
+        Returns: {
+          allergens: string
+          category: string
+          created_at: string
+          custom_lines: string
+          dlc: string
+          id: string
+          ingredients: string
+          lot: string
+          name: string
+          pdv_id: string
+          photo: string | null
+          production_date: string
+          shelf_life_days: number | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "label_products"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       set_cleaning_quality: {
         Args: { _log_id: string; _task: string; _value: string }
         Returns: undefined

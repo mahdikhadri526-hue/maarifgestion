@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-const mock = vi.hoisted(() => ({ from: vi.fn(), update: vi.fn(), insert: vi.fn(), delete: vi.fn(), eq: vi.fn(), select: vi.fn(), single: vi.fn(), fetch: vi.fn() }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: mock.from } }));
+const mock = vi.hoisted(() => ({ from: vi.fn(), update: vi.fn(), insert: vi.fn(), delete: vi.fn(), eq: vi.fn(), select: vi.fn(), single: vi.fn(), fetch: vi.fn(), rpc: vi.fn() }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: mock.from, rpc: mock.rpc } }));
 vi.mock("@/lib/supabasePaginate", () => ({ fetchAllRows: mock.fetch }));
-import { addLabelCategory, loadLabelCategories, deleteLabelProduct, dlcFromShelfLife, labelProductFields, labelProductFieldsForPreparation, loadLabelProducts, saveLabelProduct } from "@/lib/labelProducts";
+import { addLabelCategory, loadLabelCategories, deleteLabelProduct, dlcFromShelfLife, labelProductFields, labelProductFieldsForPreparation, loadLabelProducts, saveLabelProduct, saveTarteLabelProduct } from "@/lib/labelProducts";
 const row = { id: "label1", pdv_id: "pdv1", category: "Tartes", name: "Gâteau", production_date: "2026-12-01", dlc: "2026-12-03", lot: "G01", ingredients: "Farine, œufs", allergens: "Gluten, œufs", custom_lines: "À conserver au froid" };
 const fields = { nom: "Gâteau", production: "2026-12-01", dlc: "2026-12-03", lot: "G01", ingredients: "Farine, œufs", allergenes: "Gluten, œufs", lignes: "À conserver au froid" };
 beforeEach(() => {
@@ -10,6 +10,7 @@ beforeEach(() => {
   const chain = { update: mock.update, insert: mock.insert, delete: mock.delete, eq: mock.eq, select: mock.select, single: mock.single };
   for (const fn of [mock.from, mock.update, mock.insert, mock.delete, mock.eq, mock.select]) fn.mockReturnValue(chain);
   mock.single.mockResolvedValue({ data: row, error: null });
+  mock.rpc.mockResolvedValue({ data: row, error: null });
   mock.fetch.mockImplementation(async factory => { factory(); return [row]; });
 });
 describe("Produits d’étiquette par PDV", () => {
@@ -37,6 +38,17 @@ describe("Produits d’étiquette par PDV", () => {
     expect(mock.eq).toHaveBeenCalledWith("id", "label1");
     expect(mock.eq).toHaveBeenCalledWith("pdv_id", "pdv1");
     expect(mock.insert).not.toHaveBeenCalled();
+  });
+  it("utilise l’enregistrement groupé pour les seules écritures libres des Tartes du PDV", async () => {
+    expect(await saveTarteLabelProduct("pdv1", fields, "label1", "Tartes", null, null)).toEqual(row);
+    expect(mock.rpc).toHaveBeenCalledWith("save_tarte_label_product", expect.objectContaining({ p_id: "label1", p_pdv_id: "pdv1", p_custom_lines: "À conserver au froid", p_ingredients: "Farine, œufs", p_allergens: "Gluten, œufs" }));
+    expect(mock.update).not.toHaveBeenCalled();
+    expect(mock.insert).not.toHaveBeenCalled();
+  });
+  it("refuse la recopie groupée hors Tartes ou sans produit enregistré", async () => {
+    await expect(saveTarteLabelProduct("pdv1", fields, "label1", "Glaces", null, null)).rejects.toThrow("réservée");
+    await expect(saveTarteLabelProduct("pdv1", fields, "", "Tartes", null, null)).rejects.toThrow("enregistré");
+    expect(mock.rpc).not.toHaveBeenCalled();
   });
   it("relit le catalogue du PDV et remplit automatiquement les informations saisies", async () => {
     const rows = await loadLabelProducts("pdv1");
