@@ -6,9 +6,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { useToast } from "@/hooks/use-toast";
 import { Thermometer, Save } from "lucide-react";
 import type { FridgeEquipment } from "@/lib/fridgeData";
-import { normalizeLimitRange, parseLimitInput, type FridgeLimit } from "@/lib/fridgeLimits";
+import { copyFridgeLimitRange, fridgeLimitGroup, normalizeLimitRange, parseLimitInput, type FridgeLimit, type FridgeLimitDraft } from "@/lib/fridgeLimits";
 
-type Draft = { temp_min: string; temp_max: string; product_temp_min: string; product_temp_max: string };
+type Draft = FridgeLimitDraft;
 const FIELDS: (keyof Draft)[] = ["temp_min", "temp_max", "product_temp_min", "product_temp_max"];
 const str = (n: number | null | undefined) => (n === null || n === undefined ? "" : String(n));
 
@@ -51,6 +51,11 @@ export function FridgeLimitsAdmin({
 
   function setField(code: string, field: keyof Draft, value: string) {
     setDrafts((p) => ({ ...p, [code]: { ...(p[code] ?? { temp_min: "", temp_max: "", product_temp_min: "", product_temp_max: "" }), [field]: value } }));
+  }
+
+  function copyRange(eq: FridgeEquipment, target: "equipment" | "products") {
+    setDrafts((previous) => copyFridgeLimitRange(previous, equipments, eq.code, target));
+    toast({ title: "Plage recopiée", description: `Les ${target === "equipment" ? "seuils du matériel" : "seuils des produits"} sont appliqués aux autres matériels ${fridgeLimitGroup(eq.type)} du PDV. Vous pouvez ensuite modifier chaque matériel séparément, puis enregistrer.` });
   }
 
   async function saveAll() {
@@ -104,8 +109,10 @@ export function FridgeLimitsAdmin({
         <DialogHeader>
           <DialogTitle>Températures conformes — point de vente sélectionné</DialogTitle>
           <DialogDescription>
-            Indiquez pour chaque matériel la plage conforme (°C), par exemple de -22 à -18. Hors de cette plage, le relevé passe
-            automatiquement en « Non conforme ». Une case vide = pas de limite. Sans aucune valeur, la conformité reste choisie à la main.
+            Indiquez les min/max (°C), puis recopiez la plage aux autres matériels positifs ou négatifs du PDV.
+            Les deux types restent séparés ; chaque matériel reste modifiable avant l’enregistrement.
+            Plus froid reste conforme : au-dessus du maximum, le relevé passe en « Non conforme ».
+            Sans aucune valeur, la conformité reste choisie à la main.
           </DialogDescription>
         </DialogHeader>
         {zones.map((zone) => (
@@ -116,6 +123,7 @@ export function FridgeLimitsAdmin({
             </div>
             {equipments.filter((e) => e.zone === zone).map((eq) => {
               const d = drafts[eq.code] ?? { temp_min: "", temp_max: "", product_temp_min: "", product_temp_max: "" };
+              const group = fridgeLimitGroup(eq.type);
               return (
                 <div key={eq.code} className="grid grid-cols-2 sm:grid-cols-[1fr_repeat(4,5.5rem)] gap-2 items-center rounded-md border border-border p-2">
                   <div className="col-span-2 sm:col-span-1 min-w-0">
@@ -133,6 +141,20 @@ export function FridgeLimitsAdmin({
                       className="h-9"
                     />
                   ))}
+                  {group && (
+                    <div className="col-span-2 sm:col-span-5 flex flex-wrap gap-2">
+                      <Button type="button" variant="outline" size="sm" disabled={busy || [d.temp_min, d.temp_max].some((value) => typeof parseLimitInput(value) !== "number")}
+                        aria-label={`${eq.name} ${eq.zone} — appliquer la plage matériel aux autres ${group}`}
+                        onClick={() => copyRange(eq, "equipment")}>
+                        Appliquer matériel aux autres {group === "positifs" ? "+ positifs" : "− négatifs"}
+                      </Button>
+                      <Button type="button" variant="outline" size="sm" disabled={busy || [d.product_temp_min, d.product_temp_max].some((value) => typeof parseLimitInput(value) !== "number")}
+                        aria-label={`${eq.name} ${eq.zone} — appliquer la plage produits aux autres ${group}`}
+                        onClick={() => copyRange(eq, "products")}>
+                        Appliquer produits aux autres {group === "positifs" ? "+ positifs" : "− négatifs"}
+                      </Button>
+                    </div>
+                  )}
                 </div>
               );
             })}

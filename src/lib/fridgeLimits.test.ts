@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evaluateConformity, formatRange, normalizeLimitRange, parseLimitInput, productTemperatureRequirementMet } from "./fridgeLimits";
+import { copyFridgeLimitRange, evaluateConformity, formatRange, fridgeLimitGroup, normalizeLimitRange, parseLimitInput, productTemperatureRequirementMet } from "./fridgeLimits";
 
 describe("températures conformes fixées par l'administrateur", () => {
   it("déclare non conforme une température au-dessus du maximum du matériel", () => {
@@ -71,5 +71,44 @@ describe("températures conformes fixées par l'administrateur", () => {
     expect(productTemperatureRequirementMet("conforme", null)).toBe(true);
     expect(productTemperatureRequirementMet("", null)).toBe(true);
     expect(productTemperatureRequirementMet(null, null)).toBe(true);
+  });
+});
+
+describe("recopie des températures par type de matériel", () => {
+  const equipments = [
+    { code: "N1", type: "Frigo négatif" },
+    { code: "N2", type: "Chambre négative" },
+    { code: "C1", type: "Congélateur inox" },
+    { code: "P1", type: "Frigo positif" },
+    { code: "P2", type: "Chambre positive" },
+    { code: "X1", type: "Autre" },
+  ];
+  const empty = { temp_min: "", temp_max: "", product_temp_min: "", product_temp_max: "" };
+
+  it("recopie les seuils négatifs aux négatifs et congélateurs seulement, en conservant les signes", () => {
+    const drafts = { N1: { ...empty, temp_min: "-23", temp_max: "-18" }, N2: { ...empty, product_temp_max: "-15" }, P1: { ...empty, temp_min: "+1", temp_max: "+4" } };
+    const result = copyFridgeLimitRange(drafts, equipments, "N1", "equipment");
+    expect(result.N2).toEqual({ ...empty, temp_min: "-23", temp_max: "-18", product_temp_max: "-15" });
+    expect(result.C1).toEqual({ ...empty, temp_min: "-23", temp_max: "-18" });
+    expect(result.P1).toEqual(drafts.P1);
+    expect(result.X1).toBeUndefined();
+    expect(drafts.N2.temp_min).toBe("");
+    expect(fridgeLimitGroup("Chambre positive")).toBe("positifs");
+  });
+
+  it("recopie les seuils produits positifs seulement sans changer les seuils matériel", () => {
+    const drafts = { P1: { ...empty, product_temp_min: "+1", product_temp_max: "+4" }, P2: { ...empty, temp_min: "0", temp_max: "3" }, N1: { ...empty, product_temp_max: "-18" } };
+    const result = copyFridgeLimitRange(drafts, equipments, "P1", "products");
+    expect(result.P2).toEqual({ temp_min: "0", temp_max: "3", product_temp_min: "+1", product_temp_max: "+4" });
+    expect(result.N1).toEqual(drafts.N1);
+    result.P2.product_temp_max = "3";
+    expect(result.P1.product_temp_max).toBe("+4");
+  });
+
+  it("ne recopie pas une paire incomplète ou invalide", () => {
+    for (const max of ["", "abc"]) {
+      const drafts = { N1: { ...empty, temp_min: "-23", temp_max: max } };
+      expect(copyFridgeLimitRange(drafts, equipments, "N1", "equipment")).toBe(drafts);
+    }
   });
 });
