@@ -109,33 +109,37 @@ export async function uploadLabelLogo(pdvId: string, file: File): Promise<Pick<L
   return { logoPath, logoDataUrl };
 }
 
-type StoredLabelSettings = Record<string, unknown> & { byCategory?: Record<string, unknown> };
+type StoredLabelSettings = Record<string, unknown> & { byCategory?: Record<string, unknown>; byProduct?: Record<string, unknown> };
 
 function asStored(value: unknown): StoredLabelSettings {
   return value && typeof value === "object" && !Array.isArray(value) ? { ...(value as StoredLabelSettings) } : {};
 }
 
-/** Each category keeps its own saved layout; a category never saved falls back to the shared (legacy) layout. */
-export function pickCategoryLayout(settings: unknown, category?: string): LabelLayout {
+/**
+ * A product with its own saved layout uses it; otherwise its category layout applies,
+ * and a category never saved falls back to the shared (legacy) layout.
+ */
+export function pickCategoryLayout(settings: unknown, category?: string, productKey?: string): LabelLayout {
   const stored = asStored(settings);
-  const own = category ? stored.byCategory?.[category] : undefined;
-  const { byCategory: _ignored, ...shared } = stored;
+  const own = (productKey ? stored.byProduct?.[productKey] : undefined) ?? (category ? stored.byCategory?.[category] : undefined);
+  const { byCategory: _ignored, byProduct: _ignoredProducts, ...shared } = stored;
   return normalizeLabelLayout(own ?? shared);
 }
 
-/** Writes only the given category's layout, leaving every other category untouched. */
-export function mergeCategoryLayout(settings: unknown, layout: LabelLayout, category?: string): StoredLabelSettings {
+/** Writes only the given product's layout when a product key is given, otherwise only the given category's layout. */
+export function mergeCategoryLayout(settings: unknown, layout: LabelLayout, category?: string, productKey?: string): StoredLabelSettings {
   const stored = asStored(settings);
   const normalized = normalizeLabelLayout(layout) as unknown as Record<string, unknown>;
-  if (!category) return { ...normalized, ...(stored.byCategory ? { byCategory: stored.byCategory } : {}) };
+  if (productKey) return { ...stored, byProduct: { ...(stored.byProduct ?? {}), [productKey]: normalized } };
+  if (!category) return { ...normalized, ...(stored.byCategory ? { byCategory: stored.byCategory } : {}), ...(stored.byProduct ? { byProduct: stored.byProduct } : {}) };
   return { ...stored, byCategory: { ...(stored.byCategory ?? {}), [category]: normalized } };
 }
 
 /** Label settings are shared by every account and device of the same PDV. */
-export async function loadLabelLayout(pdvId: string, category?: string): Promise<LabelLayout> {
+export async function loadLabelLayout(pdvId: string, category?: string, productKey?: string): Promise<LabelLayout> {
   const { data, error } = await supabase.from("label_pdv_print_settings").select("settings").eq("pdv_id", pdvId).maybeSingle();
   if (error) throw error;
-  const layout = pickCategoryLayout(data?.settings, category);
+  const layout = pickCategoryLayout(data?.settings, category, productKey);
   if (layout.logoPath) {
     const { data: logo, error: logoError } = await supabase.storage.from("label-logos").download(layout.logoPath);
     if (logoError) throw new Error("Impossible de charger votre logo. Réessayez avant d’imprimer.");
@@ -144,10 +148,10 @@ export async function loadLabelLayout(pdvId: string, category?: string): Promise
   return layout;
 }
 
-export async function saveLabelLayout(pdvId: string, layout: LabelLayout, category?: string): Promise<void> {
+export async function saveLabelLayout(pdvId: string, layout: LabelLayout, category?: string, productKey?: string): Promise<void> {
   const { data, error: readError } = await supabase.from("label_pdv_print_settings").select("settings").eq("pdv_id", pdvId).maybeSingle();
   if (readError) throw readError;
-  const settings = mergeCategoryLayout(data?.settings, layout, category);
+  const settings = mergeCategoryLayout(data?.settings, layout, category, productKey);
   const { error } = await supabase.from("label_pdv_print_settings").upsert({ pdv_id: pdvId, settings: settings as never, updated_at: new Date().toISOString() });
   if (error) throw error;
 }

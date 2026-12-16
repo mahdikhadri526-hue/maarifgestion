@@ -8,7 +8,7 @@ import { fetchAllRows } from "@/lib/supabasePaginate";
 import { getAutocontrols, type AutocontrolEntry } from "@/lib/autocontrolData";
 import { useAuth } from "@/contexts/AuthContext";
 import { canDisplayAdminTable } from "@/lib/adminTableVisibility";
-import { addLabelCategory, loadLabelCategories, type LabelCategory, deleteLabelProduct, loadLabelProducts, saveLabelProduct, labelProductFields, labelProductFieldsForPreparation, type LabelProduct, isMiseEnPlaceCategory, isTartesCategory, dlcFromShelfLife, labelProductPhoto } from "@/lib/labelProducts";
+import { addLabelCategory, loadLabelCategories, type LabelCategory, deleteLabelProduct, loadLabelProducts, saveLabelProduct, labelProductFields, labelProductFieldsForPreparation, type LabelProduct, isMiseEnPlaceCategory, isTartesCategory, labelLayoutProductKey, dlcFromShelfLife, labelProductPhoto } from "@/lib/labelProducts";
 import { connectQz, disconnectQz, isAndroidDevice, isQzConnected, printQzLabel, qzConnectionError, QZ_PC_HOST, QZ_SECURE_PORT } from "@/lib/qzPrinting";
 import { declaredAllergens, defaultLabelTemplate, labelProduction, labelTraceCode, validateLabel, type LabelFields, type LabelMode } from "@/lib/labelPrinting";
 import { labelButtonPhoto } from "@/lib/labelButtonPhotos";
@@ -84,6 +84,10 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   const collaboratorRequiredMessage = "Sélectionnez un collaborateur du PDV pour pouvoir imprimer.";
   const [prepTime, setPrepTime] = useState(() => format(new Date(), "HH:mm"));
   const baseFields: LabelFields = collaborator ? { ...fields, tracabilite: labelTraceCode(collaborator) } : fields;
+  const activeSavedProduct = productId.startsWith("label:") ? savedProducts.find(row => `label:${row.id}` === productId) : undefined;
+  // Tartes only: each saved product has its own layout; every other category keeps one layout per category.
+  const layoutProductKey = labelLayoutProductKey(activeSavedProduct, productCategory);
+  const layoutSaveBlocked = isTartesCategory(productCategory) && !layoutProductKey ? "Choisissez ou enregistrez d’abord une Tarte : ses réglages lui sont propres." : undefined;
   const printableFields: LabelFields = usesShelfLife ? { ...baseFields, preparation: true, collaborateur: collaborator, heure: prepTime } : baseFields;
 
   useEffect(() => {
@@ -122,9 +126,9 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   useEffect(() => {
     if (!open || !pdvId) return;
     let active = true;
-    loadLabelLayout(pdvId, productCategory || undefined).then(saved => { if (active) setLayout(saved); }).catch(error => { if (active) toast.error("Réglages non chargés", { description: error instanceof Error ? error.message : String(error) }); });
+    loadLabelLayout(pdvId, productCategory || undefined, layoutProductKey).then(saved => { if (active) setLayout(saved); }).catch(error => { if (active) toast.error("Réglages non chargés", { description: error instanceof Error ? error.message : String(error) }); });
     return () => { active = false; };
-  }, [open, pdvId, productCategory]);
+  }, [open, pdvId, productCategory, layoutProductKey]);
 
   async function testPrint() {
     if (!hasCollaborator) { toast.error("Impression refusée", { description: collaboratorRequiredMessage }); return; }
@@ -281,8 +285,10 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
       for (const item of printItems) {
         let itemLayout = layout;
         if (!item.active && pdvId) {
-          if (!loadedLayouts.has(item.category)) loadedLayouts.set(item.category, await loadLabelLayout(pdvId, item.category));
-          itemLayout = loadedLayouts.get(item.category)!;
+          const itemKey = labelLayoutProductKey(item.product, item.category);
+          const cacheKey = `${item.category}|${itemKey ?? ""}`;
+          if (!loadedLayouts.has(cacheKey)) loadedLayouts.set(cacheKey, await loadLabelLayout(pdvId, item.category, itemKey));
+          itemLayout = loadedLayouts.get(cacheKey)!;
         }
         await printQzLabel(printer, item.fields, item.quantity, mode === "html" ? htmlTemplate : dplTemplate, mode, itemLayout);
       }
@@ -409,7 +415,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
         <Select value={mode} onValueChange={value => setMode(value as LabelMode)} disabled={busy}><SelectTrigger aria-label="Format d’impression"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="html">Pilote Windows — HTML</SelectItem><SelectItem value="dpl">Datamax — DPL</SelectItem></SelectContent></Select>
         <Label htmlFor="label-template">Modèle {mode.toUpperCase()}</Label><Textarea id="label-template" className="font-mono text-xs min-h-48" value={template} onChange={event => mode === "html" ? setHtmlTemplate(event.target.value) : setDplTemplate(event.target.value)} disabled={busy} />
       </div></details>
-      <LabelLayoutPanel layout={layout} onChange={setLayout} userId={pdvId ?? undefined} category={productCategory || undefined} fields={printableFields} template={htmlTemplate} mode={mode} busy={busy} canTest={hasCollaborator && connected && !!printer && !!template.trim()} onTest={testPrint} onSaveProduct={canManage && productId.startsWith("label:") && productDirty ? () => saveProduct(false) : undefined} />
+      <LabelLayoutPanel layout={layout} onChange={setLayout} userId={pdvId ?? undefined} category={productCategory || undefined} productKey={layoutProductKey} saveBlocked={layoutSaveBlocked} fields={printableFields} template={htmlTemplate} mode={mode} busy={busy} canTest={hasCollaborator && connected && !!printer && !!template.trim()} onTest={testPrint} onSaveProduct={canManage && productId.startsWith("label:") && productDirty ? () => saveProduct(false) : undefined} />
       </div>}
       {selectionError ? <p role="status" className="text-sm text-muted-foreground">{selectionError}</p> : productId && invalid && <p role="status" className="text-sm text-muted-foreground">{invalid}</p>}
       <Button onClick={print} disabled={!hasCollaborator || busy || loading || !!loadError || !connected || !printer || !printItems.length || !!selectionError || !template.trim()}><Printer className="h-4 w-4 mr-2" />{busy ? "Veuillez patienter…" : printItems.length > 1 ? `Imprimer la sélection (${selectedQuantityTotal})` : "Imprimer les étiquettes"}</Button>

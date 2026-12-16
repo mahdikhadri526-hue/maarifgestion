@@ -15,6 +15,7 @@ export type LabelProduct = {
   category?: string;
   shelf_life_days?: number | null;
   photo?: string | null;
+  source_id?: string | null;
 };
 
 function normalizedCategory(name?: string) {
@@ -27,6 +28,15 @@ export function isMiseEnPlaceCategory(name?: string) {
 
 export function isTartesCategory(name?: string) {
   return normalizedCategory(name) === "tartes";
+}
+
+/**
+ * Tartes keep one label layout per product. A mirrored product shares the key of its source,
+ * so the copied settings match on the mirror PDV. Other categories keep one layout per category.
+ */
+export function labelLayoutProductKey(product?: Pick<LabelProduct, "id" | "category" | "source_id"> | null, category = product?.category): string | undefined {
+  if (!product?.id || !isTartesCategory(category || "Tartes")) return undefined;
+  return product.source_id || product.id;
 }
 
 export function dlcFromShelfLife(production: string, days: number | null | undefined): string {
@@ -49,7 +59,7 @@ export function labelProductFieldsForPreparation(row: LabelProduct, productionDa
 
 export async function loadLabelProducts(pdvId: string): Promise<LabelProduct[]> {
   if (!pdvId) throw new Error("Sélectionnez un point de vente.");
-  return fetchAllRows<LabelProduct>(() => supabase.from("label_products").select("id,pdv_id,name,production_date,dlc,lot,ingredients,allergens,custom_lines,category,shelf_life_days,photo").eq("pdv_id", pdvId));
+  return fetchAllRows<LabelProduct>(() => supabase.from("label_products").select("id,pdv_id,name,production_date,dlc,lot,ingredients,allergens,custom_lines,category,shelf_life_days,photo,source_id").eq("pdv_id", pdvId));
 }
 
 export async function deleteLabelProduct(pdvId: string, id: string): Promise<void> {
@@ -68,7 +78,7 @@ export async function saveLabelProduct(pdvId: string, fields: LabelFields, id?: 
   const query = id
     ? supabase.from("label_products").update(payload).eq("id", id).eq("pdv_id", pdvId)
     : supabase.from("label_products").insert({ ...payload, pdv_id: pdvId });
-  const { data, error } = await query.select("id,pdv_id,name,production_date,dlc,lot,ingredients,allergens,custom_lines,category,shelf_life_days,photo").single();
+  const { data, error } = await query.select("id,pdv_id,name,production_date,dlc,lot,ingredients,allergens,custom_lines,category,shelf_life_days,photo,source_id").single();
   if (error) throw error;
   return data;
 }

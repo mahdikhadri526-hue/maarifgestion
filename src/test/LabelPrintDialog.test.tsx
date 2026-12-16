@@ -102,12 +102,12 @@ describe("Formulaire étiquettes", () => {
     await pick("Tarte test");
     expect(screen.getByLabelText("Écritures libres (facultatif)").parentElement).toHaveTextContent("Chaque Tarte conserve ses propres écritures : elles ne sont pas copiées aux autres produits.");
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer pour le PDV" }));
-    await waitFor(() => expect(mocks.saveLayout).toHaveBeenCalledWith("pdv-test", expect.any(Object), "Tartes"));
+    await waitFor(() => expect(mocks.saveLayout).toHaveBeenCalledWith("pdv-test", expect.any(Object), "Tartes", "free-line"));
     expect(mocks.saveProduct).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText("Écritures libres (facultatif)"), { target: { value: lignes } });
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer pour le PDV" }));
     await waitFor(() => expect(mocks.saveProduct).toHaveBeenCalledWith("pdv-test", expect.objectContaining({ lignes }), "free-line", "Tartes", null, null));
-    expect(mocks.saveLayout).toHaveBeenCalledWith("pdv-test", expect.any(Object), "Tartes");
+    expect(mocks.saveLayout).toHaveBeenCalledWith("pdv-test", expect.any(Object), "Tartes", "free-line");
     await pick("Autre tarte");
     expect(screen.getByLabelText("Écritures libres (facultatif)")).toHaveValue("Ancien texte");
     expect(screen.getByLabelText("Ingrédients (facultatif)")).toHaveValue("Pommes");

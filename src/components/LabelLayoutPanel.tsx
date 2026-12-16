@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 
-type Props = { layout: LabelLayout; onChange: (l: LabelLayout) => void; userId?: string; category?: string; fields: LabelFields; template: string; mode: LabelMode; busy: boolean; canTest: boolean; onTest: () => void; onSaveProduct?: () => Promise<boolean> };
+type Props = { layout: LabelLayout; onChange: (l: LabelLayout) => void; userId?: string; category?: string; productKey?: string; saveBlocked?: string; fields: LabelFields; template: string; mode: LabelMode; busy: boolean; canTest: boolean; onTest: () => void; onSaveProduct?: () => Promise<boolean> };
 
 const groups: { title: string; items: [LabelNumericSetting, string, number][] }[] = [
   { title: "Dimensions (mm)", items: [["width", "Largeur", 1], ["height", "Hauteur", 1]] },
@@ -17,7 +17,7 @@ const groups: { title: string; items: [LabelNumericSetting, string, number][] }[
   { title: "Marges (mm)", items: [["marginTop", "Haut", 0.5], ["marginBottom", "Bas", 0.5], ["marginLeft", "Gauche", 0.5], ["marginRight", "Droite", 0.5]] },
 ];
 
-export function LabelLayoutPanel({ layout, onChange, userId, category, fields, template, mode, busy, canTest, onTest, onSaveProduct }: Props) {
+export function LabelLayoutPanel({ layout, onChange, userId, category, productKey, saveBlocked, fields, template, mode, busy, canTest, onTest, onSaveProduct }: Props) {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   async function addLogo(file?: File) {
@@ -49,8 +49,8 @@ export function LabelLayoutPanel({ layout, onChange, userId, category, fields, t
     setSaving(true);
     try {
       if (onSaveProduct && !await onSaveProduct()) return;
-      await saveLabelLayout(userId, layout, category);
-      toast.success(category ? `Réglages enregistrés pour la catégorie ${category}` : "Réglages enregistrés pour les prochaines impressions");
+      await saveLabelLayout(userId, layout, category, productKey);
+      toast.success(productKey ? "Réglages enregistrés pour ce produit uniquement" : category ? `Réglages enregistrés pour la catégorie ${category}` : "Réglages enregistrés pour les prochaines impressions");
     }
     catch (e) { toast.error("Réglages non enregistrés", { description: e instanceof Error ? e.message : String(e) }); }
     finally { setSaving(false); }
@@ -96,9 +96,10 @@ export function LabelLayoutPanel({ layout, onChange, userId, category, fields, t
             <Input id={`layout-${key}`} type="number" step={step} value={layout[key]} disabled={busy} onChange={e => { const v = Number(e.target.value); if (Number.isFinite(v)) onChange({ ...layout, [key]: v }); }} />
           </div>)}</div></div>)}
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" onClick={save} disabled={busy || saving || uploading || !userId}><Save className="h-4 w-4 mr-1" />Enregistrer pour le PDV</Button>
+          <Button size="sm" onClick={save} disabled={busy || saving || uploading || !userId || !!saveBlocked}><Save className="h-4 w-4 mr-1" />Enregistrer pour le PDV</Button>
           <Button size="sm" variant="ghost" onClick={() => onChange(defaultLabelLayout)} disabled={busy || uploading}><RotateCcw className="h-4 w-4 mr-1" />Valeurs par défaut</Button>
         </div>
+        {saveBlocked ? <p role="status" className="text-xs text-muted-foreground">{saveBlocked}</p> : productKey && <p className="text-xs text-muted-foreground">Ces réglages sont propres à ce produit : les autres Tartes ne sont pas modifiées.</p>}
       </div>
       <div className="space-y-2 order-first md:order-none sticky top-0 z-10 self-start bg-background pb-2 shadow-sm md:shadow-none">
         <p className="text-xs font-semibold text-muted-foreground">Aperçu en temps réel</p>
