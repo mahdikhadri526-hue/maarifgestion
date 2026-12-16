@@ -5,9 +5,9 @@ import { OPERATORS } from "@/lib/operators";
 import { MANAGERS } from "@/lib/managers";
 
 // Les listes de noms (Effectué par / Collaborateur / Visa manager) ne sont
-// visibles que pour l'admin principal et le compte gestionmaarif1@gmail.com.
-// Pour tous les autres PDV/comptes, les listes sont vides.
-const ALLOWED_EMAILS = ["khadri1982@gmail.com", "gestionmaarif1@gmail.com"];
+// visibles que pour les administrateurs Maarif et le compte des étiquettes.
+// Pour tous les autres PDV/comptes, seules les personnalisations du PDV sont visibles.
+const ALLOWED_EMAILS = ["khadri1982@gmail.com", "gestionmaarif1@gmail.com", "gestion-etiquettes@oliveri.com"];
 
 export function useRosterAllowed(): boolean {
   const { user, isAdmin } = useAuth();
