@@ -7,7 +7,10 @@ import { useOperators } from "@/lib/roster";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Minus, Send } from "lucide-react";
+import { Plus, Minus, Send, Check, ChevronsUpDown } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { MultiUnitInput, MultiUnitValues, EMPTY_MULTI, totalPieces, dominantUnit } from "./MultiUnitInput";
 import { ENABLE_TRANSFERTS } from "@/lib/featureFlags";
@@ -28,6 +31,7 @@ export function MovementForm({ onMovementAdded }: MovementFormProps) {
   const [displayCategory, setDisplayCategory] = useState("alimentaire");
   const stockCategories = useStockCategories();
   const [productId, setProductId] = useState("");
+  const [productSearchOpen, setProductSearchOpen] = useState(false);
   const [multi, setMulti] = useState<MultiUnitValues>(EMPTY_MULTI);
   const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
   const [lotNumber, setLotNumber] = useState("");
@@ -253,7 +257,7 @@ export function MovementForm({ onMovementAdded }: MovementFormProps) {
         </div>
         <div>
           <label className="text-xs font-medium text-muted-foreground mb-1 block">Catégorie</label>
-          <Select value={displayCategory} onValueChange={(v) => { const row = stockCategories.categories.find(c => c.category_key === v); if (!row) return; setDisplayCategory(v); setCategory(row.base_category); setProductId(""); }}>
+          <Select value={displayCategory} onValueChange={(v) => { const row = stockCategories.categories.find(c => c.category_key === v); if (!row) return; setDisplayCategory(v); setCategory(row.base_category); setProductId(""); setProductSearchOpen(false); }}>
             <SelectTrigger><SelectValue /></SelectTrigger>
             <SelectContent>
               {stockCategories.activeCategories.map(row => <SelectItem key={row.category_key} value={row.category_key}>{row.name}</SelectItem>)}
@@ -262,14 +266,42 @@ export function MovementForm({ onMovementAdded }: MovementFormProps) {
         </div>
         <div>
           <label className="text-xs font-medium text-muted-foreground mb-1 block">Produit</label>
-          <Select value={productId} onValueChange={setProductId}>
-            <SelectTrigger><SelectValue placeholder="Sélectionner un produit" /></SelectTrigger>
-            <SelectContent>
-              {products.map((p) => (
-                <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Popover open={productSearchOpen} onOpenChange={setProductSearchOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                role="combobox"
+                aria-label="Produit"
+                aria-expanded={productSearchOpen}
+                className="w-full justify-between font-normal"
+              >
+                <span className="truncate">{selectedProduct?.name || "Sélectionner un produit"}</span>
+                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] min-w-[280px] p-0">
+              <Command>
+                <CommandInput placeholder="Rechercher un produit…" aria-label="Rechercher un produit" />
+                <CommandList>
+                  <CommandEmpty>Aucun produit trouvé.</CommandEmpty>
+                  {products.map((p) => (
+                    <CommandItem
+                      key={p.id}
+                      value={`${p.name} ${p.id}`}
+                      onSelect={() => {
+                        setProductId(p.id);
+                        setProductSearchOpen(false);
+                      }}
+                    >
+                      <Check className={cn("mr-2 h-4 w-4", productId === p.id ? "opacity-100" : "opacity-0")} />
+                      {p.name}
+                    </CommandItem>
+                  ))}
+                </CommandList>
+              </Command>
+            </PopoverContent>
+          </Popover>
         </div>
         <div>
           <label className="text-xs font-medium text-muted-foreground mb-1 block">
