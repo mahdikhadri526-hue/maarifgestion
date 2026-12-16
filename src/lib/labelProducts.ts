@@ -73,31 +73,6 @@ export async function saveLabelProduct(pdvId: string, fields: LabelFields, id?: 
   return data;
 }
 
-/** Saves an existing Tarte and shares only its free lines with the other Tartes of the same PDV, atomically. */
-export async function saveTarteLabelProduct(pdvId: string, fields: LabelFields, id: string, category: string, shelfLifeDays: number | null, photo: string | null): Promise<LabelProduct> {
-  if (!pdvId) throw new Error("Sélectionnez un point de vente.");
-  if (!id) throw new Error("Sélectionnez un produit Tarte enregistré.");
-  if (!isTartesCategory(category)) throw new Error("La recopie des écritures libres est réservée à la catégorie Tartes.");
-  const invalid = validateLabel(fields, 1);
-  if (invalid) throw new Error(invalid);
-  const { data, error } = await supabase.rpc("save_tarte_label_product", {
-    p_id: id,
-    p_pdv_id: pdvId,
-    p_name: fields.nom.trim(),
-    p_production_date: fields.production,
-    p_dlc: fields.dlc,
-    p_lot: fields.lot.trim(),
-    p_ingredients: fields.ingredients.trim(),
-    p_allergens: fields.allergenes.trim(),
-    p_custom_lines: fields.lignes.trim(),
-    p_category: category.trim(),
-    p_shelf_life_days: isMiseEnPlaceCategory(category) ? shelfLifeDays : null,
-    p_photo: photo,
-  } as never);
-  if (error) throw error;
-  return data;
-}
-
 export type LabelCategory = { id: string; pdv_id: string; name: string };
 
 export async function loadLabelCategories(pdvId: string): Promise<LabelCategory[]> {
