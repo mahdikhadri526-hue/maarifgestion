@@ -1,10 +1,11 @@
 import { within, fireEvent, render, screen, waitFor, cleanup } from "@testing-library/react";
 import { format } from "date-fns";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-const mocks = vi.hoisted(() => ({ print: vi.fn().mockResolvedValue(undefined), connect: vi.fn().mockResolvedValue(["Datamax-O'Neil I-4208"]), get: vi.fn(), rows: vi.fn(), loadCategories: vi.fn().mockResolvedValue([{ id: "cat1", pdv_id: "pdv-test", name: "Tartes" }]), addCategory: vi.fn(), loadProducts: vi.fn().mockResolvedValue([]), saveProduct: vi.fn(), saveTarteProduct: vi.fn(), saveLayout: vi.fn().mockResolvedValue(undefined), deleteProduct: vi.fn().mockResolvedValue(undefined), operators: ["ElMahdi Khadri", "Amina Berrada"], android: false }));
+const mocks = vi.hoisted(() => ({ checkCode: vi.fn(async (code: string) => code === "4321"), print: vi.fn().mockResolvedValue(undefined), connect: vi.fn().mockResolvedValue(["Datamax-O'Neil I-4208"]), get: vi.fn(), rows: vi.fn(), loadCategories: vi.fn().mockResolvedValue([{ id: "cat1", pdv_id: "pdv-test", name: "Tartes" }]), addCategory: vi.fn(), loadProducts: vi.fn().mockResolvedValue([]), saveProduct: vi.fn(), saveTarteProduct: vi.fn(), saveLayout: vi.fn().mockResolvedValue(undefined), deleteProduct: vi.fn().mockResolvedValue(undefined), operators: ["ElMahdi Khadri", "Amina Berrada"], android: false }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ pdvId: "pdv-test", user: { id: "user-test", email: "khadri1982@gmail.com" }, hasAdminRole: true, can: () => true }) }));
 vi.mock("@/lib/labelProducts", async () => ({ ...(await vi.importActual<typeof import("@/lib/labelProducts")>("@/lib/labelProducts")), loadLabelCategories: mocks.loadCategories, addLabelCategory: mocks.addCategory, loadLabelProducts: mocks.loadProducts, saveLabelProduct: mocks.saveProduct, saveTarteLabelProduct: mocks.saveTarteProduct, deleteLabelProduct: mocks.deleteProduct }));
 vi.mock("@/lib/qzPrinting", () => ({ connectQz: mocks.connect, disconnectQz: vi.fn(), isQzConnected: () => true, printQzLabel: mocks.print, isAndroidDevice: () => mocks.android, qzConnectionError: (error: unknown) => String(error), QZ_PC_HOST: "192.168.110.24", QZ_SECURE_PORT: 8181 }));
+vi.mock("@/lib/kioskPin", () => ({ checkKioskPin: mocks.checkCode }));
 vi.mock("@/lib/autocontrolData", () => ({ getAutocontrols: mocks.get }));
 vi.mock("@/lib/roster", () => ({ useOperators: () => mocks.operators }));
 vi.mock("@/lib/supabasePaginate", () => ({ fetchAllRows: mocks.rows }));
@@ -20,6 +21,12 @@ beforeAll(() => {
   HTMLElement.prototype.releasePointerCapture = vi.fn();
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); mocks.android = false; });
+async function openSettings() {
+  fireEvent.click(screen.getByRole("button", { name: "Paramètres" }));
+  fireEvent.change(screen.getByLabelText("Code des paramètres"), { target: { value: "4321" } });
+  fireEvent.click(screen.getByRole("button", { name: "Valider" }));
+  await screen.findByRole("button", { name: "Masquer les paramètres" });
+}
 const productButtons = () => within(screen.getByRole("group", { name: "Produit" })).queryAllByRole("button").map(b => b.textContent);
 const pick = async (name: string) => fireEvent.click(await within(screen.getByRole("group", { name: "Produit" })).findByRole("button", { name }));
 function choose(label: string, option: string) {
@@ -27,10 +34,23 @@ function choose(label: string, option: string) {
   fireEvent.click(screen.getByRole("option", { name: option }));
 }
 describe("Formulaire étiquettes", () => {
+  it("garde les paramètres masqués sans le bon code", async () => {
+    render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />);
+    expect(screen.queryByText("Réglage de l’étiquette")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Paramètres" }));
+    expect(screen.queryByText("Réglage de l’étiquette")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Code des paramètres"), { target: { value: "0000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Valider" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Code incorrect");
+    expect(screen.queryByText("Réglage de l’étiquette")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Code des paramètres"), { target: { value: "4321" } });
+    fireEvent.click(screen.getByRole("button", { name: "Valider" }));
+    expect(await screen.findByText("Réglage de l’étiquette")).toBeInTheDocument();
+  });
   it("crée un produit avec les informations saisies par l’utilisateur puis les recharge automatiquement", async () => {
     const row = { id: "saved1", pdv_id: "pdv-test", category: "Tartes", name: "Gâteau", production_date: "2026-12-01", dlc: "2026-12-03", lot: "G01", ingredients: "Farine, œufs", allergens: "Gluten, œufs", custom_lines: "À conserver au froid" };
     mocks.saveProduct.mockResolvedValue(row);
-    render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />); fireEvent.click(screen.getByRole("button", { name: "Paramètres" }));
+    render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />); await openSettings();
     await waitFor(() => expect(mocks.loadProducts).toHaveBeenCalledWith("pdv-test"));
     fireEvent.click(screen.getByRole("button", { name: "Nouveau produit d’étiquette" }));
     for (const [label, value] of [["Nom", "Gâteau"], ["Date de production", "2026-12-01"], ["DLC", "2026-12-03"], ["Lot", "G01"], ["Ingrédients (facultatif)", "Farine, œufs"], ["Allergènes validés (facultatif)", "Gluten, œufs"], ["Écritures libres (facultatif)", "À conserver au froid"]]) fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -77,7 +97,7 @@ describe("Formulaire étiquettes", () => {
     mocks.loadProducts.mockResolvedValue([row, otherTarte, glace]);
     mocks.saveTarteProduct.mockResolvedValue({ ...row, custom_lines: lignes });
     render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Paramètres" }));
+    await openSettings();
     await waitFor(() => expect(mocks.loadProducts).toHaveBeenCalledWith("pdv-test"));
     await pick("Tarte test");
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer pour le PDV" }));
@@ -96,7 +116,7 @@ describe("Formulaire étiquettes", () => {
   });
   it("n’affiche que les produits enregistrés et imprime deux copies du produit choisi", async () => {
     mocks.loadProducts.mockResolvedValue([{ id: "saved2", pdv_id: "pdv-test", name: "Crêpe", production_date: "2026-11-30", dlc: "2026-12-01", lot: "LOT30", ingredients: "Farine", allergens: "Gluten", custom_lines: "" }]);
-    render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[{ id: "crepe", name: "Crêpe", notes: "Allergènes : Gluten" }]} recipes={[{ id: "recipe", finished_product_id: "crepe" }]} stockMap={new Map([["farine", { name: "Farine", category: "alimentaire" }], ["boite", { name: "Boîte", category: "emballage" }]])} />); fireEvent.click(screen.getByRole("button", { name: "Paramètres" }));
+    render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[{ id: "crepe", name: "Crêpe", notes: "Allergènes : Gluten" }]} recipes={[{ id: "recipe", finished_product_id: "crepe" }]} stockMap={new Map([["farine", { name: "Farine", category: "alimentaire" }], ["boite", { name: "Boîte", category: "emballage" }]])} />); await openSettings();
     await waitFor(() => expect(mocks.loadProducts).toHaveBeenCalledWith("pdv-test"));
     fireEvent.click(screen.getByRole("button", { name: "Actualiser les imprimantes" }));
     await waitFor(() => expect(screen.getByLabelText("Imprimante Windows")).toHaveTextContent("I-4208"));
@@ -116,7 +136,7 @@ describe("Formulaire étiquettes", () => {
     const base = { pdv_id: "pdv-test", production_date: "2026-12-13", dlc: "2026-12-15", ingredients: "", allergens: "", custom_lines: "" };
     mocks.loadProducts.mockResolvedValue([{ ...base, id: "multi-crepe", name: "Crêpe", lot: "C13" }, { ...base, id: "multi-gaufre", name: "Gaufre", lot: "G13" }]);
     render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Paramètres" }));
+    await openSettings();
     await waitFor(() => expect(mocks.connect).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.getByLabelText("Imprimante Windows")).toHaveTextContent("I-4208"));
     await pick("Crêpe");
@@ -140,7 +160,7 @@ describe("Formulaire étiquettes", () => {
       { ...base, id: "date-miel", name: "Miel", dlc: "2026-12-20", shelf_life_days: 7, lot: "M13" },
     ]);
     render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Paramètres" }));
+    await openSettings();
     await waitFor(() => expect(screen.getByLabelText("Imprimante Windows")).toHaveTextContent("I-4208"));
     const today = format(new Date(), "yyyy-MM-dd");
     await pick("Jus de citron");
@@ -226,7 +246,7 @@ describe("Formulaire étiquettes", () => {
   });
   it("supprime le produit enregistré après confirmation sans appeler les recettes ni les stocks", async () => {
     mocks.loadProducts.mockResolvedValue([{ id: "saved3", pdv_id: "pdv-test", name: "Gaufre", production_date: "2026-12-09", dlc: "2026-12-10", lot: "G09", ingredients: "", allergens: "", custom_lines: "" }]);
-    render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />); fireEvent.click(screen.getByRole("button", { name: "Paramètres" }));
+    render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />); await openSettings();
     await waitFor(() => expect(mocks.loadProducts).toHaveBeenCalledWith("pdv-test"));
     await pick("Gaufre");
     fireEvent.click(screen.getByRole("button", { name: "Supprimer ce produit d’étiquette" }));
@@ -240,7 +260,7 @@ describe("Formulaire étiquettes", () => {
   });
   it("propose les collaborateurs du PDV et imprime la date du jour avec leurs initiales", async () => {
     mocks.loadProducts.mockResolvedValue([{ id: "saved4", pdv_id: "pdv-test", name: "Crêpe", production_date: "2026-12-09", dlc: "2026-12-10", lot: "C09", ingredients: "", allergens: "", custom_lines: "" }]);
-    render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />); fireEvent.click(screen.getByRole("button", { name: "Paramètres" }));
+    render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />); await openSettings();
     await waitFor(() => expect(mocks.loadProducts).toHaveBeenCalledWith("pdv-test"));
     await pick("Crêpe");
     fireEvent.change(screen.getByLabelText("Nombre d’étiquettes — Crêpe"), { target: { value: "1" } });
@@ -258,7 +278,7 @@ describe("Formulaire étiquettes", () => {
   it("refuse toute impression sans collaborateur puis autorise après son choix", async () => {
     mocks.loadProducts.mockResolvedValue([{ id: "required-name", pdv_id: "pdv-test", name: "Crêpe", production_date: "2026-12-13", dlc: "2026-12-15", lot: "C13", ingredients: "", allergens: "", custom_lines: "" }]);
     render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Paramètres" }));
+    await openSettings();
     await waitFor(() => expect(screen.getByLabelText("Imprimante Windows")).toHaveTextContent("I-4208"));
     await pick("Crêpe");
     fireEvent.change(screen.getByLabelText("Nombre d’étiquettes — Crêpe"), { target: { value: "2" } });
@@ -284,7 +304,7 @@ describe("Formulaire étiquettes", () => {
   it("ne propose la création d’un produit que dans les paramètres", async () => {
     render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />);
     expect(screen.queryByRole("button", { name: "Nouveau produit d’étiquette" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Paramètres" }));
+    await openSettings();
     expect(screen.getByRole("button", { name: "Nouveau produit d’étiquette" })).toBeInTheDocument();
   });
 });
@@ -294,7 +314,7 @@ describe("Classement des produits d’étiquette", () => {
     mocks.loadProducts.mockResolvedValue([{ ...base, id: "tarte", name: "Citron", category: "Tartes" }, { ...base, id: "glace", name: "Vanille", category: "Glaces" }]);
     mocks.loadCategories.mockResolvedValue([{ id: "t", pdv_id: "pdv-test", name: "Tartes" }, { id: "g", pdv_id: "pdv-test", name: "Glaces" }]);
     mocks.addCategory.mockResolvedValue({ id: "m", pdv_id: "pdv-test", name: "Macarons" });
-    render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />); fireEvent.click(screen.getByRole("button", { name: "Paramètres" }));
+    render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />); await openSettings();
     await pick("Citron");
     fireEvent.change(screen.getByLabelText("Nombre d’étiquettes — Citron"), { target: { value: "1" } });
     fireEvent.click(within(screen.getByRole("group", { name: "Catégorie des produits" })).getByRole("button", { name: "Tartes" }));

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { format } from "date-fns";
 import { LabelLayoutPanel, LabelPreview } from "@/components/LabelLayoutPanel";
 import { defaultLabelLayout, loadLabelLayout, type LabelLayout } from "@/lib/labelLayout";
-import { Cable, Image as ImageIcon, Loader2, Plus, Printer, Save, Settings, Trash2, Unplug } from "lucide-react";
+import { Cable, Image as ImageIcon, Loader2, Lock, Plus, Printer, Save, Settings, Trash2, Unplug } from "lucide-react";
 import { supabase } from "@/lib/db";
 import { fetchAllRows } from "@/lib/supabasePaginate";
 import { getAutocontrols, type AutocontrolEntry } from "@/lib/autocontrolData";
@@ -12,6 +12,7 @@ import { addLabelCategory, loadLabelCategories, type LabelCategory, deleteLabelP
 import { connectQz, disconnectQz, isAndroidDevice, isQzConnected, printQzLabel, qzConnectionError, QZ_PC_HOST, QZ_SECURE_PORT } from "@/lib/qzPrinting";
 import { declaredAllergens, defaultLabelTemplate, labelProduction, labelTraceCode, validateLabel, type LabelFields, type LabelMode } from "@/lib/labelPrinting";
 import { labelButtonPhoto } from "@/lib/labelButtonPhotos";
+import { checkKioskPin } from "@/lib/kioskPin";
 import { useOperators } from "@/lib/roster";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -48,6 +49,11 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   const shelfLifeNumber = usesShelfLife && shelfLife.trim() !== "" && Number.isInteger(Number(shelfLife)) && Number(shelfLife) >= 0 ? Number(shelfLife) : null;
   const [newCategoryName, setNewCategoryName] = useState("");
   const [showSettings, setShowSettings] = useState(false);
+  const [settingsUnlocked, setSettingsUnlocked] = useState(false);
+  const [askSettingsCode, setAskSettingsCode] = useState(false);
+  const [settingsCode, setSettingsCode] = useState("");
+  const [checkingCode, setCheckingCode] = useState(false);
+  const [settingsCodeError, setSettingsCodeError] = useState("");
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogError, setCatalogError] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -82,6 +88,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
 
   useEffect(() => {
     generation.current += 1;
+    setShowSettings(false); setSettingsUnlocked(false); setAskSettingsCode(false); setSettingsCode(""); setSettingsCodeError("");
     setProductId(""); setProductDirty(false); setFields(emptyFields()); setEntries([]); setEntryId("none"); setQuantities({}); setLoadError(""); setLoading(false); setConfirmDelete(false); setCollaborator(""); setPrepTime(format(new Date(), "HH:mm")); setCategoryFilter("all"); setProductCategory("Tartes"); setNewCategoryName(""); setShelfLife(""); setPhoto(null);
     if (!open) return;
     const timer = window.setInterval(() => setConnected(isQzConnected()), 1000);
@@ -165,6 +172,22 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
     generation.current += 1; setPhoto(null);
     setProductCategory(categoryFilter !== "all" ? categoryFilter : categories.find(row => row.name === "Tartes")?.name || categories[0]?.name || "");
     setProductId("new"); setProductDirty(false); setFields(emptyFields()); setEntryId("none"); setEntries([]); setLoadError(""); setLoading(false);
+  }
+
+  function toggleSettings() {
+    if (showSettings) { setShowSettings(false); return; }
+    if (settingsUnlocked) { setShowSettings(true); return; }
+    setSettingsCode(""); setSettingsCodeError(""); setAskSettingsCode(v => !v);
+  }
+
+  /** Settings stay hidden until the code is confirmed by the database; the code is asked again at each opening of the window. */
+  async function unlockSettings() {
+    if (!settingsCode.trim() || checkingCode) return;
+    setCheckingCode(true);
+    try {
+      if (await checkKioskPin(settingsCode.trim())) { setSettingsUnlocked(true); setAskSettingsCode(false); setShowSettings(true); setSettingsCodeError(""); }
+      else setSettingsCodeError("Code incorrect. Les paramètres restent masqués.");
+    } finally { setSettingsCode(""); setCheckingCode(false); }
   }
 
   async function saveProduct(showSuccess = true): Promise<boolean> {
@@ -325,9 +348,14 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
       {catalogError && <p role="alert" className="text-sm text-destructive">{catalogError}</p>}
       {!showSettings && productId && <LabelPreview layout={layout} fields={printableFields} template={htmlTemplate} />}
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" variant="outline" aria-expanded={showSettings} onClick={() => setShowSettings(v => !v)}><Settings className="h-4 w-4 mr-2" />{showSettings ? "Masquer les paramètres" : "Paramètres"}</Button>
+        <Button type="button" variant="outline" aria-expanded={showSettings} onClick={toggleSettings}>{settingsUnlocked ? <Settings className="h-4 w-4 mr-2" /> : <Lock className="h-4 w-4 mr-2" />}{showSettings ? "Masquer les paramètres" : "Paramètres"}</Button>
       </div>
-      {showSettings && <div className="space-y-4 rounded-md border p-3">
+      {askSettingsCode && !settingsUnlocked && <form className="flex flex-wrap items-end gap-2 rounded-md border p-3" onSubmit={event => { event.preventDefault(); void unlockSettings(); }}>
+        <div className="space-y-1"><Label htmlFor="label-settings-code">Code des paramètres</Label><Input id="label-settings-code" type="password" inputMode="numeric" autoComplete="off" autoFocus className="w-40" value={settingsCode} onChange={event => { setSettingsCode(event.target.value); setSettingsCodeError(""); }} /></div>
+        <Button type="submit" disabled={!settingsCode.trim() || checkingCode}>{checkingCode ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}Valider</Button>
+        {settingsCodeError && <p role="alert" className="w-full text-sm text-destructive">{settingsCodeError}</p>}
+      </form>}
+      {showSettings && settingsUnlocked && <div className="space-y-4 rounded-md border p-3">
       {canManage && <div className="flex flex-wrap items-center gap-2"><Button type="button" variant="outline" onClick={newProduct} disabled={busy}><Plus className="h-4 w-4 mr-1" /> Nouveau produit d’étiquette</Button><p className="text-xs text-muted-foreground">Créez un produit dans les paramètres, complétez ses textes puis enregistrez-le.</p></div>}
       <div className="flex flex-wrap items-center gap-2">
         <span role="status" className={connected ? "text-success text-sm" : "text-muted-foreground text-sm"}>{connected ? (android ? "PC Windows connecté" : "QZ Tray connecté") : connecting ? "Connexion automatique au PC…" : "QZ Tray déconnecté"}</span>
