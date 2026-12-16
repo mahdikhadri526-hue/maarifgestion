@@ -1283,6 +1283,40 @@ export type Database = {
           },
         ]
       }
+      label_pdv_mirrors: {
+        Row: {
+          created_at: string
+          pdv_id: string
+          source_pdv_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          pdv_id: string
+          source_pdv_id: string
+        }
+        Update: {
+          created_at?: string
+          pdv_id?: string
+          source_pdv_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "label_pdv_mirrors_pdv_id_fkey"
+            columns: ["pdv_id"]
+            isOneToOne: true
+            referencedRelation: "pdvs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "label_pdv_mirrors_source_pdv_id_fkey"
+            columns: ["source_pdv_id"]
+            isOneToOne: false
+            referencedRelation: "pdvs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       label_pdv_print_settings: {
         Row: {
           pdv_id: string
@@ -1347,6 +1381,7 @@ export type Database = {
           photo: string | null
           production_date: string
           shelf_life_days: number | null
+          source_id: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -1364,6 +1399,7 @@ export type Database = {
           photo?: string | null
           production_date: string
           shelf_life_days?: number | null
+          source_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -1380,6 +1416,7 @@ export type Database = {
           photo?: string | null
           production_date?: string
           shelf_life_days?: number | null
+          source_id?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -1395,6 +1432,13 @@ export type Database = {
             columns: ["pdv_id"]
             isOneToOne: false
             referencedRelation: "pdvs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "label_products_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "label_products"
             referencedColumns: ["id"]
           },
         ]
@@ -3505,6 +3549,7 @@ export type Database = {
           photo: string | null
           production_date: string
           shelf_life_days: number | null
+          source_id: string | null
           updated_at: string
         }
         SetofOptions: {
