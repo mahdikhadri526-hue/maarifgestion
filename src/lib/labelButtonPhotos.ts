@@ -25,6 +25,11 @@ import jusOrange from "@/assets/label-products/jus-orange.asset.json";
 import fruitsMacedoine from "@/assets/label-products/fruits-macedoine.asset.json";
 import painSavoie from "@/assets/label-products/pain-savoie-rectangle.asset.json";
 import chocolatBlanc from "@/assets/label-products/chocolat-blanc.asset.json";
+import amandeCaramelisee from "@/assets/label-products/amande-caramelisee.asset.json";
+import orangeConfit from "@/assets/label-products/orange-confit.asset.json";
+import bigarreaux from "@/assets/label-products/bigarreaux.asset.json";
+import pateCrepe from "@/assets/label-products/pate-crepe.asset.json";
+import pateGaufre from "@/assets/label-products/pate-gaufre.asset.json";
 
 const normalize = (name: string) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’]/g, "'").trim().toUpperCase();
 const photos: Record<string, string> = {
@@ -55,6 +60,11 @@ const photos: Record<string, string> = {
   "FRUITS MACEDOINE": fruitsMacedoine.url,
   "PAIN DE SAVOIE": painSavoie.url,
   "CHOCOLAT BLANC": chocolatBlanc.url,
+  "AMANDE CARAMELISE": amandeCaramelisee.url,
+  "ORANGE CONFIT": orangeConfit.url,
+  "BIGARREAUX": bigarreaux.url,
+  "PATE A CREPE": pateCrepe.url,
+  "PATE A GAUFFRE": pateGaufre.url,
 };
 
 /** Personal photos win; an empty string explicitly hides the illustrative photo. */
