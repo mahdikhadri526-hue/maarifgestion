@@ -30,6 +30,8 @@ import orangeConfit from "@/assets/label-products/orange-confit.asset.json";
 import bigarreaux from "@/assets/label-products/bigarreaux.asset.json";
 import pateCrepe from "@/assets/label-products/pate-crepe.asset.json";
 import pateGaufre from "@/assets/label-products/pate-gaufre.asset.json";
+import smarties from "@/assets/label-products/smarties.asset.json";
+import noixTopping from "@/assets/label-products/noix-topping.asset.json";
 
 const normalize = (name: string) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’]/g, "'").trim().toUpperCase();
 const photos: Record<string, string> = {
@@ -65,6 +67,8 @@ const photos: Record<string, string> = {
   "BIGARREAUX": bigarreaux.url,
   "PATE A CREPE": pateCrepe.url,
   "PATE A GAUFFRE": pateGaufre.url,
+  "SMARTIES": smarties.url,
+  "NOIX TOPPING": noixTopping.url,
 };
 
 /** Personal photos win; an empty string explicitly hides the illustrative photo. */
