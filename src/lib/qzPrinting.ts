@@ -65,8 +65,9 @@ export async function printQzLabel(printer: string, fields: LabelFields, quantit
   // Layout only applies to HTML when the user saved settings; DPL commands stay untouched.
   const useLayout = mode === "html" && !!layout;
   const content = useLayout ? applyLabelLayout(rendered, layout!) : rendered;
+  // Force le format papier enregistré : sinon le pilote peut garder une autre hauteur et décaler chaque copie.
   const config = qz.configs.create(printer, useLayout
-    ? { copies: quantity, jobName: `Étiquette — ${fields.nom}`, size: { width: layout!.width, height: layout!.height }, units: "mm", margins: 0, scaleContent: false }
+    ? { copies: quantity, jobName: `Étiquette — ${fields.nom}`, size: { width: layout!.width, height: layout!.height, custom: true } as qz.Size, units: "mm", margins: 0, scaleContent: false }
     : { copies: quantity, jobName: `Étiquette — ${fields.nom}` });
   const data: qz.PrintData = mode === "dpl"
     ? { type: "raw", format: "command", flavor: "plain", data: content }

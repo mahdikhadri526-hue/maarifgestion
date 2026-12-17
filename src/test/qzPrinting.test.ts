@@ -86,8 +86,14 @@ describe("Connexion et envoi QZ Tray", () => {
     expect(content).not.toContain("Lot :");
     expect(content).toContain('alt="Logo de l’étiquette"');
     expect(content).toContain("data:image/png;base64,YWJj");
-    expect(mock.create.mock.calls[0][0]).toBe("Datamax-O'Neil I-4208");
-    expect(mock.create.mock.calls[0][1].copies).toBe(2);
+    expect(mock.create).toHaveBeenCalledWith("Datamax-O'Neil I-4208", {
+      copies: 2,
+      jobName: "Étiquette — Crêpe",
+      size: { width: 100, height: 60, custom: true },
+      units: "mm",
+      margins: 0,
+      scaleContent: false,
+    });
   });
   it("remonte le refus d’impression sans nouvel envoi automatique", async () => {
     mock.active = true; mock.print.mockRejectedValue(new Error("Request denied"));
