@@ -71,19 +71,19 @@ export async function printQzLabel(printer: string, fields: LabelFields, quantit
   const useLayout = mode === "html" && !!layout;
   const content = useLayout ? applyLabelLayout(rendered, layout!) : rendered;
   const jobName = `Étiquette — ${fields.nom}`;
-  if (mode === "dpl") {
-    await qz.print(qz.configs.create(printer, { copies: quantity, jobName }), [{ type: "raw", format: "command", flavor: "plain", data: content }]);
-    return;
-  }
   // Force le format papier enregistré : sinon le pilote peut garder une autre hauteur et décaler chaque copie.
   const options = useLayout
     ? { copies: 1, jobName, size: { width: layout!.width, height: layout!.height, custom: true } as qz.Size, units: "mm", margins: 0, scaleContent: false }
     : { copies: 1, jobName };
+  // Les commandes DPL restent identiques : seul l'envoi est fait étiquette par étiquette.
+  const data: qz.PrintData = mode === "dpl"
+    ? { type: "raw", format: "command", flavor: "plain", data: content }
+    : { type: "pixel", format: "html", flavor: "plain", data: content };
   // Une étiquette par envoi, avec une pause depuis la précédente (y compris celle d'un autre produit).
   for (let copy = 0; copy < quantity; copy++) {
     const remaining = lastLabelSentAt + pauseMs - Date.now();
     if (remaining > 0) await wait(remaining);
-    await qz.print(qz.configs.create(printer, options as qz.PrinterOptions), [{ type: "pixel", format: "html", flavor: "plain", data: content }]);
+    await qz.print(qz.configs.create(printer, options as qz.PrinterOptions), [data]);
     lastLabelSentAt = Date.now();
   }
 }

@@ -81,11 +81,12 @@ describe("Connexion et envoi QZ Tray", () => {
       expect(sentAt[2] - sentAt[1]).toBeGreaterThanOrEqual(LABEL_PAUSE_MS);
     } finally { vi.useRealTimers(); }
   });
-  it("laisse l’impression directe DPL en un seul envoi", async () => {
+  it("envoie aussi le format DPL étiquette par étiquette, commandes inchangées", async () => {
     mock.active = true;
-    await printQzLabel("Datamax", fields, 3, "N {{nom}} {{production}} {{dlc}} {{lot}}", "dpl");
-    expect(mock.print).toHaveBeenCalledTimes(1);
-    expect(mock.create).toHaveBeenCalledWith("Datamax", { copies: 3, jobName: "Étiquette — Crêpe" });
+    await printQzLabel("Datamax", fields, 3, "N {{nom}} {{production}} {{dlc}} {{lot}}", "dpl", undefined, 0);
+    expect(mock.print).toHaveBeenCalledTimes(3);
+    expect(mock.create).toHaveBeenCalledWith("Datamax", { copies: 1, jobName: "Étiquette — Crêpe" });
+    expect(mock.print.mock.calls.every(call => call[1][0].type === "raw" && call[1][0].data === mock.print.mock.calls[0][1][0].data)).toBe(true);
   });
   it("n’envoie rien sans connexion", async () => {
     await expect(printQzLabel("Datamax", fields, 1, defaultLabelTemplate, "html")).rejects.toThrow("déconnecté");
