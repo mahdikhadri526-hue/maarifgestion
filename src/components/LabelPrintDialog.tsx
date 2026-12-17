@@ -87,11 +87,11 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   const [prepTime, setPrepTime] = useState(() => format(new Date(), "HH:mm"));
   const baseFields: LabelFields = collaborator ? { ...fields, tracabilite: labelTraceCode(collaborator) } : fields;
   const activeSavedProduct = productId.startsWith("label:") ? savedProducts.find(row => `label:${row.id}` === productId) : undefined;
-  // Tartes only: each saved product has its own layout; every other category keeps one layout per category.
+  // Tartes and Mise en place: each saved product has its own layout; other categories stay shared.
   const layoutProductKey = labelLayoutProductKey(activeSavedProduct, productCategory);
   const requestedLayoutKey = JSON.stringify([open, pdvId, user?.id, productCategory, layoutProductKey]);
   const layoutReady = !!pdvId && loadedLayoutKey === requestedLayoutKey;
-  const layoutSaveBlocked = isTartesCategory(productCategory) && !layoutProductKey ? "Choisissez ou enregistrez d’abord une Tarte : ses réglages lui sont propres." : undefined;
+  const layoutSaveBlocked = (isTartesCategory(productCategory) || usesShelfLife) && !layoutProductKey ? "Choisissez ou enregistrez d’abord un produit : ses réglages lui sont propres." : undefined;
   const printableFields: LabelFields = usesShelfLife ? { ...baseFields, preparation: true, collaborateur: collaborator, heure: prepTime } : baseFields;
 
   useEffect(() => {

@@ -83,6 +83,23 @@ describe("Formulaire étiquettes", () => {
     expect(mocks.saveLayout).not.toHaveBeenCalled();
     mocks.loadLayout.mockReset().mockResolvedValue(defaultLabelLayout);
   });
+  it("enregistre la mise en page Mise en place uniquement pour le produit choisi", async () => {
+    const base = { pdv_id: "pdv-test", category: "MISE EN PLACE", production_date: "2026-12-17", dlc: "2026-12-24", lot: "M17", ingredients: "", allergens: "", custom_lines: "", shelf_life_days: 7 };
+    mocks.loadProducts.mockResolvedValue([{ ...base, id: "mep-miel", name: "Miel" }, { ...base, id: "mep-confiture", name: "Confiture" }]);
+    mocks.loadCategories.mockResolvedValue([{ id: "mep", pdv_id: "pdv-test", name: "MISE EN PLACE" }]);
+    render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />);
+    await pick("Miel");
+    await openSettings();
+    fireEvent.change(await screen.findByLabelText("Largeur"), { target: { value: "85" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Enregistrer pour le PDV" }));
+    await waitFor(() => expect(mocks.saveLayout).toHaveBeenCalledWith("pdv-test", expect.objectContaining({ width: 85 }), "MISE EN PLACE", "mep-miel"));
+    await pick("Confiture");
+    await waitFor(() => expect(screen.getByLabelText("Largeur")).toHaveValue(defaultLabelLayout.width));
+    expect(mocks.saveLayout).toHaveBeenCalledTimes(1);
+    expect(mocks.saveProduct).not.toHaveBeenCalled();
+    mocks.loadCategories.mockResolvedValue([{ id: "cat1", pdv_id: "pdv-test", name: "Tartes" }]);
+    mocks.loadProducts.mockResolvedValue([]);
+  });
   it("garde les paramètres masqués sans le bon code", async () => {
     render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />);
     expect(screen.queryByText("Réglage de l’étiquette")).toBeNull();

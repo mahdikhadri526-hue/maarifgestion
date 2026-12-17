@@ -31,11 +31,11 @@ export function isTartesCategory(name?: string) {
 }
 
 /**
- * Tartes keep one label layout per product. A mirrored product shares the key of its source,
+ * Tartes and Mise en place keep one label layout per product. A mirrored product shares the key of its source,
  * so the copied settings match on the mirror PDV. Other categories keep one layout per category.
  */
 export function labelLayoutProductKey(product?: Pick<LabelProduct, "id" | "category" | "source_id"> | null, category = product?.category): string | undefined {
-  if (!product?.id || !isTartesCategory(category || "Tartes")) return undefined;
+  if (!product?.id || !(isTartesCategory(category || "Tartes") || isMiseEnPlaceCategory(category))) return undefined;
   return product.source_id || product.id;
 }
 

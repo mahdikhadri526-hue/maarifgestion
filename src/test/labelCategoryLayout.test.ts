@@ -24,10 +24,25 @@ describe("réglages d'étiquette par catégorie", () => {
     expect(pickCategoryLayout(s, "Tartes", "tarte-a").width).toBe(80);
     expect(pickCategoryLayout(s, "Tartes", "tarte-b").width).toBe(60);
   });
-  it("réserve les réglages par produit aux Tartes et réutilise la clé du produit d’origine sur le PDV miroir", () => {
+  it("réserve les réglages par produit aux Tartes et Mise en place et réutilise la clé du produit d’origine sur le PDV miroir", () => {
     expect(labelLayoutProductKey({ id: "a", category: "Tartes" })).toBe("a");
     expect(labelLayoutProductKey({ id: "copie", category: "Tartes", source_id: "a" })).toBe("a");
-    expect(labelLayoutProductKey({ id: "m", category: "MISE EN PLACE" })).toBeUndefined();
+    expect(labelLayoutProductKey({ id: "m", category: "MISE EN PLACE" })).toBe("m");
+    expect(labelLayoutProductKey({ id: "copie-m", category: "Mise en place", source_id: "m" })).toBe("m");
+    expect(labelLayoutProductKey({ id: "g", category: "Glaces" })).toBeUndefined();
     expect(labelLayoutProductKey(undefined, "Tartes")).toBeUndefined();
+  });
+  it("conserve les paramètres Mise en place existants et sépare chaque produit après enregistrement", () => {
+    const shared = { ...defaultLabelLayout, width: 70, showLot: false, linePositions: { nom: { x: 3, y: 2 } } };
+    let settings: unknown = mergeCategoryLayout({}, shared, "MISE EN PLACE");
+    expect(pickCategoryLayout(settings, "MISE EN PLACE", "miel")).toEqual(shared);
+    settings = mergeCategoryLayout(settings, { ...shared, width: 85, showLot: true }, "MISE EN PLACE", "miel");
+    expect(pickCategoryLayout(settings, "MISE EN PLACE", "miel").width).toBe(85);
+    expect(pickCategoryLayout(settings, "MISE EN PLACE", "miel").showLot).toBe(true);
+    expect(pickCategoryLayout(settings, "MISE EN PLACE", "confiture")).toEqual(shared);
+    settings = mergeCategoryLayout(settings, { ...shared, fontSize: 14 }, "MISE EN PLACE", "confiture");
+    expect(pickCategoryLayout(settings, "MISE EN PLACE", "miel").width).toBe(85);
+    expect(pickCategoryLayout(settings, "MISE EN PLACE", "confiture").fontSize).toBe(14);
+    expect(pickCategoryLayout(settings, "MISE EN PLACE")).toEqual(shared);
   });
 });

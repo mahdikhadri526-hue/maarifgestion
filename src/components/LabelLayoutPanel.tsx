@@ -99,7 +99,7 @@ export function LabelLayoutPanel({ layout, onChange, userId, category, productKe
           <Button size="sm" onClick={save} disabled={busy || saving || uploading || !userId || !!saveBlocked}><Save className="h-4 w-4 mr-1" />Enregistrer pour le PDV</Button>
           <Button size="sm" variant="ghost" onClick={() => onChange(defaultLabelLayout)} disabled={busy || uploading}><RotateCcw className="h-4 w-4 mr-1" />Valeurs par défaut</Button>
         </div>
-        {saveBlocked ? <p role="status" className="text-xs text-muted-foreground">{saveBlocked}</p> : productKey && <p className="text-xs text-muted-foreground">Ces réglages sont propres à ce produit : les autres Tartes ne sont pas modifiées.</p>}
+        {saveBlocked ? <p role="status" className="text-xs text-muted-foreground">{saveBlocked}</p> : productKey && <p className="text-xs text-muted-foreground">Ces réglages sont propres à ce produit : les autres produits ne sont pas modifiés.</p>}
       </div>
       <div className="space-y-2 order-first md:order-none sticky top-0 z-10 self-start bg-background pb-2 shadow-sm md:shadow-none">
         <p className="text-xs font-semibold text-muted-foreground">Aperçu en temps réel</p>
