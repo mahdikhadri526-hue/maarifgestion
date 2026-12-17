@@ -57,7 +57,7 @@ export async function disconnectQz(): Promise<void> {
 }
 
 // Pause entre deux étiquettes : chaque étiquette part seule, puis l'imprimante a le temps de se repositionner.
-export const LABEL_PAUSE_MS = 1500;
+export const LABEL_PAUSE_MS = 3000;
 let lastLabelSentAt = 0;
 const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
