@@ -1,8 +1,8 @@
 import { within, fireEvent, render, screen, waitFor, cleanup } from "@testing-library/react";
 import { format } from "date-fns";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-const mocks = vi.hoisted(() => ({ checkCode: vi.fn(async (code: string) => code === "4321"), print: vi.fn().mockResolvedValue(undefined), connect: vi.fn().mockResolvedValue(["Datamax-O'Neil I-4208"]), get: vi.fn(), rows: vi.fn(), loadCategories: vi.fn().mockResolvedValue([{ id: "cat1", pdv_id: "pdv-test", name: "Tartes" }]), addCategory: vi.fn(), loadProducts: vi.fn().mockResolvedValue([]), saveProduct: vi.fn(), saveLayout: vi.fn().mockResolvedValue(undefined), deleteProduct: vi.fn().mockResolvedValue(undefined), operators: ["ElMahdi Khadri", "Amina Berrada"], android: false }));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ pdvId: "pdv-test", user: { id: "user-test", email: "khadri1982@gmail.com" }, hasAdminRole: true, can: () => true }) }));
+const mocks = vi.hoisted(() => ({ userId: "user-test", loadLayout: vi.fn(), checkCode: vi.fn(async (code: string) => code === "4321"), print: vi.fn().mockResolvedValue(undefined), connect: vi.fn().mockResolvedValue(["Datamax-O'Neil I-4208"]), get: vi.fn(), rows: vi.fn(), loadCategories: vi.fn().mockResolvedValue([{ id: "cat1", pdv_id: "pdv-test", name: "Tartes" }]), addCategory: vi.fn(), loadProducts: vi.fn().mockResolvedValue([]), saveProduct: vi.fn(), saveLayout: vi.fn().mockResolvedValue(undefined), deleteProduct: vi.fn().mockResolvedValue(undefined), operators: ["ElMahdi Khadri", "Amina Berrada"], android: false }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ pdvId: "pdv-test", user: { id: mocks.userId, email: "khadri1982@gmail.com" }, hasAdminRole: true, can: () => true }) }));
 vi.mock("@/lib/labelProducts", async () => ({ ...(await vi.importActual<typeof import("@/lib/labelProducts")>("@/lib/labelProducts")), loadLabelCategories: mocks.loadCategories, addLabelCategory: mocks.addCategory, loadLabelProducts: mocks.loadProducts, saveLabelProduct: mocks.saveProduct, deleteLabelProduct: mocks.deleteProduct }));
 vi.mock("@/lib/qzPrinting", () => ({ connectQz: mocks.connect, disconnectQz: vi.fn(), isQzConnected: () => true, printQzLabel: mocks.print, isAndroidDevice: () => mocks.android, qzConnectionError: (error: unknown) => String(error), QZ_PC_HOST: "192.168.110.24", QZ_SECURE_PORT: 8181 }));
 vi.mock("@/lib/kioskPin", () => ({ checkKioskPin: mocks.checkCode }));
@@ -10,9 +10,10 @@ vi.mock("@/lib/autocontrolData", () => ({ getAutocontrols: mocks.get }));
 vi.mock("@/lib/roster", () => ({ useOperators: () => mocks.operators }));
 vi.mock("@/lib/supabasePaginate", () => ({ fetchAllRows: mocks.rows }));
 vi.mock("@/lib/db", () => ({ supabase: {} }));
-vi.mock("@/lib/labelLayout", async () => ({ ...(await vi.importActual<typeof import("@/lib/labelLayout")>("@/lib/labelLayout")), loadLabelLayout: vi.fn().mockResolvedValue((await vi.importActual<typeof import("@/lib/labelLayout")>("@/lib/labelLayout")).defaultLabelLayout), saveLabelLayout: mocks.saveLayout }));
+vi.mock("@/lib/labelLayout", async () => ({ ...(await vi.importActual<typeof import("@/lib/labelLayout")>("@/lib/labelLayout")), loadLabelLayout: mocks.loadLayout.mockResolvedValue((await vi.importActual<typeof import("@/lib/labelLayout")>("@/lib/labelLayout")).defaultLabelLayout), saveLabelLayout: mocks.saveLayout }));
 import { LabelPrintDialog } from "@/components/LabelPrintDialog";
 import { labelTraceCode } from "@/lib/labelPrinting";
+import { defaultLabelLayout } from "@/lib/labelLayout";
 import { dlcFromShelfLife } from "@/lib/labelProducts";
 beforeAll(() => {
   HTMLElement.prototype.scrollIntoView = vi.fn();
@@ -20,7 +21,7 @@ beforeAll(() => {
   HTMLElement.prototype.setPointerCapture = vi.fn();
   HTMLElement.prototype.releasePointerCapture = vi.fn();
 });
-afterEach(() => { cleanup(); vi.clearAllMocks(); mocks.android = false; });
+afterEach(() => { cleanup(); vi.clearAllMocks(); mocks.android = false; mocks.userId = "user-test"; });
 async function openSettings() {
   fireEvent.click(screen.getByRole("button", { name: "Paramètres" }));
   fireEvent.change(screen.getByLabelText("Code des paramètres"), { target: { value: "4321" } });
@@ -34,6 +35,54 @@ function choose(label: string, option: string) {
   fireEvent.click(screen.getByRole("option", { name: option }));
 }
 describe("Formulaire étiquettes", () => {
+  it("attend les réglages du produit après reconnexion et ne réutilise pas la mise en page précédente", async () => {
+    const row = { id: "reconnect-tarte", pdv_id: "pdv-test", category: "Tartes", name: "Tarte reconnexion", production_date: "2026-12-01", dlc: "2026-12-03", lot: "T01", ingredients: "", allergens: "", custom_lines: "" };
+    mocks.loadProducts.mockResolvedValue([row]);
+    const saved = { width: 85, height: 55, offsetX: 3, offsetY: 0, fontSize: 12, marginTop: 2, marginRight: 2, marginBottom: 2, marginLeft: 2, lineSpacing: 1, scale: 100, linePositions: { nom: { x: 4, y: 2 } } };
+    mocks.loadLayout.mockResolvedValue(saved);
+    const props = { open: true, onOpenChange: vi.fn(), products: [], recipes: [], stockMap: new Map() };
+    const view = render(<LabelPrintDialog {...props} />);
+    await pick(row.name);
+    choose("Collaborateur du PDV", "ElMahdi Khadri");
+    fireEvent.change(screen.getByLabelText(`Nombre d’étiquettes — ${row.name}`), { target: { value: "1" } });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Imprimer les étiquettes" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Imprimer les étiquettes" }));
+    await waitFor(() => expect(mocks.print).toHaveBeenCalledTimes(1));
+    expect(mocks.print.mock.calls[0][5]).toEqual(saved);
+    let finish!: (layout: typeof saved) => void;
+    mocks.loadLayout.mockImplementation((_pdv, _category, key) => key ? new Promise(resolve => { finish = resolve; }) : Promise.resolve(saved));
+    mocks.userId = "reconnected-user";
+    view.rerender(<LabelPrintDialog {...props} />);
+    await pick(row.name);
+    choose("Collaborateur du PDV", "ElMahdi Khadri");
+    fireEvent.change(screen.getByLabelText(`Nombre d’étiquettes — ${row.name}`), { target: { value: "1" } });
+    expect(screen.getByRole("button", { name: "Imprimer les étiquettes" })).toBeDisabled();
+    expect(screen.getByText("Chargement des réglages d’impression…")).toBeInTheDocument();
+    expect(screen.queryByTitle("Étiquette à imprimer")).toBeNull();
+    expect(mocks.print).toHaveBeenCalledTimes(1);
+    finish(saved);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Imprimer les étiquettes" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Imprimer les étiquettes" }));
+    await waitFor(() => expect(mocks.print).toHaveBeenCalledTimes(2));
+    expect(mocks.print.mock.calls[1][5]).toEqual(saved);
+    mocks.loadLayout.mockReset().mockResolvedValue(defaultLabelLayout);
+  });
+  it("refuse l’impression et la sauvegarde si les réglages enregistrés ne peuvent pas être récupérés", async () => {
+    const row = { id: "failed-layout", pdv_id: "pdv-test", name: "Tarte inaccessible", category: "Tartes", production_date: "2026-12-17", dlc: "2026-12-20", lot: "T17", ingredients: "", allergens: "", custom_lines: "" };
+    mocks.loadProducts.mockResolvedValue([row]);
+    mocks.loadLayout.mockRejectedValue(new Error("Connexion interrompue"));
+    render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />);
+    await pick(row.name);
+    choose("Collaborateur du PDV", "ElMahdi Khadri");
+    fireEvent.change(screen.getByLabelText(`Nombre d’étiquettes — ${row.name}`), { target: { value: "1" } });
+    await screen.findByText(/Réglages non chargés : Connexion interrompue/);
+    await openSettings();
+    expect(screen.getByRole("button", { name: "Imprimer les étiquettes" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Enregistrer pour le PDV" })).toBeNull();
+    expect(mocks.print).not.toHaveBeenCalled();
+    expect(mocks.saveLayout).not.toHaveBeenCalled();
+    mocks.loadLayout.mockReset().mockResolvedValue(defaultLabelLayout);
+  });
   it("garde les paramètres masqués sans le bon code", async () => {
     render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />);
     expect(screen.queryByText("Réglage de l’étiquette")).toBeNull();
@@ -62,7 +111,7 @@ describe("Formulaire étiquettes", () => {
     expect(screen.getByLabelText("Allergènes validés (facultatif)")).toHaveValue("Gluten, œufs");
     expect(screen.getByLabelText("Lot")).toHaveValue("G01");
     expect(screen.getByLabelText("DLC")).toHaveValue("2026-12-03");
-    fireEvent.click(screen.getByRole("button", { name: /^Ligne 1 — Droite$/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Ligne 1 — Droite$/ }));
     fireEvent.click(screen.getByRole("button", { name: /^Ligne 1 — Haut$/ }));
     expect(screen.getByLabelText("Ligne 1 — X (mm)")).toHaveValue(1);
     expect(screen.getByLabelText("Ligne 1 — Y (mm)")).toHaveValue(-1);
@@ -101,11 +150,11 @@ describe("Formulaire étiquettes", () => {
     await waitFor(() => expect(mocks.loadProducts).toHaveBeenCalledWith("pdv-test"));
     await pick("Tarte test");
     expect(screen.getByLabelText("Écritures libres (facultatif)").parentElement).toHaveTextContent("Chaque Tarte conserve ses propres écritures : elles ne sont pas copiées aux autres produits.");
-    fireEvent.click(screen.getByRole("button", { name: "Enregistrer pour le PDV" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Enregistrer pour le PDV" }));
     await waitFor(() => expect(mocks.saveLayout).toHaveBeenCalledWith("pdv-test", expect.any(Object), "Tartes", "free-line"));
     expect(mocks.saveProduct).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText("Écritures libres (facultatif)"), { target: { value: lignes } });
-    fireEvent.click(screen.getByRole("button", { name: "Enregistrer pour le PDV" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Enregistrer pour le PDV" }));
     await waitFor(() => expect(mocks.saveProduct).toHaveBeenCalledWith("pdv-test", expect.objectContaining({ lignes }), "free-line", "Tartes", null, null));
     expect(mocks.saveLayout).toHaveBeenCalledWith("pdv-test", expect.any(Object), "Tartes", "free-line");
     await pick("Autre tarte");

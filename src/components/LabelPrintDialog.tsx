@@ -75,6 +75,8 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   const [htmlTemplate, setHtmlTemplate] = useState(defaultLabelTemplate);
   const [dplTemplate, setDplTemplate] = useState("");
   const [layout, setLayout] = useState<LabelLayout>(defaultLabelLayout);
+  const [loadedLayoutKey, setLoadedLayoutKey] = useState("");
+  const [layoutError, setLayoutError] = useState("");
   const generation = useRef(0);
   const autoConnectKey = useRef("");
   const canReadProduction = can("view_autocontrol");
@@ -87,6 +89,8 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   const activeSavedProduct = productId.startsWith("label:") ? savedProducts.find(row => `label:${row.id}` === productId) : undefined;
   // Tartes only: each saved product has its own layout; every other category keeps one layout per category.
   const layoutProductKey = labelLayoutProductKey(activeSavedProduct, productCategory);
+  const requestedLayoutKey = JSON.stringify([open, pdvId, user?.id, productCategory, layoutProductKey]);
+  const layoutReady = !!pdvId && loadedLayoutKey === requestedLayoutKey;
   const layoutSaveBlocked = isTartesCategory(productCategory) && !layoutProductKey ? "Choisissez ou enregistrez d’abord une Tarte : ses réglages lui sont propres." : undefined;
   const printableFields: LabelFields = usesShelfLife ? { ...baseFields, preparation: true, collaborateur: collaborator, heure: prepTime } : baseFields;
 
@@ -124,13 +128,20 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   }, [open, pdvId, user?.id]);
 
   useEffect(() => {
+    setLoadedLayoutKey("");
+    setLayoutError("");
     if (!open || !pdvId) return;
     let active = true;
-    loadLabelLayout(pdvId, productCategory || undefined, layoutProductKey).then(saved => { if (active) setLayout(saved); }).catch(error => { if (active) toast.error("Réglages non chargés", { description: error instanceof Error ? error.message : String(error) }); });
+    loadLabelLayout(pdvId, productCategory || undefined, layoutProductKey).then(saved => {
+      if (active) { setLayout(saved); setLoadedLayoutKey(requestedLayoutKey); }
+    }).catch(error => {
+      if (active) setLayoutError(error instanceof Error ? error.message : String(error));
+    });
     return () => { active = false; };
-  }, [open, pdvId, productCategory, layoutProductKey]);
+  }, [open, pdvId, user?.id, productCategory, layoutProductKey, requestedLayoutKey]);
 
   async function testPrint() {
+    if (!layoutReady) { toast.error("Attendez le chargement des réglages avant d’imprimer."); return; }
     if (!hasCollaborator) { toast.error("Impression refusée", { description: collaboratorRequiredMessage }); return; }
     setBusy(true);
     try {
@@ -278,10 +289,12 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   }
 
   async function print() {
+    if (!layoutReady || !pdvId) { toast.error("Attendez le chargement des réglages avant d’imprimer."); return; }
     if (!hasCollaborator) { toast.error("Impression refusée", { description: collaboratorRequiredMessage }); return; }
     setBusy(true);
     try {
       const loadedLayouts = new Map<string, LabelLayout>();
+      const preparedItems: { item: typeof printItems[number]; itemLayout: LabelLayout }[] = [];
       for (const item of printItems) {
         let itemLayout = layout;
         if (!item.active && pdvId) {
@@ -290,6 +303,9 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
           if (!loadedLayouts.has(cacheKey)) loadedLayouts.set(cacheKey, await loadLabelLayout(pdvId, item.category, itemKey));
           itemLayout = loadedLayouts.get(cacheKey)!;
         }
+        preparedItems.push({ item, itemLayout });
+      }
+      for (const { item, itemLayout } of preparedItems) {
         await printQzLabel(printer, item.fields, item.quantity, mode === "html" ? htmlTemplate : dplTemplate, mode, itemLayout);
       }
       setQuantities({});
@@ -346,7 +362,8 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
       {loading && <div className="flex gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Chargement des informations…</div>}
       {loadError && <p role="alert" className="text-sm text-destructive">{loadError}</p>}
       {catalogError && <p role="alert" className="text-sm text-destructive">{catalogError}</p>}
-      {!showSettings && productId && <LabelPreview layout={layout} fields={printableFields} template={htmlTemplate} />}
+      {!layoutReady && open && <p role="status" className="text-sm text-muted-foreground">{layoutError ? `Réglages non chargés : ${layoutError}. Fermez puis rouvrez les étiquettes pour réessayer.` : "Chargement des réglages d’impression…"}</p>}
+      {!showSettings && productId && layoutReady && <LabelPreview layout={layout} fields={printableFields} template={htmlTemplate} />}
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" aria-expanded={showSettings} onClick={toggleSettings}>{settingsUnlocked ? <Settings className="h-4 w-4 mr-2" /> : <Lock className="h-4 w-4 mr-2" />}{showSettings ? "Masquer les paramètres" : "Paramètres"}</Button>
       </div>
@@ -415,10 +432,10 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
         <Select value={mode} onValueChange={value => setMode(value as LabelMode)} disabled={busy}><SelectTrigger aria-label="Format d’impression"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="html">Pilote Windows — HTML</SelectItem><SelectItem value="dpl">Datamax — DPL</SelectItem></SelectContent></Select>
         <Label htmlFor="label-template">Modèle {mode.toUpperCase()}</Label><Textarea id="label-template" className="font-mono text-xs min-h-48" value={template} onChange={event => mode === "html" ? setHtmlTemplate(event.target.value) : setDplTemplate(event.target.value)} disabled={busy} />
       </div></details>
-      <LabelLayoutPanel layout={layout} onChange={setLayout} userId={pdvId ?? undefined} category={productCategory || undefined} productKey={layoutProductKey} saveBlocked={layoutSaveBlocked} fields={printableFields} template={htmlTemplate} mode={mode} busy={busy} canTest={hasCollaborator && connected && !!printer && !!template.trim()} onTest={testPrint} onSaveProduct={canManage && productId.startsWith("label:") && productDirty ? () => saveProduct(false) : undefined} />
+      {layoutReady && <LabelLayoutPanel layout={layout} onChange={setLayout} userId={pdvId ?? undefined} category={productCategory || undefined} productKey={layoutProductKey} saveBlocked={layoutSaveBlocked} fields={printableFields} template={htmlTemplate} mode={mode} busy={busy} canTest={hasCollaborator && connected && !!printer && !!template.trim()} onTest={testPrint} onSaveProduct={canManage && productId.startsWith("label:") && productDirty ? () => saveProduct(false) : undefined} />}
       </div>}
       {selectionError ? <p role="status" className="text-sm text-muted-foreground">{selectionError}</p> : productId && invalid && <p role="status" className="text-sm text-muted-foreground">{invalid}</p>}
-      <Button onClick={print} disabled={!hasCollaborator || busy || loading || !!loadError || !connected || !printer || !printItems.length || !!selectionError || !template.trim()}><Printer className="h-4 w-4 mr-2" />{busy ? "Veuillez patienter…" : printItems.length > 1 ? `Imprimer la sélection (${selectedQuantityTotal})` : "Imprimer les étiquettes"}</Button>
+      <Button onClick={print} disabled={!layoutReady || !hasCollaborator || busy || loading || !!loadError || !connected || !printer || !printItems.length || !!selectionError || !template.trim()}><Printer className="h-4 w-4 mr-2" />{busy ? "Veuillez patienter…" : printItems.length > 1 ? `Imprimer la sélection (${selectedQuantityTotal})` : "Imprimer les étiquettes"}</Button>
     </DialogContent>
   </Dialog>;
 }
