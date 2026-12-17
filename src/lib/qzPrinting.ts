@@ -56,12 +56,7 @@ export async function disconnectQz(): Promise<void> {
   if (qz.websocket.isActive()) await qz.websocket.disconnect();
 }
 
-// Pause entre deux étiquettes : chaque étiquette part seule, puis l'imprimante a le temps de se repositionner.
-export const LABEL_PAUSE_MS = 3000;
-let lastLabelSentAt = 0;
-const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
-
-export async function printQzLabel(printer: string, fields: LabelFields, quantity: number, template: string, mode: LabelMode, layout?: LabelLayout, pauseMs = LABEL_PAUSE_MS): Promise<void> {
+export async function printQzLabel(printer: string, fields: LabelFields, quantity: number, template: string, mode: LabelMode, layout?: LabelLayout): Promise<void> {
   const error = validateLabel(fields, quantity);
   if (error) throw new Error(error);
   if (!printer.trim()) throw new Error("Sélectionnez une imprimante.");
@@ -70,20 +65,11 @@ export async function printQzLabel(printer: string, fields: LabelFields, quantit
   // Layout only applies to HTML when the user saved settings; DPL commands stay untouched.
   const useLayout = mode === "html" && !!layout;
   const content = useLayout ? applyLabelLayout(rendered, layout!) : rendered;
-  const jobName = `Étiquette — ${fields.nom}`;
-  // Force le format papier enregistré : sinon le pilote peut garder une autre hauteur et décaler chaque copie.
-  const options = useLayout
-    ? { copies: 1, jobName, size: { width: layout!.width, height: layout!.height, custom: true } as qz.Size, units: "mm", margins: 0, scaleContent: false }
-    : { copies: 1, jobName };
-  // Les commandes DPL restent identiques : seul l'envoi est fait étiquette par étiquette.
+  const config = qz.configs.create(printer, useLayout
+    ? { copies: quantity, jobName: `Étiquette — ${fields.nom}`, size: { width: layout!.width, height: layout!.height }, units: "mm", margins: 0, scaleContent: false }
+    : { copies: quantity, jobName: `Étiquette — ${fields.nom}` });
   const data: qz.PrintData = mode === "dpl"
     ? { type: "raw", format: "command", flavor: "plain", data: content }
     : { type: "pixel", format: "html", flavor: "plain", data: content };
-  // Une étiquette par envoi, avec une pause depuis la précédente (y compris celle d'un autre produit).
-  for (let copy = 0; copy < quantity; copy++) {
-    const remaining = lastLabelSentAt + pauseMs - Date.now();
-    if (remaining > 0) await wait(remaining);
-    await qz.print(qz.configs.create(printer, options as qz.PrinterOptions), [data]);
-    lastLabelSentAt = Date.now();
-  }
+  await qz.print(config, [data]);
 }

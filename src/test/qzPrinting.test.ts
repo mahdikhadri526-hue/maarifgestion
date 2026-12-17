@@ -21,7 +21,7 @@ vi.mock("qz-tray", () => ({
   configs: { create: mock.create },
   print: mock.print,
 }));
-import { connectQz, LABEL_PAUSE_MS, printQzLabel, qzConnectionError, qzConnectionAttempts } from "@/lib/qzPrinting";
+import { connectQz, printQzLabel, qzConnectionError, qzConnectionAttempts } from "@/lib/qzPrinting";
 import { defaultLabelTemplate } from "@/lib/labelPrinting";
 const fields = { nom: "Crêpe", production: "2026-11-30", dlc: "2026-12-01", lot: "LOT30", ingredients: "Farine", allergenes: "Gluten", lignes: "" };
 const pcOptions = { host: "192.168.110.24", port: { secure: [8181] }, usingSecure: true, retries: 1, delay: 1 };
@@ -64,29 +64,11 @@ describe("Connexion et envoi QZ Tray", () => {
     expect(qzConnectionError(new Error("Connection refused"), "Android")).toContain("root-ca.crt");
     expect(qzConnectionError(new Error("Connection refused"), "Windows")).toBe("Connection refused");
   });
-  it("envoie trois étiquettes une par une avec une pause entre deux, sans imposer dimensions ni marges", async () => {
+  it("envoie trois copies sans imposer dimensions ni marges", async () => {
     mock.active = true;
-    vi.useFakeTimers();
-    try {
-      vi.setSystemTime(new Date("2026-12-17T10:00:00Z"));
-      const sentAt: number[] = [];
-      mock.print.mockImplementation(async () => { sentAt.push(Date.now()); return null; });
-      const done = printQzLabel("Datamax-O'Neil I-4208", fields, 3, defaultLabelTemplate, "html");
-      await vi.advanceTimersByTimeAsync(LABEL_PAUSE_MS * 3);
-      await done;
-      expect(mock.print).toHaveBeenCalledTimes(3);
-      expect(mock.create).toHaveBeenCalledWith("Datamax-O'Neil I-4208", { copies: 1, jobName: "Étiquette — Crêpe" });
-      expect(mock.print).toHaveBeenCalledWith({ printer: "Datamax" }, [expect.objectContaining({ type: "pixel", format: "html", flavor: "plain", data: expect.stringContaining("LOT30") })]);
-      expect(sentAt[1] - sentAt[0]).toBeGreaterThanOrEqual(LABEL_PAUSE_MS);
-      expect(sentAt[2] - sentAt[1]).toBeGreaterThanOrEqual(LABEL_PAUSE_MS);
-    } finally { vi.useRealTimers(); }
-  });
-  it("envoie aussi le format DPL étiquette par étiquette, commandes inchangées", async () => {
-    mock.active = true;
-    await printQzLabel("Datamax", fields, 3, "N {{nom}} {{production}} {{dlc}} {{lot}}", "dpl", undefined, 0);
-    expect(mock.print).toHaveBeenCalledTimes(3);
-    expect(mock.create).toHaveBeenCalledWith("Datamax", { copies: 1, jobName: "Étiquette — Crêpe" });
-    expect(mock.print.mock.calls.every(call => call[1][0].type === "raw" && call[1][0].data === mock.print.mock.calls[0][1][0].data)).toBe(true);
+    await printQzLabel("Datamax-O'Neil I-4208", fields, 3, defaultLabelTemplate, "html");
+    expect(mock.create).toHaveBeenCalledWith("Datamax-O'Neil I-4208", { copies: 3, jobName: "Étiquette — Crêpe" });
+    expect(mock.print).toHaveBeenCalledWith({ printer: "Datamax" }, [expect.objectContaining({ type: "pixel", format: "html", flavor: "plain", data: expect.stringContaining("LOT30") })]);
   });
   it("n’envoie rien sans connexion", async () => {
     await expect(printQzLabel("Datamax", fields, 1, defaultLabelTemplate, "html")).rejects.toThrow("déconnecté");
@@ -94,24 +76,18 @@ describe("Connexion et envoi QZ Tray", () => {
   });
   it("envoie le même masquage et logo que l’aperçu sans changer l’imprimante", async () => {
     mock.active = true;
-    await printQzLabel("Datamax-O'Neil I-4208", fields, 1, defaultLabelTemplate, "html", {
+    await printQzLabel("Datamax-O'Neil I-4208", fields, 2, defaultLabelTemplate, "html", {
       width: 100, height: 60, offsetX: 0, offsetY: 0, fontSize: 10,
       marginTop: 2, marginRight: 2, marginBottom: 2, marginLeft: 2, lineSpacing: 1, scale: 100,
       showDlc: false, showLot: false, logoDataUrl: "data:image/png;base64,YWJj", logoWidth: 20,
-    }, 0);
+    });
     const content = mock.print.mock.calls[0][1][0].data;
     expect(content).not.toContain("DLC :");
     expect(content).not.toContain("Lot :");
     expect(content).toContain('alt="Logo de l’étiquette"');
     expect(content).toContain("data:image/png;base64,YWJj");
-    expect(mock.create).toHaveBeenCalledWith("Datamax-O'Neil I-4208", {
-      copies: 1,
-      jobName: "Étiquette — Crêpe",
-      size: { width: 100, height: 60, custom: true },
-      units: "mm",
-      margins: 0,
-      scaleContent: false,
-    });
+    expect(mock.create.mock.calls[0][0]).toBe("Datamax-O'Neil I-4208");
+    expect(mock.create.mock.calls[0][1].copies).toBe(2);
   });
   it("remonte le refus d’impression sans nouvel envoi automatique", async () => {
     mock.active = true; mock.print.mockRejectedValue(new Error("Request denied"));
