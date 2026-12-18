@@ -1094,6 +1094,7 @@ function ReportsView({
               date,
               agentId: a.id,
               agentName: a.full_name,
+              staffLevel: a.staff_level,
               // PDV du jour : planning du jour, sinon PDV du pointage, sinon PDV actuel.
               pdvId: sch?.pdv_id ?? dayPunches[0]?.pdv_id ?? a.pdv_id,
               punches: dayPunches,
@@ -1118,9 +1119,13 @@ function ReportsView({
   const [showManual, setShowManual] = useState(false);
   const [showStatut, setShowStatut] = useState(false);
   const [showHeures, setShowHeures] = useState(false);
-  const [showHSup, setShowHSup] = useState(false);
+  const [requestedHSup, setShowHSup] = useState(false);
   const [showRetard, setShowRetard] = useState(false);
-  const [showRetardPause, setShowRetardPause] = useState(false);
+  const [requestedRetardPause, setShowRetardPause] = useState(false);
+  const isAgentRow = (id: string) => !["manager", "direction"].includes(agents.find((a) => a.id === id)?.staff_level ?? "agent");
+  const hasAgentRows = rows.some((r) => isAgentRow(r.agentId));
+  const showHSup = hasAgentRows && requestedHSup;
+  const showRetardPause = hasAgentRows && requestedRetardPause;
   const suiviCols = [showStatut ? "Statut" : null, showManual ? "Pointage manuel" : null].filter(Boolean) as string[];
   const ecartCols = [showHeures ? "Heures travaillées" : null, showHSup ? "H. sup." : null, showRetard ? "Retard" : null, showRetardPause ? "Retard pause" : null].filter(Boolean) as string[];
   const groupStarts = new Set(["Prévu", suiviCols[0], ecartCols[0]].filter(Boolean) as string[]);
@@ -1164,10 +1169,10 @@ function ReportsView({
       cur.manual += r.manualTypes.length;
       byAgent.set(r.agentId, cur);
     });
-    const data = Array.from(byAgent.values()).map((v) => ({
+    const data = Array.from(byAgent.entries()).map(([id, v]) => ({
       Employé: v.name,
       "Heures travaillées": formatHours(v.worked),
-      "Heures sup.": formatHours(v.ot),
+      ...(hasAgentRows ? { "Heures sup.": isAgentRow(id) ? formatHours(v.ot) : "" } : {}),
       Absences: v.abs,
       "Jours récupération": v.recup,
       "Corrections manuelles": v.manual,
@@ -1186,13 +1191,12 @@ function ReportsView({
       Férié: r.holidayLabel ?? "",
       "Entrée prévue": r.plannedStart ?? "",
       Entrée: r.entree ?? "",
-      "Début pause": r.pauseStart ?? "",
-      "Fin pause": r.pauseEnd ?? "",
+      ...(hasAgentRows ? { "Début pause": r.pauseStart ?? "", "Fin pause": r.pauseEnd ?? "" } : {}),
       Sortie: r.sortie ?? "",
       "Heures travaillées": formatHours(r.workedHours),
-      "Heures sup.": formatHours(r.overtimeHours),
+      ...(hasAgentRows ? { "Heures sup.": isAgentRow(r.agentId) ? formatHours(r.overtimeHours) : "" } : {}),
       "Retard": r.lateMinutes > 0 ? formatMinutes(r.lateMinutes) : "",
-      "Retard pause": r.pauseLateMinutes > 0 ? formatMinutes(r.pauseLateMinutes) : "",
+      ...(hasAgentRows ? { "Retard pause": r.pauseLateMinutes > 0 ? formatMinutes(r.pauseLateMinutes) : "" } : {}),
       Présence: r.present ? "Présent" : r.absence ? "Absence à justifier" : "—",
       "Pointage manuel": r.manualTypes.length ? `Oui (${r.manualTypes.join(", ")})` : "",
       "Correction (auteur / motif)": r.manualNotes.join(" | "),
@@ -1267,7 +1271,7 @@ function ReportsView({
                 Heures travaillées
               </label>
               <label className="flex cursor-pointer items-center gap-2 px-2 py-1.5 text-sm">
-                <Checkbox checked={showHSup} onCheckedChange={(v) => setShowHSup(v === true)} />
+                <Checkbox disabled={!hasAgentRows} checked={showHSup} onCheckedChange={(v) => setShowHSup(v === true)} />
                 H. sup.
               </label>
               <label className="flex cursor-pointer items-center gap-2 px-2 py-1.5 text-sm">
@@ -1275,7 +1279,7 @@ function ReportsView({
                 Retard
               </label>
               <label className="flex cursor-pointer items-center gap-2 px-2 py-1.5 text-sm">
-                <Checkbox checked={showRetardPause} onCheckedChange={(v) => setShowRetardPause(v === true)} />
+                <Checkbox disabled={!hasAgentRows} checked={showRetardPause} onCheckedChange={(v) => setShowRetardPause(v === true)} />
                 Retard pause
               </label>
             </DropdownMenuContent>
@@ -1304,9 +1308,9 @@ function ReportsView({
       {rows.length > 0 && (
         <div className="flex flex-wrap gap-2 text-xs">
           {!showHeures && <Badge variant="secondary">Heures {formatHours(totals.worked)}</Badge>}
-          {!showHSup && <Badge variant="secondary">Heures sup. {formatHours(totals.overtime)}</Badge>}
+          {hasAgentRows && !showHSup && <Badge variant="secondary">Heures sup. {formatHours(totals.overtime)}</Badge>}
           {!showRetard && <Badge variant="secondary">Retard {formatMinutes(totals.late)}</Badge>}
-          {!showRetardPause && <Badge variant="secondary">Retard pause {formatMinutes(totals.pauseLate)}</Badge>}
+          {hasAgentRows && !showRetardPause && <Badge variant="secondary">Retard pause {formatMinutes(totals.pauseLate)}</Badge>}
           <Badge variant="destructive">Absences {totals.absences}</Badge>
           <Badge variant="outline">Congés {totals.conges}</Badge>
           <Badge variant="outline">Récup {totals.recups}</Badge>
@@ -1349,7 +1353,7 @@ function ReportsView({
               <th rowSpan={2} className="hr-sticky-col hr-sticky-head px-3 py-3 whitespace-nowrap align-middle w-[176px] min-w-[176px] max-w-[176px]" style={{ position: "sticky", left: 112, zIndex: 45 }}>Employé</th>
               <th rowSpan={2} className="hr-sticky-col hr-sticky-head px-3 py-3 whitespace-nowrap align-middle w-[160px] min-w-[160px] max-w-[160px]" style={{ position: "sticky", left: 288, zIndex: 45 }}>PDV</th>
               <th rowSpan={2} className="px-3 py-3 whitespace-nowrap align-middle">Journée</th>
-              <th colSpan={5} className="px-3 py-2.5 whitespace-nowrap border-l border-primary-foreground/25">Pointages</th>
+              <th colSpan={hasAgentRows ? 5 : 3} className="px-3 py-2.5 whitespace-nowrap border-l border-primary-foreground/25">Pointages</th>
               {((showStatut ? 1 : 0) + (showManual ? 1 : 0)) > 0 && (
                 <th colSpan={(showStatut ? 1 : 0) + (showManual ? 1 : 0)} className="px-3 py-2.5 whitespace-nowrap border-l border-primary-foreground/25">Suivi</th>
               )}
@@ -1359,7 +1363,7 @@ function ReportsView({
             </tr>
             <tr className="bg-accent text-accent-foreground">
               {[
-                "Prévu", "Entrée", "Pause début", "Pause fin", "Sortie",
+                "Prévu", "Entrée", ...(hasAgentRows ? ["Pause début", "Pause fin"] : []), "Sortie",
                 ...suiviCols,
                 ...ecartCols,
               ].map((h) => (
@@ -1384,8 +1388,8 @@ function ReportsView({
                 </td>
                 <td className="hr-report-group-start px-3 py-2.5 whitespace-nowrap font-mono">{r.plannedStart ?? "—"}</td>
                 <td className="px-3 py-2.5 whitespace-nowrap font-mono">{r.entree ?? "—"}</td>
-                <td className="px-3 py-2.5 whitespace-nowrap font-mono">{r.pauseStart ?? "—"}</td>
-                <td className="px-3 py-2.5 whitespace-nowrap font-mono">{r.pauseEnd ?? "—"}</td>
+                {hasAgentRows && <td className="px-3 py-2.5 whitespace-nowrap font-mono">{r.pauseStart ?? "—"}</td>}
+                {hasAgentRows && <td className="px-3 py-2.5 whitespace-nowrap font-mono">{r.pauseEnd ?? "—"}</td>}
                 <td className="px-3 py-2.5 whitespace-nowrap font-mono">{r.sortie ?? "—"}</td>
                 {showStatut && (
                   <td className="hr-report-group-start px-3 py-2.5 whitespace-nowrap">
@@ -1431,7 +1435,7 @@ function ReportsView({
           <tfoot className="border-t-2 border-primary/30 bg-accent font-semibold text-accent-foreground">
             <tr>
               <td colSpan={3} className="hr-sticky-col px-3 py-3 whitespace-nowrap uppercase" style={{ position: "sticky", left: 0, zIndex: 25 }}>Totaux</td>
-              <td colSpan={6 + (showStatut ? 1 : 0) + (showManual ? 1 : 0)} className="px-3 py-3"></td>
+              <td colSpan={(hasAgentRows ? 6 : 4) + (showStatut ? 1 : 0) + (showManual ? 1 : 0)} className="px-3 py-3"></td>
               {showHeures && <td className={`${ecartCols[0] === "Heures travaillées" ? "hr-report-group-start " : ""}px-3 py-3 text-center font-mono`}>{formatHours(totals.worked)}</td>}
               {showHSup && <td className={`${ecartCols[0] === "H. sup." ? "hr-report-group-start " : ""}px-3 py-3 text-center font-mono`}>{formatHours(totals.overtime)}</td>}
               {showRetard && <td className={`${ecartCols[0] === "Retard" ? "hr-report-group-start " : ""}px-3 py-3 text-center font-mono`}>{formatMinutes(totals.late)}</td>}

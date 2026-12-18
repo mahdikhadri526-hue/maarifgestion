@@ -12,8 +12,12 @@ export const PUNCH_LABELS: Record<PunchType, string> = {
 /** Enchaînement attendu d'une journée. */
 export const PUNCH_ORDER: PunchType[] = ["entree", "pause", "retour", "sortie"];
 
-export function nextPunchType(done: PunchType[]): PunchType | null {
-  for (const t of PUNCH_ORDER) if (!done.includes(t)) return t;
+export function punchOrderForStaff(staffLevel?: string): PunchType[] {
+  return staffLevel === "manager" || staffLevel === "direction" ? ["entree", "sortie"] : PUNCH_ORDER;
+}
+
+export function nextPunchType(done: PunchType[], staffLevel?: string): PunchType | null {
+  for (const t of punchOrderForStaff(staffLevel)) if (!done.includes(t)) return t;
   return null;
 }
 
@@ -189,7 +193,8 @@ export function formatTime(iso: string): string {
 }
 
 /** Heures travaillées (entrée→pause + retour→sortie), en heures décimales. */
-export function workedHours(punches: AttendancePunch[]): number {
+export function workedHours(punches: AttendancePunch[], staffLevel?: string): number {
+  punches = punches.filter((p) => punchOrderForStaff(staffLevel).includes(p.punch_type));
   const at = (t: PunchType) => {
     const p = punches.find((x) => x.punch_type === t);
     return p ? new Date(p.punched_at).getTime() : null;

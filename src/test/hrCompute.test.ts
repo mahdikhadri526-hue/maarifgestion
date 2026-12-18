@@ -49,6 +49,24 @@ describe("computeDay", () => {
     schedule: { day_type: "travail" } as any,
   };
 
+  it.each(["manager", "direction"])("ignore pauses et heures supplémentaires pour %s", (staffLevel) => {
+    const r = computeDay({
+      ...base, staffLevel, date: "2026-12-18",
+      punches: [punch("entree", "2026-12-18T08:00:00"), punch("pause", "2026-12-18T12:00:00"), punch("retour", "2026-12-18T13:00:00"), punch("sortie", "2026-12-18T18:00:00")],
+    });
+    expect(r.workedHours).toBe(10);
+    expect(r.overtimeHours).toBe(0);
+    expect(r.pauseStart).toBeNull();
+    expect(r.pauseEnd).toBeNull();
+    expect(r.pauseMinutes).toBe(0);
+    expect(r.pauseLateMinutes).toBe(0);
+  });
+
+  it("conserve les heures supplémentaires pour les agents", () => {
+    const r = computeDay({ ...base, staffLevel: "agent", date: "2026-12-18", punches: [punch("entree", "2026-12-18T08:00:00"), punch("sortie", "2026-12-18T18:00:00")] });
+    expect(r.overtimeHours).toBe(2);
+  });
+
   it("rattache un service de nuit à la veille (sortie après minuit)", () => {
     const r = computeDay({
       ...base,

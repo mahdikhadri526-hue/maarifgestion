@@ -17,7 +17,7 @@ import {
   getPunches,
   nextPunchType,
   PUNCH_LABELS,
-  PUNCH_ORDER,
+  punchOrderForStaff,
   setAgentActive,
   todayISO,
   updateAgentDescriptors,
@@ -372,7 +372,7 @@ function PunchView({
           setStatus(`${match.name} — pointage déjà enregistré, patientez`);
           return;
         }
-        const next = nextPunchType(doneFor(match.id));
+        const next = nextPunchType(doneFor(match.id), agents.find((a) => a.id === match.id)?.staff_level);
         if (!next) {
           setStatus(`${match.name} — journée déjà complète`);
           cooldown.current[match.id] = now + COOLDOWN_MS;
@@ -403,7 +403,7 @@ function PunchView({
       cancelled = true;
       clearInterval(id);
     };
-  }, [on, ready, pdvId, candidates, doneFor, onDone, videoRef, stop]);
+  }, [on, ready, pdvId, candidates, agents, doneFor, onDone, videoRef, stop]);
 
   return (
     <div className="flex flex-col gap-3 min-h-[calc(100vh-2rem)]">
@@ -628,10 +628,10 @@ function JournalView({
         <Card key={row.agentId ?? row.name} className="p-3">
           <div className="flex items-center justify-between gap-2 mb-2">
             <p className="font-semibold">{row.name}</p>
-            <Badge variant="secondary">{workedHours(row.list).toFixed(2)} h</Badge>
+            <Badge variant="secondary">{workedHours(row.list, agents.find((a) => a.id === row.agentId)?.staff_level).toFixed(2)} h</Badge>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {PUNCH_ORDER.map((t) => {
+            {punchOrderForStaff(agents.find((a) => a.id === row.agentId)?.staff_level).map((t) => {
               const p = row.list.find((x) => x.punch_type === t);
               const manual = p?.method === "manual";
               return (

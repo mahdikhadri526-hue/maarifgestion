@@ -77,13 +77,15 @@ export function computeDay(params: {
   shiftRole?: "manager" | "caissier";
   /** Date du jour (YYYY-MM-DD) pour ne marquer l'absence que sur les journées passées. */
   today?: string;
+  staffLevel?: string;
 }): DayResult {
   const { date, agentId, agentName, pdvId, punches, schedule } = params;
   const dayType = (schedule?.day_type as DayType | undefined) ?? null;
 
   const e = punchAt(punches, "entree");
-  const ps = punchAt(punches, "pause");
-  const pe = punchAt(punches, "retour");
+  const noPauseOrOvertime = params.staffLevel === "manager" || params.staffLevel === "direction";
+  const ps = noPauseOrOvertime ? null : punchAt(punches, "pause");
+  const pe = noPauseOrOvertime ? null : punchAt(punches, "retour");
   const s = punchAt(punches, "sortie");
 
   // Service de nuit : une sortie (ou un retour de pause) postérieure à minuit est
@@ -152,7 +154,7 @@ export function computeDay(params: {
     sortie: hhmm(s),
     pauseMinutes: Math.round(countedPauseMs / 60000),
     workedHours: Number(worked.toFixed(2)),
-    overtimeHours: Number(Math.max(0, worked - OVERTIME_THRESHOLD_HOURS).toFixed(2)),
+    overtimeHours: noPauseOrOvertime ? 0 : Number(Math.max(0, worked - OVERTIME_THRESHOLD_HOURS).toFixed(2)),
     lateMinutes,
     pauseLateMinutes,
     present,

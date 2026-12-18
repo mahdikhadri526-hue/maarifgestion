@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { AttendanceModule } from "@/components/attendance/AttendanceModule";
 
-const mocks = vi.hoisted(() => ({ save: vi.fn().mockResolvedValue(undefined), error: vi.fn(), getPunches: vi.fn().mockResolvedValue([]) }));
+const mocks = vi.hoisted(() => ({ save: vi.fn().mockResolvedValue(undefined), error: vi.fn(), getPunches: vi.fn().mockResolvedValue([]), staffLevel: "agent" }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ pdvId: "pdv-test", user: { email: "manager@example.test" }, can: () => true }) }));
 vi.mock("@/lib/faceRecognition", () => ({ computeDescriptor: vi.fn(), findBestMatch: vi.fn(), loadFaceApi: vi.fn(), MATCH_THRESHOLD: 0.5 }));
 vi.mock("@/lib/kioskPin", () => ({ checkKioskPin: async () => true }));
@@ -10,11 +10,11 @@ vi.mock("@/lib/roster", () => ({ useManagers: () => ["Mr Hamza Fadlou", "Employ�
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: mocks.error, info: vi.fn() } }));
 vi.mock("@/lib/attendanceData", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/attendanceData")>(),
-  getAgents: async () => [{ id: "agent-test", full_name: "Employé test", active: true, descriptors: [], staff_level: "manager" }],
+  getAgents: async () => [{ id: "agent-test", full_name: "Employé test", active: true, descriptors: [], staff_level: mocks.staffLevel }],
   getPunches: mocks.getPunches, saveManualPunch: mocks.save,
 }));
 
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); mocks.staffLevel = "agent"; });
 
 async function openManual(date = "2026-12-16") {
   render(<AttendanceModule />);
@@ -93,3 +93,12 @@ describe("Date du pointage manuel", () => {
     expect(mocks.save).not.toHaveBeenCalled();
   });
 });
+
+ it.each(["manager", "direction"])("propose uniquement entrée et sortie pour %s", async (level) => {
+   mocks.staffLevel = level;
+   await openManual();
+   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }));
+   expect(screen.queryByText("Départ pause")).not.toBeInTheDocument();
+   expect(screen.queryByText("Retour pause")).not.toBeInTheDocument();
+   expect(screen.getAllByRole("button", { name: "ajouter" })).toHaveLength(2);
+ });
