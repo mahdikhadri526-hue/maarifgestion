@@ -463,6 +463,7 @@ function JournalView({
     existing: AttendancePunch | null;
   } | null>(null);
   const [time, setTime] = useState("");
+  const [date, setDate] = useState(todayISO);
   const [managerName, setManagerName] = useState("");
   const [motif, setMotif] = useState("");
   const [addAgent, setAddAgent] = useState("");
@@ -493,6 +494,7 @@ function JournalView({
 
   const openEdit = (agentId: string | null, agentName: string, type: PunchType, existing: AttendancePunch | null) => {
     setEdit({ agentId, agentName, type, existing });
+    setDate(existing?.punch_date ?? todayISO());
     setTime(existing ? formatTime(existing.punched_at) : formatTime(new Date().toISOString()));
     setManagerName("");
     setMotif("");
@@ -507,6 +509,10 @@ function JournalView({
       toast.error("Nom du manager et motif obligatoires");
       return;
     }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(new Date(`${date}T00:00:00`).getTime())) {
+      toast.error("Choisissez le jour du pointage");
+      return;
+    }
     setSaving(true);
     try {
       await saveManualPunch({
@@ -515,7 +521,7 @@ function JournalView({
         agentId: edit.agentId,
         agentName: edit.agentName,
         punchType: edit.type,
-        date: edit.existing?.punch_date ?? todayISO(),
+        date,
         time,
         by: user?.email ?? "manager",
         managerName: managerName.trim(),
@@ -610,7 +616,10 @@ function JournalView({
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-2">
-            <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+            <label htmlFor="manual-punch-date" className="block text-sm font-medium">Jour du pointage</label>
+            <Input id="manual-punch-date" type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
+            <label htmlFor="manual-punch-time" className="block text-sm font-medium">Heure du pointage</label>
+            <Input id="manual-punch-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
             <select
               className="border rounded px-2 py-1.5 text-sm bg-background"
               value={managerName}
