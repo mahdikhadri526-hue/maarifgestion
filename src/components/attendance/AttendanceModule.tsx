@@ -524,8 +524,6 @@ function JournalView({
   const openEdit = (agentId: string | null, agentName: string, type: PunchType, existing: AttendancePunch | null) => {
     setEdit({ agentId, agentName, type, existing });
     setTime(existing ? formatTime(existing.punched_at) : formatTime(new Date().toISOString()));
-    setManagerName("");
-    setMotif("");
   };
 
   const save = async () => {
@@ -578,7 +576,29 @@ function JournalView({
           setAddAgent("");
           setEdit(null);
         }} />
-        <p className="text-xs text-muted-foreground">Ce jour s’applique au début, à la pause, au retour et à la fin du pointage.</p>
+        {canManage && (
+          <>
+            <label htmlFor="manual-punch-manager" className="block text-sm font-medium">Manager du pointage</label>
+            <select
+              id="manual-punch-manager"
+              className="border rounded px-2 py-1.5 text-sm bg-background"
+              value={managerName}
+              onChange={(e) => setManagerName(e.target.value)}
+            >
+              <option value="">Choisir un manager…</option>
+              {managers.map((m) => <option key={m} value={m}>{m}</option>)}
+            </select>
+            <label htmlFor="manual-punch-motif" className="block text-sm font-medium">Motif du pointage</label>
+            <Input
+              id="manual-punch-motif"
+              placeholder="Motif de la rectification (obligatoire)"
+              value={motif}
+              onChange={(e) => setMotif(e.target.value)}
+              maxLength={200}
+            />
+          </>
+        )}
+        <p className="text-xs text-muted-foreground">Le jour, le manager et le motif sont choisis une seule fois pour le début, la pause, le retour et la fin du pointage.</p>
       </Card>
       {journalLoading && <p className="text-sm text-muted-foreground">Chargement des pointages…</p>}
       {journalError && <p className="text-sm text-destructive">{journalError}</p>}
@@ -661,24 +681,8 @@ function JournalView({
             <p className="text-sm">Jour du pointage : {date.split("-").reverse().join("/")}</p>
             <label htmlFor="manual-punch-time" className="block text-sm font-medium">Heure du pointage</label>
             <Input id="manual-punch-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-            <select
-              className="border rounded px-2 py-1.5 text-sm bg-background"
-              value={managerName}
-              onChange={(e) => setManagerName(e.target.value)}
-            >
-              <option value="">Choisir un manager…</option>
-              {managers.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
-            <Input
-              placeholder="Motif de la rectification (obligatoire)"
-              value={motif}
-              onChange={(e) => setMotif(e.target.value)}
-              maxLength={200}
-            />
+            <p className="text-sm">Manager : {managerName || "Non choisi"}</p>
+            <p className="text-sm">Motif : {motif || "Non renseigné"}</p>
           </div>
           <p className="text-xs text-muted-foreground">
             Ce pointage sera marqué « Manuel » avec le nom du manager et le motif sur le journal et tous les rapports RH.

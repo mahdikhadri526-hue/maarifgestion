@@ -27,23 +27,28 @@ async function openManual(date = "2026-12-16") {
   fireEvent.click(screen.getByRole("button", { name: "Déverrouiller" }));
   fireEvent.click(await screen.findByRole("button", { name: "Journal du jour" }));
   fireEvent.change(screen.getByLabelText("Jour du pointage"), { target: { value: date } });
-  await waitFor(() => expect(screen.getByRole("combobox")).not.toBeDisabled());
-  fireEvent.change(screen.getByRole("combobox"), { target: { value: "agent-test" } });
+  fireEvent.change(screen.getByLabelText("Manager du pointage"), { target: { value: "Employé test" } });
+  fireEvent.change(screen.getByLabelText("Motif du pointage"), { target: { value: "Oubli de pointage" } });
+  const employee = screen.getByRole("combobox", { name: "" });
+  await waitFor(() => expect(employee).not.toBeDisabled());
+  fireEvent.change(employee, { target: { value: "agent-test" } });
   fireEvent.click(screen.getAllByRole("button", { name: "ajouter" })[0]);
   const dialog = screen.getByRole("dialog");
   fireEvent.change(within(dialog).getByLabelText("Heure du pointage"), { target: { value: "08:30" } });
-  fireEvent.change(within(dialog).getByRole("combobox"), { target: { value: "Employé test" } });
-  fireEvent.change(within(dialog).getByPlaceholderText("Motif de la rectification (obligatoire)"), { target: { value: "Oubli de pointage" } });
   return within(dialog);
 }
 
 describe("Date du pointage manuel", () => {
   it("propose les managers de la liste habituelle et du RH sans doublon", async () => {
-    const dialog = await openManual();
-    expect(dialog.getByRole("option", { name: "Mr Hamza Fadlou" })).toBeInTheDocument();
-    expect(dialog.getByRole("option", { name: "Mr Mahdi Khadri" })).toBeInTheDocument();
-    expect(dialog.getAllByRole("option", { name: "Employé test" })).toHaveLength(1);
-    fireEvent.change(dialog.getByRole("combobox"), { target: { value: "Mr Hamza Fadlou" } });
+    await openManual();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }));
+    const manager = within(screen.getByLabelText("Manager du pointage"));
+    expect(manager.getByRole("option", { name: "Mr Hamza Fadlou" })).toBeInTheDocument();
+    expect(manager.getByRole("option", { name: "Mr Mahdi Khadri" })).toBeInTheDocument();
+    expect(manager.getAllByRole("option", { name: "Employé test" })).toHaveLength(1);
+    fireEvent.change(screen.getByLabelText("Manager du pointage"), { target: { value: "Mr Hamza Fadlou" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "ajouter" })[0]);
+    const dialog = within(screen.getByRole("dialog"));
     fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }));
     await waitFor(() => expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({ managerName: "Mr Hamza Fadlou" })));
   });
@@ -58,10 +63,10 @@ describe("Date du pointage manuel", () => {
     await openManual();
     fireEvent.change(screen.getByLabelText("Jour du pointage"), { target: { value: "" } });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.getByRole("combobox")).toBeDisabled();
+    expect(screen.getByRole("combobox", { name: "" })).toBeDisabled();
     expect(mocks.save).not.toHaveBeenCalled();
   });
-  it("garde le jour choisi pour les quatre étapes sans le redemander", async () => {
+  it("garde le jour, le manager et le motif pour les quatre étapes sans les redemander", async () => {
     let dialog = await openManual();
     for (let index = 0; index < 4; index++) {
       if (index > 0) {
@@ -69,15 +74,22 @@ describe("Date du pointage manuel", () => {
         fireEvent.click(screen.getAllByRole("button", { name: "ajouter" })[index]);
         dialog = within(screen.getByRole("dialog"));
         fireEvent.change(dialog.getByLabelText("Heure du pointage"), { target: { value: "17:30" } });
-        fireEvent.change(dialog.getByRole("combobox"), { target: { value: "Employé test" } });
-        fireEvent.change(dialog.getByPlaceholderText("Motif de la rectification (obligatoire)"), { target: { value: "Oubli de pointage" } });
       }
       expect(dialog.queryByLabelText("Jour du pointage")).not.toBeInTheDocument();
+      expect(dialog.queryByRole("combobox")).not.toBeInTheDocument();
+      expect(dialog.queryByLabelText("Motif du pointage")).not.toBeInTheDocument();
       fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }));
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-      expect(mocks.save).toHaveBeenNthCalledWith(index + 1, expect.objectContaining({ date: "2026-12-16" }));
+      expect(mocks.save).toHaveBeenNthCalledWith(index + 1, expect.objectContaining({ date: "2026-12-16", managerName: "Employé test", motif: "Oubli de pointage" }));
       expect(screen.getByLabelText("Jour du pointage")).toHaveValue("2026-12-16");
     }
     expect(mocks.save.mock.calls.map(([args]) => args.punchType)).toEqual(["entree", "pause", "retour", "sortie"]);
+  });
+  it.each(["Manager du pointage", "Motif du pointage"])("refuse d’enregistrer sans %s", async (field) => {
+    const dialog = await openManual();
+    fireEvent.change(screen.getByLabelText(field), { target: { value: "" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(mocks.error).toHaveBeenCalledWith("Nom du manager et motif obligatoires"));
+    expect(mocks.save).not.toHaveBeenCalled();
   });
 });
