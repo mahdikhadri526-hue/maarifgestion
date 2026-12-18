@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { AttendanceModule } from "@/components/attendance/AttendanceModule";
 
-const mocks = vi.hoisted(() => ({ save: vi.fn().mockResolvedValue(undefined), error: vi.fn() }));
+const mocks = vi.hoisted(() => ({ save: vi.fn().mockResolvedValue(undefined), error: vi.fn(), getPunches: vi.fn().mockResolvedValue([]) }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ pdvId: "pdv-test", user: { email: "manager@example.test" }, can: () => true }) }));
 vi.mock("@/lib/faceRecognition", () => ({ computeDescriptor: vi.fn(), findBestMatch: vi.fn(), loadFaceApi: vi.fn(), MATCH_THRESHOLD: 0.5 }));
 vi.mock("@/lib/kioskPin", () => ({ checkKioskPin: async () => true }));
@@ -10,12 +10,12 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: mocks.error, info: 
 vi.mock("@/lib/attendanceData", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/attendanceData")>(),
   getAgents: async () => [{ id: "agent-test", full_name: "Employé test", active: true, descriptors: [], staff_level: "manager" }],
-  getPunches: async () => [], saveManualPunch: mocks.save,
+  getPunches: mocks.getPunches, saveManualPunch: mocks.save,
 }));
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
-async function openManual() {
+async function openManual(date = "2026-12-16") {
   render(<AttendanceModule />);
   fireEvent.click(screen.getByRole("button", { name: "" }));
   fireEvent.change(screen.getByPlaceholderText("Code"), { target: { value: "4321" } });
@@ -25,6 +25,8 @@ async function openManual() {
   fireEvent.change(screen.getByPlaceholderText("Code"), { target: { value: "4321" } });
   fireEvent.click(screen.getByRole("button", { name: "Déverrouiller" }));
   fireEvent.click(await screen.findByRole("button", { name: "Journal du jour" }));
+  fireEvent.change(screen.getByLabelText("Jour du pointage"), { target: { value: date } });
+  await waitFor(() => expect(screen.getByRole("combobox")).not.toBeDisabled());
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "agent-test" } });
   fireEvent.click(screen.getAllByRole("button", { name: "ajouter" })[0]);
   const dialog = screen.getByRole("dialog");
@@ -37,15 +39,35 @@ async function openManual() {
 describe("Date du pointage manuel", () => {
   it("enregistre le pointage au jour choisi plutôt qu’aujourd’hui", async () => {
     const dialog = await openManual();
-    fireEvent.change(dialog.getByLabelText("Jour du pointage"), { target: { value: "2026-12-16" } });
+    expect(dialog.queryByLabelText("Jour du pointage")).not.toBeInTheDocument();
+    expect(mocks.getPunches).toHaveBeenCalledWith("pdv-test", "2026-12-16", "2026-12-16");
     fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }));
     await waitFor(() => expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({ date: "2026-12-16", time: "08:30", agentId: "agent-test", managerName: "Employé test", motif: "Oubli de pointage" })));
   });
-  it("refuse l’enregistrement sans jour", async () => {
-    const dialog = await openManual();
-    fireEvent.change(dialog.getByLabelText("Jour du pointage"), { target: { value: "" } });
-    fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }));
+  it("bloque la saisie lorsque le jour est vide", async () => {
+    await openManual();
+    fireEvent.change(screen.getByLabelText("Jour du pointage"), { target: { value: "" } });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox")).toBeDisabled();
     expect(mocks.save).not.toHaveBeenCalled();
-    expect(mocks.error).toHaveBeenCalledWith("Choisissez le jour du pointage");
+  });
+  it("garde le jour choisi pour les quatre étapes sans le redemander", async () => {
+    let dialog = await openManual();
+    for (let index = 0; index < 4; index++) {
+      if (index > 0) {
+        await waitFor(() => expect(screen.getAllByRole("button", { name: "ajouter" })).toHaveLength(4));
+        fireEvent.click(screen.getAllByRole("button", { name: "ajouter" })[index]);
+        dialog = within(screen.getByRole("dialog"));
+        fireEvent.change(dialog.getByLabelText("Heure du pointage"), { target: { value: "17:30" } });
+        fireEvent.change(dialog.getByRole("combobox"), { target: { value: "Employé test" } });
+        fireEvent.change(dialog.getByPlaceholderText("Motif de la rectification (obligatoire)"), { target: { value: "Oubli de pointage" } });
+      }
+      expect(dialog.queryByLabelText("Jour du pointage")).not.toBeInTheDocument();
+      fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(mocks.save).toHaveBeenNthCalledWith(index + 1, expect.objectContaining({ date: "2026-12-16" }));
+      expect(screen.getByLabelText("Jour du pointage")).toHaveValue("2026-12-16");
+    }
+    expect(mocks.save.mock.calls.map(([args]) => args.punchType)).toEqual(["entree", "pause", "retour", "sortie"]);
   });
 });

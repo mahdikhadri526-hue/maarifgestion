@@ -464,6 +464,10 @@ function JournalView({
   } | null>(null);
   const [time, setTime] = useState("");
   const [date, setDate] = useState(todayISO);
+  const [journalPunches, setJournalPunches] = useState(punches);
+  const [journalLoading, setJournalLoading] = useState(false);
+  const [journalError, setJournalError] = useState("");
+  const [journalRevision, setJournalRevision] = useState(0);
   const [managerName, setManagerName] = useState("");
   const [motif, setMotif] = useState("");
   const [addAgent, setAddAgent] = useState("");
@@ -473,10 +477,30 @@ function JournalView({
     [agents]
   );
 
+  useEffect(() => {
+    let cancelled = false;
+    setJournalPunches([]);
+    setJournalError("");
+    if (!pdvId || !date) return;
+    setJournalLoading(true);
+    getPunches(pdvId, date, date).then((rows) => {
+      if (!cancelled) setJournalPunches(rows);
+    }).catch((e) => {
+      if (!cancelled) setJournalError(e?.message ?? "Chargement impossible");
+    }).finally(() => {
+      if (!cancelled) setJournalLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [pdvId, date, journalRevision, punches]);
+
+  const refreshJournal = async () => {
+    setJournalRevision((revision) => revision + 1);
+    await onChanged();
+  };
 
   const byAgent = useMemo(() => {
     const map = new Map<string, AttendancePunch[]>();
-    punches.forEach((p) => {
+    journalPunches.forEach((p) => {
       const k = p.agent_id ?? p.agent_name;
       map.set(k, [...(map.get(k) ?? []), p]);
     });
@@ -490,11 +514,10 @@ function JournalView({
       if (a) rows.push({ agentId: a.id, name: a.full_name, list: [] });
     }
     return rows;
-  }, [punches, addAgent, agents]);
+  }, [journalPunches, addAgent, agents]);
 
   const openEdit = (agentId: string | null, agentName: string, type: PunchType, existing: AttendancePunch | null) => {
     setEdit({ agentId, agentName, type, existing });
-    setDate(existing?.punch_date ?? todayISO());
     setTime(existing ? formatTime(existing.punched_at) : formatTime(new Date().toISOString()));
     setManagerName("");
     setMotif("");
@@ -529,7 +552,7 @@ function JournalView({
       });
       toast.success("Pointage manuel enregistré");
       setEdit(null);
-      await onChanged();
+      await refreshJournal();
     } catch (e: any) {
       toast.error(e?.message ?? "Enregistrement impossible");
     } finally {
@@ -541,12 +564,26 @@ function JournalView({
 
   return (
     <div className="space-y-3">
+      <Card className="p-3 space-y-2">
+        <label htmlFor="manual-punch-date" className="block text-sm font-medium">Jour du pointage</label>
+        <Input id="manual-punch-date" type="date" required value={date} onChange={(e) => {
+          setDate(e.target.value);
+          setJournalPunches([]);
+          setJournalLoading(!!e.target.value);
+          setAddAgent("");
+          setEdit(null);
+        }} />
+        <p className="text-xs text-muted-foreground">Ce jour s’applique au début, à la pause, au retour et à la fin du pointage.</p>
+      </Card>
+      {journalLoading && <p className="text-sm text-muted-foreground">Chargement des pointages…</p>}
+      {journalError && <p className="text-sm text-destructive">{journalError}</p>}
       {canManage && (
         <Card className="p-3 flex flex-wrap items-center gap-2">
           <span className="text-sm font-medium">Ajouter un pointage manuel pour :</span>
           <select
             className="border rounded px-2 py-1 text-sm bg-background"
             value=""
+            disabled={journalLoading || !!journalError || !date}
             onChange={(e) => setAddAgent(e.target.value)}
           >
             <option value="">Choisir un employé…</option>
@@ -559,8 +596,8 @@ function JournalView({
           <span className="text-[11px] text-muted-foreground">Les pointages manuels sont signalés « Manuel » dans les rapports.</span>
         </Card>
       )}
-      {byAgent.length === 0 && (
-        <Card className="p-6 text-center text-sm text-muted-foreground">Aucun pointage aujourd'hui.</Card>
+      {!journalLoading && !journalError && byAgent.length === 0 && (
+        <Card className="p-6 text-center text-sm text-muted-foreground">Aucun pointage pour ce jour.</Card>
       )}
       {byAgent.map((row) => (
         <Card key={row.agentId ?? row.name} className="p-3">
@@ -594,7 +631,7 @@ function JournalView({
                           className="text-[11px] text-destructive underline"
                           onClick={async () => {
                             await deletePunch(p.id);
-                            await onChanged();
+                            await refreshJournal();
                           }}
                         >
                           supprimer
@@ -616,8 +653,7 @@ function JournalView({
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-2">
-            <label htmlFor="manual-punch-date" className="block text-sm font-medium">Jour du pointage</label>
-            <Input id="manual-punch-date" type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
+            <p className="text-sm">Jour du pointage : {date.split("-").reverse().join("/")}</p>
             <label htmlFor="manual-punch-time" className="block text-sm font-medium">Heure du pointage</label>
             <Input id="manual-punch-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
             <select
