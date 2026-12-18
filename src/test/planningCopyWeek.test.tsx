@@ -20,6 +20,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 async function apply() {
+  fireEvent.click(screen.getByRole("button", { name: "Actions" }));
   const button = screen.getByRole("button", { name: "Appliquer la semaine précédente" });
   await waitFor(() => expect(button).toBeEnabled());
   fireEvent.click(button);

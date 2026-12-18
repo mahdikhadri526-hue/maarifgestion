@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { groupPlanningByPoste, keepPlannedShared } from "@/lib/planningPostes";
 import {
@@ -287,6 +288,7 @@ export function PlanningGrid({
       .map((part) => part[0]?.toUpperCase() ?? "")
       .join("");
 
+  const [actionsOpen, setActionsOpen] = useState(false);
   const [moreCells, setMoreCells] = useState<Set<string>>(new Set());
   /** Cellule dont le menu de type de jour est ouvert (`agentId|date`). */
   const [openCell, setOpenCell] = useState<string | null>(null);
@@ -328,8 +330,8 @@ export function PlanningGrid({
   };
 
   return (
-    <Card className="overflow-hidden border-border shadow-md">
-      <div className="flex flex-col gap-3 border-b border-border bg-sidebar px-5 py-4 text-sidebar-foreground sm:flex-row sm:items-center sm:justify-between">
+    <Card className="planning-grid overflow-hidden border-border shadow-sm">
+      <div className="flex flex-col gap-3 border-b border-border bg-card px-5 py-4 text-foreground sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
             {title}
@@ -339,69 +341,45 @@ export function PlanningGrid({
               </span>
             )}
           </h2>
-          <p className="text-sm font-medium text-sidebar-foreground/70">
+          <p className="text-sm font-medium text-muted-foreground">
             Semaine du {formatFr(days[0])} au {formatFr(days[6])}
             {readOnly && " — consultation uniquement"}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {copyAgents.length > 0 && (
-            <Button size="sm" variant="secondary" disabled={loading || copying} onClick={() => setCopyOpen(true)}>
-              {copying ? "Reprise en cours…" : "Appliquer la semaine précédente"}
-            </Button>
-          )}
-          {groupedCategories === "rh" && (
-            <>
-              <Button
-                size="sm"
-                variant="secondary"
-                className="h-8"
-                onClick={() => setShowReadOnly((v) => !v)}
-              >
-                {showReadOnly ? "Masquer les plannings en lecture seule" : "Afficher les plannings en lecture seule"}
-              </Button>
-              {showReadOnly && (
-                <select
-                  aria-label="PDV des plannings en lecture seule"
-                  className="h-8 rounded-md border border-sidebar-border bg-sidebar-accent px-2 text-xs font-medium text-sidebar-foreground outline-none"
-                  value={readOnlyPdvId}
-                  onChange={(e) => setReadOnlyPdvId(e.target.value)}
-                >
-                  <option value="">Choisir le PDV…</option>
-                  {pdvs
-                    .filter((p) => !isHiddenPdv(p))
-                    .map((p) => (
-                      <option key={p.id} value={p.id}>{p.name}</option>
-                    ))}
-                </select>
-              )}
-            </>
-          )}
           {showLevelToggle && (
-          <div className="flex rounded-md border border-sidebar-border bg-sidebar-accent p-0.5">
-            {isRh && (
-              <Button
-                size="sm"
-                variant={level === "manager" ? "secondary" : "ghost"}
-                className="h-8"
-                onClick={() => setLevel("manager")}
-              >
-                Managers
-              </Button>
-            )}
-            <Button
-              size="sm"
-              variant={level === "agent" ? "secondary" : "ghost"}
-              className="h-8"
-              onClick={() => setLevel("agent")}
-            >
-              Employés
-            </Button>
-          </div>
+            <select aria-label="Collaborateurs du planning" className="h-9 rounded-md border border-border bg-card px-2 text-sm" value={level} onChange={(e) => setLevel(e.target.value as "manager" | "agent")}>
+              {isRh && <option value="manager">Managers</option>}
+              <option value="agent">Employés</option>
+            </select>
           )}
+          {groupedCategories === "rh" && showReadOnly && (
+            <select aria-label="PDV des plannings en lecture seule" className="h-9 rounded-md border border-border bg-card px-2 text-xs" value={readOnlyPdvId} onChange={(e) => setReadOnlyPdvId(e.target.value)}>
+              <option value="">Choisir le PDV…</option>
+              {pdvs.filter((p) => !isHiddenPdv(p)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          )}
+          <Popover open={actionsOpen} onOpenChange={setActionsOpen}>
+            <PopoverTrigger asChild>
+              <Button size="sm" variant="outline" className="h-9"><MoreHorizontal className="mr-1.5 h-4 w-4" />Actions</Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="planning-grid w-80 max-w-[calc(100vw-2rem)] space-y-1 p-2">
+              {copyAgents.length > 0 && (
+                <Button size="sm" variant="ghost" className="h-auto min-h-10 w-full justify-start whitespace-normal text-left" disabled={loading || copying} onClick={() => { setActionsOpen(false); setCopyOpen(true); }}>
+                  {copying ? "Reprise en cours…" : "Appliquer la semaine précédente"}
+                </Button>
+              )}
+              {groupedCategories === "rh" && (
+                <Button size="sm" variant="ghost" className="h-auto min-h-10 w-full justify-start whitespace-normal text-left" onClick={() => { setShowReadOnly((v) => !v); setActionsOpen(false); }}>
+                  {showReadOnly ? "Masquer les plannings en lecture seule" : "Afficher les plannings en lecture seule"}
+                </Button>
+              )}
+              <Button size="sm" variant="ghost" className="min-h-10 w-full justify-start" disabled={copying} onClick={() => { setStart(weekStart(isoDate(new Date()))); setActionsOpen(false); }}>Aujourd'hui</Button>
+            </PopoverContent>
+          </Popover>
           <Button
             size="icon"
-            variant="secondary"
+            variant="ghost"
             className="h-9 w-9"
             aria-label="Semaine précédente"
             title="Semaine précédente"
@@ -410,12 +388,9 @@ export function PlanningGrid({
           >
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <Button size="sm" variant="secondary" className="h-9" disabled={copying} onClick={() => setStart(weekStart(isoDate(new Date())))}>
-            Aujourd'hui
-          </Button>
           <Button
             size="icon"
-            variant="secondary"
+            variant="ghost"
             className="h-9 w-9"
             aria-label="Semaine suivante"
             title="Semaine suivante"

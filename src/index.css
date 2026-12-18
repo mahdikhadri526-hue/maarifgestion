@@ -288,4 +288,20 @@
     box-shadow: inset 0 0 0 2px hsl(var(--primary));
   }
 
+  /* Neutral palette scoped to weekly planning grids and their action panels. */
+  .planning-grid {
+    --primary: 220 9% 38%;
+    --primary-foreground: 0 0% 100%;
+    --sidebar-background: 220 10% 96%;
+    --sidebar-foreground: 220 12% 25%;
+    --sidebar-border: 220 10% 88%;
+    --sidebar-accent: 220 10% 93%;
+    --secondary: 220 10% 96%;
+    --secondary-foreground: 220 12% 25%;
+    --accent: 220 10% 95%;
+    --accent-foreground: 220 12% 25%;
+    --border: 220 10% 88%;
+    --ring: 220 9% 45%;
+  }
+
 }
