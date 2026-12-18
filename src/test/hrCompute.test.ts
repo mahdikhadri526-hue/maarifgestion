@@ -7,6 +7,7 @@ import {
   formatHours,
   isPlannedWorkDay,
   missingWeeklyRest,
+  reportDayCounts,
 } from "@/lib/hrCompute";
 import type { AttendancePunch } from "@/lib/attendanceData";
 
@@ -23,6 +24,18 @@ const punch = (type: string, at: string): AttendancePunch =>
     method: "face",
     device_label: null,
   }) as AttendancePunch;
+
+describe("nombre de jours dans les détails RH", () => {
+  it("compte une journée de présence une seule fois", () => {
+    expect(reportDayCounts({ present: true, absence: false })).toEqual({ workedDays: 1, absenceDays: 0 });
+  });
+  it("compte une absence reconnue par le rapport", () => {
+    expect(reportDayCounts({ present: false, absence: true })).toEqual({ workedDays: 0, absenceDays: 1 });
+  });
+  it("ne compte ni repos, ni congé, ni journée future sans présence comme absence", () => {
+    expect(reportDayCounts({ present: false, absence: false })).toEqual({ workedDays: 0, absenceDays: 0 });
+  });
+});
 
 describe("journée de travail planifiée", () => {
   it("indique une planification pour un jour de travail", () => {

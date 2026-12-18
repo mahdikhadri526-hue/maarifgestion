@@ -56,6 +56,11 @@ export interface DayResult {
   manualNotes: string[];
 }
 
+/** Compte les journées selon les statuts déjà calculés du rapport. */
+export function reportDayCounts(day: Pick<DayResult, "present" | "absence">) {
+  return { workedDays: day.present ? 1 : 0, absenceDays: day.absence ? 1 : 0 };
+}
+
 function hhmm(ts: number | null): string | null {
   if (!ts) return null;
   const d = new Date(ts);

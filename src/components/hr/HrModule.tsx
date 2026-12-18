@@ -50,7 +50,7 @@ import {
   type HrHoliday,
   type HrSchedule,
 } from "@/lib/hrData";
-import { ANNUAL_OVERTIME_CAP_HOURS, computeBalance, computeDay, computeOvertimeCounters, downloadCsv, formatHours, formatMinutes, isPlannedWorkDay, missingWeeklyRest, toCsv } from "@/lib/hrCompute";
+import { ANNUAL_OVERTIME_CAP_HOURS, computeBalance, computeDay, computeOvertimeCounters, downloadCsv, formatHours, formatMinutes, isPlannedWorkDay, missingWeeklyRest, reportDayCounts, toCsv } from "@/lib/hrCompute";
 import { PlanningGrid, addWeek } from "./PlanningGrid";
 
 type View = "planning" | "agents" | "horaires" | "soldes" | "feries" | "suivi";
@@ -1119,6 +1119,8 @@ function ReportsView({
   const [showManual, setShowManual] = useState(false);
   const [showStatut, setShowStatut] = useState(false);
   const [showHeures, setShowHeures] = useState(false);
+  const [showWorkedDays, setShowWorkedDays] = useState(false);
+  const [showAbsenceDays, setShowAbsenceDays] = useState(false);
   const [requestedHSup, setShowHSup] = useState(false);
   const [showRetard, setShowRetard] = useState(false);
   const [requestedRetardPause, setShowRetardPause] = useState(false);
@@ -1127,21 +1129,22 @@ function ReportsView({
   const showHSup = hasAgentRows && requestedHSup;
   const showRetardPause = hasAgentRows && requestedRetardPause;
   const suiviCols = [showStatut ? "Statut" : null, showManual ? "Pointage manuel" : null].filter(Boolean) as string[];
-  const ecartCols = [showHeures ? "Heures travaillées" : null, showHSup ? "H. sup." : null, showRetard ? "Retard" : null, showRetardPause ? "Retard pause" : null].filter(Boolean) as string[];
+  const ecartCols = [showWorkedDays ? "Jours travaillés" : null, showAbsenceDays ? "Jours d’absence" : null, showHeures ? "Heures travaillées" : null, showHSup ? "H. sup." : null, showRetard ? "Retard" : null, showRetardPause ? "Retard pause" : null].filter(Boolean) as string[];
   const groupStarts = new Set(["Prévu", suiviCols[0], ecartCols[0]].filter(Boolean) as string[]);
 
   const totals = useMemo(() => {
     return rows.reduce(
       (acc, r) => ({
         worked: acc.worked + r.workedHours,
+        workedDays: acc.workedDays + reportDayCounts(r).workedDays,
         overtime: acc.overtime + r.overtimeHours,
         late: acc.late + r.lateMinutes,
         pauseLate: acc.pauseLate + r.pauseLateMinutes,
-        absences: acc.absences + (r.absence ? 1 : 0),
+        absences: acc.absences + reportDayCounts(r).absenceDays,
         conges: acc.conges + (r.dayType === "conge" ? 1 : 0),
         recups: acc.recups + (r.dayType === "recuperation" ? 1 : 0),
       }),
-      { worked: 0, overtime: 0, late: 0, pauseLate: 0, absences: 0, conges: 0, recups: 0 },
+      { worked: 0, workedDays: 0, overtime: 0, late: 0, pauseLate: 0, absences: 0, conges: 0, recups: 0 },
     );
   }, [rows]);
 
@@ -1250,7 +1253,7 @@ function ReportsView({
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="sm" variant={showStatut || showManual || showHeures || showHSup || showRetard || showRetardPause ? "secondary" : "outline"}>
+              <Button size="sm" variant={showStatut || showManual || showWorkedDays || showAbsenceDays || showHeures || showHSup || showRetard || showRetardPause ? "secondary" : "outline"}>
                 <ListFilter className="w-4 h-4 mr-1" />
                 Détails
               </Button>
@@ -1266,6 +1269,14 @@ function ReportsView({
                 Pointage manuel
               </label>
               <DropdownMenuLabel className="mt-1 border-t pt-2">Temps &amp; écarts</DropdownMenuLabel>
+              <label className="flex cursor-pointer items-center gap-2 px-2 py-1.5 text-sm">
+                <Checkbox checked={showWorkedDays} onCheckedChange={(v) => setShowWorkedDays(v === true)} />
+                Jours travaillés
+              </label>
+              <label className="flex cursor-pointer items-center gap-2 px-2 py-1.5 text-sm">
+                <Checkbox checked={showAbsenceDays} onCheckedChange={(v) => setShowAbsenceDays(v === true)} />
+                Jours d’absence
+              </label>
               <label className="flex cursor-pointer items-center gap-2 px-2 py-1.5 text-sm">
                 <Checkbox checked={showHeures} onCheckedChange={(v) => setShowHeures(v === true)} />
                 Heures travaillées
@@ -1311,7 +1322,7 @@ function ReportsView({
           {hasAgentRows && !showHSup && <Badge variant="secondary">Heures sup. {formatHours(totals.overtime)}</Badge>}
           {!showRetard && <Badge variant="secondary">Retard {formatMinutes(totals.late)}</Badge>}
           {hasAgentRows && !showRetardPause && <Badge variant="secondary">Retard pause {formatMinutes(totals.pauseLate)}</Badge>}
-          <Badge variant="destructive">Absences {totals.absences}</Badge>
+          {!showAbsenceDays && <Badge variant="destructive">Absences {totals.absences}</Badge>}
           <Badge variant="outline">Congés {totals.conges}</Badge>
           <Badge variant="outline">Récup {totals.recups}</Badge>
         </div>
@@ -1413,6 +1424,8 @@ function ReportsView({
                 {hasAgentRows && <td className="px-3 py-2.5 whitespace-nowrap font-mono">{r.pauseStart ?? "—"}</td>}
                 {hasAgentRows && <td className="px-3 py-2.5 whitespace-nowrap font-mono">{r.pauseEnd ?? "—"}</td>}
                 <td className="px-3 py-2.5 whitespace-nowrap font-mono">{r.sortie ?? "—"}</td>
+                {showWorkedDays && <td className="hr-report-group-start px-3 py-2.5 whitespace-nowrap font-mono">{reportDayCounts(r).workedDays}</td>}
+                {showAbsenceDays && <td className={`${ecartCols[0] === "Jours d’absence" ? "hr-report-group-start " : ""}px-3 py-2.5 whitespace-nowrap font-mono`}>{reportDayCounts(r).absenceDays}</td>}
                 {showHeures && (
                   <td className={`${ecartCols[0] === "Heures travaillées" ? "hr-report-group-start " : ""}px-3 py-2.5 whitespace-nowrap font-mono font-semibold`}>{formatHours(r.workedHours)}</td>
                 )}
@@ -1436,6 +1449,8 @@ function ReportsView({
             <tr>
               <td colSpan={3} className="hr-sticky-col px-3 py-3 whitespace-nowrap uppercase" style={{ position: "sticky", left: 0, zIndex: 25 }}>Totaux</td>
               <td colSpan={(hasAgentRows ? 6 : 4) + (showStatut ? 1 : 0) + (showManual ? 1 : 0)} className="px-3 py-3"></td>
+              {showWorkedDays && <td className="hr-report-group-start px-3 py-3 text-center font-mono">{totals.workedDays}</td>}
+              {showAbsenceDays && <td className={`${ecartCols[0] === "Jours d’absence" ? "hr-report-group-start " : ""}px-3 py-3 text-center font-mono`}>{totals.absences}</td>}
               {showHeures && <td className={`${ecartCols[0] === "Heures travaillées" ? "hr-report-group-start " : ""}px-3 py-3 text-center font-mono`}>{formatHours(totals.worked)}</td>}
               {showHSup && <td className={`${ecartCols[0] === "H. sup." ? "hr-report-group-start " : ""}px-3 py-3 text-center font-mono`}>{formatHours(totals.overtime)}</td>}
               {showRetard && <td className={`${ecartCols[0] === "Retard" ? "hr-report-group-start " : ""}px-3 py-3 text-center font-mono`}>{formatMinutes(totals.late)}</td>}
