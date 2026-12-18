@@ -27,6 +27,7 @@ import {
   type PunchType,
 } from "@/lib/attendanceData";
 import { checkKioskPin } from "@/lib/kioskPin";
+import { useManagers } from "@/lib/roster";
 
 type View = "pointage" | "agents" | "journal";
 
@@ -472,9 +473,13 @@ function JournalView({
   const [motif, setMotif] = useState("");
   const [addAgent, setAddAgent] = useState("");
   const [saving, setSaving] = useState(false);
+  const rosterManagers = useManagers();
   const managers = useMemo(
-    () => agents.filter((a) => a.staff_level === "manager").map((a) => a.full_name).sort((x, y) => x.localeCompare(y, "fr")),
-    [agents]
+    () => Array.from(new Set([
+      ...rosterManagers,
+      ...agents.filter((a) => a.staff_level === "manager" && a.active).map((a) => a.full_name),
+    ].map((name) => name.trim()).filter(Boolean))).sort((x, y) => x.localeCompare(y, "fr")),
+    [agents, rosterManagers]
   );
 
   useEffect(() => {

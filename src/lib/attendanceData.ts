@@ -43,7 +43,7 @@ export interface AttendancePunch {
 export async function getAgents(pdvId: string): Promise<AttendanceAgent[]> {
   const { data, error } = await supabase
     .from("attendance_agents" as any)
-    .select("id, pdv_id, full_name, descriptors, active, notes")
+    .select("id, pdv_id, full_name, descriptors, active, notes, staff_level")
     .or(`pdv_id.eq.${pdvId},multi_pdv.eq.true`)
     .order("full_name");
   if (error) throw error;

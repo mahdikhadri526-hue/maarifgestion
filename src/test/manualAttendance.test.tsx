@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({ save: vi.fn().mockResolvedValue(undefined), er
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ pdvId: "pdv-test", user: { email: "manager@example.test" }, can: () => true }) }));
 vi.mock("@/lib/faceRecognition", () => ({ computeDescriptor: vi.fn(), findBestMatch: vi.fn(), loadFaceApi: vi.fn(), MATCH_THRESHOLD: 0.5 }));
 vi.mock("@/lib/kioskPin", () => ({ checkKioskPin: async () => true }));
+vi.mock("@/lib/roster", () => ({ useManagers: () => ["Mr Hamza Fadlou", "Employé test", "Mr Mahdi Khadri"] }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: mocks.error, info: vi.fn() } }));
 vi.mock("@/lib/attendanceData", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/attendanceData")>(),
@@ -37,6 +38,15 @@ async function openManual(date = "2026-12-16") {
 }
 
 describe("Date du pointage manuel", () => {
+  it("propose les managers de la liste habituelle et du RH sans doublon", async () => {
+    const dialog = await openManual();
+    expect(dialog.getByRole("option", { name: "Mr Hamza Fadlou" })).toBeInTheDocument();
+    expect(dialog.getByRole("option", { name: "Mr Mahdi Khadri" })).toBeInTheDocument();
+    expect(dialog.getAllByRole("option", { name: "Employé test" })).toHaveLength(1);
+    fireEvent.change(dialog.getByRole("combobox"), { target: { value: "Mr Hamza Fadlou" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({ managerName: "Mr Hamza Fadlou" })));
+  });
   it("enregistre le pointage au jour choisi plutôt qu’aujourd’hui", async () => {
     const dialog = await openManual();
     expect(dialog.queryByLabelText("Jour du pointage")).not.toBeInTheDocument();
