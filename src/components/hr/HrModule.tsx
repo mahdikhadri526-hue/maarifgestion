@@ -1187,7 +1187,7 @@ function ReportsView({
       Date: formatFr(r.date),
       PDV: pdvs.find((p) => p.id === r.pdvId)?.name ?? "",
       Employé: r.agentName,
-      Planifié: isPlannedWorkDay(r.dayType) ? "Oui" : "Nn",
+      Planifié: isPlannedWorkDay(r.dayType) ? "Oui" : "Non",
       Férié: r.holidayLabel ?? "",
       "Entrée prévue": r.plannedStart ?? "",
       Entrée: r.entree ?? "",
@@ -1383,7 +1383,7 @@ function ReportsView({
                 <td className="hr-sticky-col px-3 py-2.5 w-[176px] min-w-[176px] max-w-[176px] truncate font-semibold" style={{ position: "sticky", left: 112, zIndex: 25 }} title={r.agentName}>{r.agentName}</td>
                 <td className="hr-sticky-col px-3 py-2.5 w-[160px] min-w-[160px] max-w-[160px] truncate font-medium" style={{ position: "sticky", left: 288, zIndex: 25 }} title={pdvs.find((p) => p.id === r.pdvId)?.name ?? "—"}>{pdvs.find((p) => p.id === r.pdvId)?.name ?? "—"}</td>
                 <td className="px-3 py-2.5 whitespace-nowrap">
-                  {isPlannedWorkDay(r.dayType) ? "Oui" : "Nn"}
+                  {isPlannedWorkDay(r.dayType) ? "Oui" : "Non"}
                   {r.isHoliday && <Badge className="ml-1 text-[9px]">Férié</Badge>}
                 </td>
                 {showStatut && (
