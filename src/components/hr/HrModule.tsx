@@ -872,9 +872,9 @@ function BalancesView({
       </Card>
 
 
-      <div className="overflow-x-auto rounded-md border border-border">
-        <table className="w-full min-w-[850px] text-sm tabular-nums">
-          <thead>
+      <div className="hr-header-scroll max-h-[65vh] overflow-auto rounded-md border border-border">
+        <table className="w-full min-w-[850px] overflow-visible border-separate border-spacing-0 text-sm tabular-nums">
+          <thead className="sticky top-0 z-40">
             <tr className="bg-primary text-primary-foreground">
               <th rowSpan={2} className="sticky left-0 z-10 bg-primary px-3 py-3 text-left min-w-[180px]">Employé</th>
               <th colSpan={3} className="px-3 py-2 text-center border-l border-primary-foreground/25">Congés (j)</th>
@@ -1342,12 +1342,12 @@ function ReportsView({
         </Card>
       )}
 
-      <div className="overflow-x-auto rounded-md border border-border bg-card shadow-sm">
+      <div className="hr-header-scroll max-h-[65vh] overflow-auto rounded-md border border-border bg-card shadow-sm">
         <table
           className="hr-sticky-table text-xs text-center [&_th]:text-center"
           style={{ borderCollapse: "separate", borderSpacing: 0, width: "max-content", minWidth: "100%" }}
         >
-          <thead>
+          <thead className="sticky top-0 z-40">
             <tr className="bg-primary text-primary-foreground">
               <th rowSpan={2} className="hr-sticky-col hr-sticky-head px-3 py-3 whitespace-nowrap align-middle w-[112px] min-w-[112px] max-w-[112px]" style={{ position: "sticky", left: 0, zIndex: 45 }}>Date</th>
               <th rowSpan={2} className="hr-sticky-col hr-sticky-head px-3 py-3 whitespace-nowrap align-middle w-[176px] min-w-[176px] max-w-[176px]" style={{ position: "sticky", left: 112, zIndex: 45 }}>Employé</th>
