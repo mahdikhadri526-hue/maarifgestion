@@ -1,10 +1,10 @@
 import { within, fireEvent, render, screen, waitFor, cleanup } from "@testing-library/react";
 import { format } from "date-fns";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-const mocks = vi.hoisted(() => ({ userId: "user-test", loadLayout: vi.fn(), checkCode: vi.fn(async (code: string) => code === "4321"), print: vi.fn().mockResolvedValue(undefined), connect: vi.fn().mockResolvedValue(["Datamax-O'Neil I-4208"]), get: vi.fn(), rows: vi.fn(), loadCategories: vi.fn().mockResolvedValue([{ id: "cat1", pdv_id: "pdv-test", name: "Tartes" }]), addCategory: vi.fn(), loadProducts: vi.fn().mockResolvedValue([]), saveProduct: vi.fn(), saveLayout: vi.fn().mockResolvedValue(undefined), deleteProduct: vi.fn().mockResolvedValue(undefined), operators: ["ElMahdi Khadri", "Amina Berrada"], android: false }));
+const mocks = vi.hoisted(() => ({ connected: true, userId: "user-test", loadLayout: vi.fn(), checkCode: vi.fn(async (code: string) => code === "4321"), print: vi.fn().mockResolvedValue(undefined), connect: vi.fn().mockResolvedValue(["Datamax-O'Neil I-4208"]), get: vi.fn(), rows: vi.fn(), loadCategories: vi.fn().mockResolvedValue([{ id: "cat1", pdv_id: "pdv-test", name: "Tartes" }]), addCategory: vi.fn(), loadProducts: vi.fn().mockResolvedValue([]), saveProduct: vi.fn(), saveLayout: vi.fn().mockResolvedValue(undefined), deleteProduct: vi.fn().mockResolvedValue(undefined), operators: ["ElMahdi Khadri", "Amina Berrada"], android: false }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ pdvId: "pdv-test", user: { id: mocks.userId, email: "khadri1982@gmail.com" }, hasAdminRole: true, can: () => true }) }));
 vi.mock("@/lib/labelProducts", async () => ({ ...(await vi.importActual<typeof import("@/lib/labelProducts")>("@/lib/labelProducts")), loadLabelCategories: mocks.loadCategories, addLabelCategory: mocks.addCategory, loadLabelProducts: mocks.loadProducts, saveLabelProduct: mocks.saveProduct, deleteLabelProduct: mocks.deleteProduct }));
-vi.mock("@/lib/qzPrinting", () => ({ connectQz: mocks.connect, disconnectQz: vi.fn(), isQzConnected: () => true, printQzLabel: mocks.print, isAndroidDevice: () => mocks.android, qzConnectionError: (error: unknown) => String(error), QZ_PC_HOST: "192.168.110.22", QZ_SECURE_PORT: 8181 }));
+vi.mock("@/lib/qzPrinting", () => ({ connectQz: mocks.connect, disconnectQz: vi.fn(), isQzConnected: () => mocks.connected, printQzLabel: mocks.print, isAndroidDevice: () => mocks.android, qzConnectionError: (error: unknown) => String(error), QZ_PC_HOST: "192.168.110.22", QZ_SECURE_PORT: 8181 }));
 vi.mock("@/lib/kioskPin", () => ({ checkKioskPin: mocks.checkCode }));
 vi.mock("@/lib/autocontrolData", () => ({ getAutocontrols: mocks.get }));
 vi.mock("@/lib/roster", () => ({ useOperators: () => mocks.operators }));
@@ -21,7 +21,7 @@ beforeAll(() => {
   HTMLElement.prototype.setPointerCapture = vi.fn();
   HTMLElement.prototype.releasePointerCapture = vi.fn();
 });
-afterEach(() => { cleanup(); vi.clearAllMocks(); mocks.android = false; mocks.userId = "user-test"; });
+afterEach(() => { cleanup(); vi.clearAllMocks(); mocks.android = false; mocks.connected = true; mocks.userId = "user-test"; });
 async function openSettings() {
   fireEvent.click(screen.getByRole("button", { name: "Paramètres" }));
   fireEvent.change(screen.getByLabelText("Code des paramètres"), { target: { value: "4321" } });
@@ -217,6 +217,42 @@ describe("Formulaire étiquettes", () => {
     await waitFor(() => expect(mocks.print).toHaveBeenCalledTimes(2));
     expect(mocks.print.mock.calls[0]).toEqual(["Datamax-O'Neil I-4208", expect.objectContaining({ nom: "Crêpe", lot: "C13" }), 2, expect.any(String), "html", expect.any(Object)]);
     expect(mocks.print.mock.calls[1]).toEqual(["Datamax-O'Neil I-4208", expect.objectContaining({ nom: "Gaufre", lot: "G13" }), 3, expect.any(String), "html", expect.any(Object)]);
+  });
+  it("rétablit seule la liaison avec le PC avant d’imprimer, sans ouvrir les paramètres", async () => {
+    const base = { pdv_id: "pdv-test", production_date: "2026-12-13", dlc: "2026-12-15", ingredients: "", allergens: "", custom_lines: "" };
+    mocks.loadProducts.mockResolvedValue([{ ...base, id: "reco-crepe", name: "Crêpe", lot: "C13" }]);
+    render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />);
+    await waitFor(() => expect(mocks.connect).toHaveBeenCalledTimes(1));
+    await pick("Crêpe");
+    fireEvent.change(screen.getByLabelText("Nombre d’étiquettes — Crêpe"), { target: { value: "2" } });
+    choose("Collaborateur du PDV", "ElMahdi Khadri");
+    mocks.connected = false;
+    mocks.connect.mockImplementationOnce(async () => { mocks.connected = true; return ["Datamax-O'Neil I-4208"]; });
+    const button = screen.getByRole("button", { name: "Imprimer les étiquettes" });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    await waitFor(() => expect(mocks.print).toHaveBeenCalledTimes(1));
+    expect(mocks.connect).toHaveBeenCalledTimes(2);
+    expect(mocks.print.mock.calls[0][0]).toBe("Datamax-O'Neil I-4208");
+    expect(screen.queryByLabelText("Imprimante Windows")).not.toBeInTheDocument();
+  });
+  it("n’envoie rien si le PC reste injoignable au moment d’imprimer", async () => {
+    const base = { pdv_id: "pdv-test", production_date: "2026-12-13", dlc: "2026-12-15", ingredients: "", allergens: "", custom_lines: "" };
+    mocks.loadProducts.mockResolvedValue([{ ...base, id: "reco-crepe", name: "Crêpe", lot: "C13" }]);
+    render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />);
+    await waitFor(() => expect(mocks.connect).toHaveBeenCalledTimes(1));
+    await pick("Crêpe");
+    fireEvent.change(screen.getByLabelText("Nombre d’étiquettes — Crêpe"), { target: { value: "2" } });
+    choose("Collaborateur du PDV", "ElMahdi Khadri");
+    mocks.connected = false;
+    mocks.connect.mockRejectedValueOnce(new Error("Connection refused"));
+    const button = screen.getByRole("button", { name: "Imprimer les étiquettes" });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    await waitFor(() => expect(mocks.connect).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(mocks.print).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Nombre d’étiquettes — Crêpe")).toHaveValue(2);
   });
   it("imprime la date de préparation du jour et la DLC de chaque produit Mise en place, actif ou seulement sélectionné", async () => {
     const base = { pdv_id: "pdv-test", category: "MISE EN PLACE", production_date: "2026-12-13", ingredients: "", allergens: "", custom_lines: "" };

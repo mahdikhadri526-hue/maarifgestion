@@ -1,3 +1,4 @@
+- [x] Étiquettes : reconnexion automatique au PC Windows au moment d’imprimer (bouton actif même liaison coupée, imprimante conservée, aucun envoi si le PC reste injoignable) ; 30 tests réussis, non vérifié sur tablette/imprimante, non publié.
 - [x] Paquet serveur du 21/11/2026 : version publiée sans RH, récapitulatif intégral depuis le 30/10, recettes/liaisons/regroupements inclus ; 118 tests ciblés, imports et conflits testés sur PostgreSQL local, installateur et connexion du paquet vérifiés ; aucun accès/installation sur le serveur réel, simulation obligatoire fournie.
 # Roadmap
 - [x] Mise en place : paramètres d’étiquette indépendants par produit, base actuelle conservée et clé du même produit miroir réutilisée ; sauvegarde Miel isolée de Confiture et conservation des anciens réglages testées, 50 tests réussis, impression physique non vérifiée, non publié.

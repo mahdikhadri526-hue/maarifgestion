@@ -146,10 +146,11 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
     setBusy(true);
     try {
       const sample = invalid ? { nom: fields.nom || "Test étiquette", production: format(new Date(), "yyyy-MM-dd"), dlc: format(new Date(), "yyyy-MM-dd"), lot: fields.lot || "TEST", ingredients: fields.ingredients, allergenes: fields.allergenes, lignes: fields.lignes, tracabilite: printableFields.tracabilite ?? "", ...(usesShelfLife ? { preparation: true, collaborateur: collaborator, heure: prepTime } : {}) } : printableFields;
-      await printQzLabel(printer, sample, 1, template, mode, layout);
+      await printQzLabel(await ensurePrinter(), sample, 1, template, mode, layout);
       toast.success("Étiquette de test envoyée");
     } catch (error) {
-      toast.error("Test non envoyé", { description: error instanceof Error ? error.message : String(error) });
+      setConnected(isQzConnected());
+      toast.error("Test non envoyé", { description: printError(error) });
     } finally { setBusy(false); }
   }
 
@@ -288,6 +289,18 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
     } finally { if (automatic) setConnecting(false); else setBusy(false); }
   }
 
+  // La liaison avec le PC peut tomber entre deux impressions (veille de la tablette, Wi-Fi) :
+  // elle est rétablie ici, sans repasser par les paramètres, en gardant l'imprimante déjà choisie.
+  async function ensurePrinter(): Promise<string> {
+    if (isQzConnected() && printer) return printer;
+    const found = await connectQz();
+    const target = found.includes(printer) ? printer : found.find(name => /I[- ]?4208/i.test(name)) ?? "";
+    setPrinters(found); setConnected(true); setPrinter(target);
+    if (!target) throw new Error("Aucune imprimante choisie : ouvrez les paramètres pour sélectionner l’imprimante.");
+    return target;
+  }
+  const printError = (error: unknown) => !isQzConnected() && android ? qzConnectionError(error) : error instanceof Error ? error.message : String(error);
+
   async function print() {
     if (!layoutReady || !pdvId) { toast.error("Attendez le chargement des réglages avant d’imprimer."); return; }
     if (!hasCollaborator) { toast.error("Impression refusée", { description: collaboratorRequiredMessage }); return; }
@@ -305,13 +318,15 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
         }
         preparedItems.push({ item, itemLayout });
       }
+      const target = await ensurePrinter();
       for (const { item, itemLayout } of preparedItems) {
-        await printQzLabel(printer, item.fields, item.quantity, mode === "html" ? htmlTemplate : dplTemplate, mode, itemLayout);
+        await printQzLabel(target, item.fields, item.quantity, mode === "html" ? htmlTemplate : dplTemplate, mode, itemLayout);
       }
       setQuantities({});
       toast.success("Étiquettes envoyées à l’imprimante", { description: `${selectedQuantityTotal} étiquette${selectedQuantityTotal > 1 ? "s" : ""} — ${printItems.length} produit${printItems.length > 1 ? "s" : ""}` });
     } catch (error) {
-      toast.error("Impression non envoyée", { description: error instanceof Error ? error.message : String(error) });
+      setConnected(isQzConnected());
+      toast.error("Impression non envoyée", { description: printError(error) });
     } finally { setBusy(false); }
   }
 
@@ -432,10 +447,10 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
         <Select value={mode} onValueChange={value => setMode(value as LabelMode)} disabled={busy}><SelectTrigger aria-label="Format d’impression"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="html">Pilote Windows — HTML</SelectItem><SelectItem value="dpl">Datamax — DPL</SelectItem></SelectContent></Select>
         <Label htmlFor="label-template">Modèle {mode.toUpperCase()}</Label><Textarea id="label-template" className="font-mono text-xs min-h-48" value={template} onChange={event => mode === "html" ? setHtmlTemplate(event.target.value) : setDplTemplate(event.target.value)} disabled={busy} />
       </div></details>
-      {layoutReady && <LabelLayoutPanel layout={layout} onChange={setLayout} userId={pdvId ?? undefined} category={productCategory || undefined} productKey={layoutProductKey} saveBlocked={layoutSaveBlocked} fields={printableFields} template={htmlTemplate} mode={mode} busy={busy} canTest={hasCollaborator && connected && !!printer && !!template.trim()} onTest={testPrint} onSaveProduct={canManage && productId.startsWith("label:") && productDirty ? () => saveProduct(false) : undefined} />}
+      {layoutReady && <LabelLayoutPanel layout={layout} onChange={setLayout} userId={pdvId ?? undefined} category={productCategory || undefined} productKey={layoutProductKey} saveBlocked={layoutSaveBlocked} fields={printableFields} template={htmlTemplate} mode={mode} busy={busy} canTest={hasCollaborator && !connecting && !!template.trim()} onTest={testPrint} onSaveProduct={canManage && productId.startsWith("label:") && productDirty ? () => saveProduct(false) : undefined} />}
       </div>}
       {selectionError ? <p role="status" className="text-sm text-muted-foreground">{selectionError}</p> : productId && invalid && <p role="status" className="text-sm text-muted-foreground">{invalid}</p>}
-      <Button onClick={print} disabled={!layoutReady || !hasCollaborator || busy || loading || !!loadError || !connected || !printer || !printItems.length || !!selectionError || !template.trim()}><Printer className="h-4 w-4 mr-2" />{busy ? "Veuillez patienter…" : printItems.length > 1 ? `Imprimer la sélection (${selectedQuantityTotal})` : "Imprimer les étiquettes"}</Button>
+      <Button onClick={print} disabled={!layoutReady || !hasCollaborator || busy || loading || !!loadError || connecting || !printItems.length || !!selectionError || !template.trim()}><Printer className="h-4 w-4 mr-2" />{busy ? "Veuillez patienter…" : printItems.length > 1 ? `Imprimer la sélection (${selectedQuantityTotal})` : "Imprimer les étiquettes"}</Button>
     </DialogContent>
   </Dialog>;
 }
