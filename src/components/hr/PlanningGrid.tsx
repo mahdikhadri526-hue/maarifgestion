@@ -85,7 +85,7 @@ export function PlanningGrid({
   const [copyOpen, setCopyOpen] = useState(false);
   const [copying, setCopying] = useState(false);
   /** Mode RH : les lignes en lecture seule (agents, ménage, sécurité) sont masquées par défaut. */
-  const [collapsedSections, setCollapsedSections] = useState<Set<string>>(new Set());
+  const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set());
   const [showReadOnly, setShowReadOnly] = useState(false);
   /** PDV choisi pour afficher les plannings en lecture seule (mode RH). */
   const [readOnlyPdvId, setReadOnlyPdvId] = useState<string>("");
@@ -218,7 +218,7 @@ export function PlanningGrid({
       return [a.id, { ...current, first: starts.has(a.id) }] as const;
     }));
   }, [groupByPoste, posteGroups, list, level, groupedCategories, firstTechId, firstRegularAgentId, firstCaissierId, firstManagerId, firstMenageId, firstSecuriteId]);
-  const toggleSection = (key: string) => setCollapsedSections((prev) => {
+  const toggleSection = (key: string) => setExpandedSections((prev) => {
     const next = new Set(prev);
     if (next.has(key)) next.delete(key); else next.add(key);
     return next;
@@ -469,7 +469,7 @@ export function PlanningGrid({
             <tbody>
               {list.map((a) => {
                 const section = sections.get(a.id)!;
-                const expanded = !collapsedSections.has(section.key);
+                const expanded = expandedSections.has(section.key);
                 return (
                 <Fragment key={a.id}>
                   {section.first && (
