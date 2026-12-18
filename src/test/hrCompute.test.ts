@@ -162,6 +162,41 @@ describe("computeDay", () => {
     expect(r.workedHours).toBe(9);
     expect(r.overtimeHours).toBe(1);
   });
+
+  it("déduit le retard d'entrée des heures au-delà de 8 heures", () => {
+    const r = computeDay({
+      ...base, date: "2026-12-18", schedule: { day_type: "travail", start_time: "08:00" } as any,
+      punches: [punch("entree", "2026-12-18T08:30:00"), punch("sortie", "2026-12-18T18:00:00")],
+    });
+    expect(r.workedHours).toBe(9.5);
+    expect(r.lateMinutes).toBe(30);
+    expect(r.overtimeHours).toBe(1);
+  });
+
+  it("déduit le dépassement de pause une seule fois et le retard d'entrée", () => {
+    const r = computeDay({
+      ...base, date: "2026-12-18", schedule: { day_type: "travail", start_time: "08:00" } as any,
+      punches: [
+        punch("entree", "2026-12-18T08:30:00"), punch("pause", "2026-12-18T12:00:00"),
+        punch("retour", "2026-12-18T12:45:00"), punch("sortie", "2026-12-18T18:00:00"),
+      ],
+    });
+    expect(r.workedHours).toBe(9.25);
+    expect(r.pauseLateMinutes).toBe(15);
+    expect(r.lateMinutes).toBe(30);
+    expect(r.overtimeHours).toBe(0.75);
+    expect(formatHours(r.overtimeHours)).toBe("00h45");
+  });
+
+  it("ne produit pas d'heures supplémentaires négatives lorsque le retard dépasse le surplus", () => {
+    const r = computeDay({
+      ...base, date: "2026-12-18", schedule: { day_type: "travail", start_time: "08:00" } as any,
+      punches: [punch("entree", "2026-12-18T09:00:00"), punch("sortie", "2026-12-18T17:30:00")],
+    });
+    expect(r.workedHours).toBe(8.5);
+    expect(r.lateMinutes).toBe(60);
+    expect(r.overtimeHours).toBe(0);
+  });
 });
 
 describe("computeBalance — récupération férié sur pointage réel", () => {

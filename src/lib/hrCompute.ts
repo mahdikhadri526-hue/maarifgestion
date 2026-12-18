@@ -70,7 +70,8 @@ function hhmm(ts: number | null): string | null {
 /**
  * Calcule la journée d'un agent : heures comptées (sortie − entrée − dépassement de pause),
  * avec jusqu'à 30 minutes de pause incluses dans les 8 heures quotidiennes,
- * heures supplémentaires au-delà de 8 h, retard vs planning et absence.
+ * heures supplémentaires au-delà de 8 h moins le retard d'entrée, et absence.
+ * Le dépassement de pause est déjà déduit des heures comptées : ne pas le déduire deux fois.
  */
 export function computeDay(params: {
   date: string;
@@ -163,7 +164,7 @@ export function computeDay(params: {
     sortie: hhmm(s),
     pauseMinutes: Math.round(countedPauseMs / 60000),
     workedHours: Number(worked.toFixed(2)),
-    overtimeHours: noPauseOrOvertime ? 0 : Number(Math.max(0, worked - OVERTIME_THRESHOLD_HOURS).toFixed(2)),
+    overtimeHours: noPauseOrOvertime ? 0 : Number(Math.max(0, worked - OVERTIME_THRESHOLD_HOURS - lateMinutes / 60).toFixed(2)),
     lateMinutes,
     pauseLateMinutes,
     present,
