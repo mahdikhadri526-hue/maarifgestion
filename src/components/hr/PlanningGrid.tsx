@@ -675,9 +675,12 @@ export function PlanningGrid({
                                       void update(a, d, { start_time: v, end_time: addEightHours(v) })
                                     }
                                   />
-                                  <span className="block text-center text-[10px] font-medium opacity-70">
-                                    Sortie : {c?.end_time ? c.end_time.slice(0, 5) : "--:--"}
-                                  </span>
+                                  <span className="block text-center text-[10px] font-medium">Heure de sortie</span>
+                                  <StartTimeInput
+                                    label={`Sortie prévue de ${a.full_name} le ${formatFr(d)}`}
+                                    value={c?.end_time ?? ""}
+                                    onCommit={(v) => void update(a, d, { end_time: v })}
+                                  />
                                 </div>
                               )}
 
