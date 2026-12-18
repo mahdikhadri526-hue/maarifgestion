@@ -4,6 +4,7 @@ import {
   computeBalance,
   computeDay,
   computeOvertimeCounters,
+  formatHours,
   missingWeeklyRest,
 } from "@/lib/hrCompute";
 import type { AttendancePunch } from "@/lib/attendanceData";
@@ -21,6 +22,24 @@ const punch = (type: string, at: string): AttendancePunch =>
     method: "face",
     device_label: null,
   }) as AttendancePunch;
+
+describe("durées RH en heures et minutes", () => {
+  it("affiche les heures travaillées sans décimales", () => {
+    expect(formatHours(8.5)).toBe("08h30");
+    expect(formatHours(7.75)).toBe("07h45");
+  });
+
+  it("affiche les heures supplémentaires à la minute", () => {
+    expect(formatHours(1.25)).toBe("01h15");
+    expect(formatHours(0.02)).toBe("00h01");
+    expect(formatHours(0)).toBe("00h00");
+  });
+
+  it("affiche les totaux sans les limiter à une journée", () => {
+    expect(formatHours(48.5)).toBe("48h30");
+    expect(formatHours(159.999)).toBe("160h00");
+  });
+});
 
 describe("computeDay", () => {
   const base = {

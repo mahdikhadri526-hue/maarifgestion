@@ -50,7 +50,7 @@ import {
   type HrHoliday,
   type HrSchedule,
 } from "@/lib/hrData";
-import { ANNUAL_OVERTIME_CAP_HOURS, computeBalance, computeDay, computeOvertimeCounters, downloadCsv, formatMinutes, missingWeeklyRest, toCsv } from "@/lib/hrCompute";
+import { ANNUAL_OVERTIME_CAP_HOURS, computeBalance, computeDay, computeOvertimeCounters, downloadCsv, formatHours, formatMinutes, missingWeeklyRest, toCsv } from "@/lib/hrCompute";
 import { PlanningGrid, addWeek } from "./PlanningGrid";
 
 type View = "planning" | "agents" | "horaires" | "soldes" | "feries" | "suivi";
@@ -1166,8 +1166,8 @@ function ReportsView({
     });
     const data = Array.from(byAgent.values()).map((v) => ({
       Employé: v.name,
-      "Heures travaillées": Number(v.worked.toFixed(2)),
-      "Heures sup.": Number(v.ot.toFixed(2)),
+      "Heures travaillées": formatHours(v.worked),
+      "Heures sup.": formatHours(v.ot),
       Absences: v.abs,
       "Jours récupération": v.recup,
       "Corrections manuelles": v.manual,
@@ -1189,8 +1189,8 @@ function ReportsView({
       "Début pause": r.pauseStart ?? "",
       "Fin pause": r.pauseEnd ?? "",
       Sortie: r.sortie ?? "",
-      "Heures travaillées": r.workedHours,
-      "Heures sup.": r.overtimeHours,
+      "Heures travaillées": formatHours(r.workedHours),
+      "Heures sup.": formatHours(r.overtimeHours),
       "Retard": r.lateMinutes > 0 ? formatMinutes(r.lateMinutes) : "",
       "Retard pause": r.pauseLateMinutes > 0 ? formatMinutes(r.pauseLateMinutes) : "",
       Présence: r.present ? "Présent" : r.absence ? "Absence à justifier" : "—",
@@ -1303,8 +1303,8 @@ function ReportsView({
 
       {rows.length > 0 && (
         <div className="flex flex-wrap gap-2 text-xs">
-          {!showHeures && <Badge variant="secondary">Heures {totals.worked.toFixed(2)}</Badge>}
-          {!showHSup && <Badge variant="secondary">Heures sup. {totals.overtime.toFixed(2)}</Badge>}
+          {!showHeures && <Badge variant="secondary">Heures {formatHours(totals.worked)}</Badge>}
+          {!showHSup && <Badge variant="secondary">Heures sup. {formatHours(totals.overtime)}</Badge>}
           {!showRetard && <Badge variant="secondary">Retard {formatMinutes(totals.late)}</Badge>}
           {!showRetardPause && <Badge variant="secondary">Retard pause {formatMinutes(totals.pauseLate)}</Badge>}
           <Badge variant="destructive">Absences {totals.absences}</Badge>
@@ -1410,10 +1410,10 @@ function ReportsView({
                   </td>
                 )}
                 {showHeures && (
-                  <td className={`${ecartCols[0] === "Heures travaillées" ? "hr-report-group-start " : ""}px-3 py-2.5 whitespace-nowrap font-mono font-semibold`}>{r.workedHours.toFixed(2)}</td>
+                  <td className={`${ecartCols[0] === "Heures travaillées" ? "hr-report-group-start " : ""}px-3 py-2.5 whitespace-nowrap font-mono font-semibold`}>{formatHours(r.workedHours)}</td>
                 )}
                 {showHSup && (
-                  <td className={`${ecartCols[0] === "H. sup." ? "hr-report-group-start " : ""}px-3 py-2.5 whitespace-nowrap font-mono`}>{r.overtimeHours > 0 ? r.overtimeHours.toFixed(2) : "—"}</td>
+                  <td className={`${ecartCols[0] === "H. sup." ? "hr-report-group-start " : ""}px-3 py-2.5 whitespace-nowrap font-mono`}>{r.overtimeHours > 0 ? formatHours(r.overtimeHours) : "—"}</td>
                 )}
                 {showRetard && (
                   <td className={`${ecartCols[0] === "Retard" ? "hr-report-group-start " : ""}px-3 py-2.5 whitespace-nowrap font-mono ${r.lateMinutes > 0 ? "text-destructive font-semibold" : ""}`}>
@@ -1432,8 +1432,8 @@ function ReportsView({
             <tr>
               <td colSpan={3} className="hr-sticky-col px-3 py-3 whitespace-nowrap uppercase" style={{ position: "sticky", left: 0, zIndex: 25 }}>Totaux</td>
               <td colSpan={6 + (showStatut ? 1 : 0) + (showManual ? 1 : 0)} className="px-3 py-3"></td>
-              {showHeures && <td className={`${ecartCols[0] === "Heures travaillées" ? "hr-report-group-start " : ""}px-3 py-3 text-center font-mono`}>{totals.worked.toFixed(2)}</td>}
-              {showHSup && <td className={`${ecartCols[0] === "H. sup." ? "hr-report-group-start " : ""}px-3 py-3 text-center font-mono`}>{totals.overtime.toFixed(2)}</td>}
+              {showHeures && <td className={`${ecartCols[0] === "Heures travaillées" ? "hr-report-group-start " : ""}px-3 py-3 text-center font-mono`}>{formatHours(totals.worked)}</td>}
+              {showHSup && <td className={`${ecartCols[0] === "H. sup." ? "hr-report-group-start " : ""}px-3 py-3 text-center font-mono`}>{formatHours(totals.overtime)}</td>}
               {showRetard && <td className={`${ecartCols[0] === "Retard" ? "hr-report-group-start " : ""}px-3 py-3 text-center font-mono`}>{formatMinutes(totals.late)}</td>}
               {showRetardPause && <td className={`${ecartCols[0] === "Retard pause" ? "hr-report-group-start " : ""}px-3 py-3 text-center font-mono`}>{formatMinutes(totals.pauseLate)}</td>}
             </tr>

@@ -382,6 +382,11 @@ export function formatMinutes(min: number): string {
   return `${String(Math.floor(t / 60)).padStart(2, "0")}h${String(t % 60).padStart(2, "0")}`;
 }
 
+/** Convertit une durée en heures décimales vers l'affichage heures/minutes. */
+export function formatHours(hours: number): string {
+  return formatMinutes(hours * 60);
+}
+
 /* ------------------------------------------------------------ Export CSV */
 
 export function toCsv(rows: Record<string, string | number>[]): string {
