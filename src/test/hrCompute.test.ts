@@ -5,6 +5,7 @@ import {
   computeDay,
   computeOvertimeCounters,
   formatHours,
+  isPlannedWorkDay,
   missingWeeklyRest,
 } from "@/lib/hrCompute";
 import type { AttendancePunch } from "@/lib/attendanceData";
@@ -22,6 +23,18 @@ const punch = (type: string, at: string): AttendancePunch =>
     method: "face",
     device_label: null,
   }) as AttendancePunch;
+
+describe("journée de travail planifiée", () => {
+  it("indique une planification pour un jour de travail", () => {
+    expect(isPlannedWorkDay("travail")).toBe(true);
+  });
+
+  it.each([null, undefined, "repos", "conge", "recuperation", "maladie"] as const)(
+    "n’indique pas une planification pour %s", (dayType) => {
+      expect(isPlannedWorkDay(dayType)).toBe(false);
+    },
+  );
+});
 
 describe("durées RH en heures et minutes", () => {
   it("affiche les heures travaillées sans décimales", () => {

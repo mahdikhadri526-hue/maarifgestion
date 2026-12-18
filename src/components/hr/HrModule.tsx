@@ -50,7 +50,7 @@ import {
   type HrHoliday,
   type HrSchedule,
 } from "@/lib/hrData";
-import { ANNUAL_OVERTIME_CAP_HOURS, computeBalance, computeDay, computeOvertimeCounters, downloadCsv, formatHours, formatMinutes, missingWeeklyRest, toCsv } from "@/lib/hrCompute";
+import { ANNUAL_OVERTIME_CAP_HOURS, computeBalance, computeDay, computeOvertimeCounters, downloadCsv, formatHours, formatMinutes, isPlannedWorkDay, missingWeeklyRest, toCsv } from "@/lib/hrCompute";
 import { PlanningGrid, addWeek } from "./PlanningGrid";
 
 type View = "planning" | "agents" | "horaires" | "soldes" | "feries" | "suivi";
@@ -1187,7 +1187,7 @@ function ReportsView({
       Date: formatFr(r.date),
       PDV: pdvs.find((p) => p.id === r.pdvId)?.name ?? "",
       Employé: r.agentName,
-      Journée: r.dayType ? DAY_TYPE_LABELS[r.dayType] : "—",
+      Planifié: isPlannedWorkDay(r.dayType) ? "Oui" : "Nn",
       Férié: r.holidayLabel ?? "",
       "Entrée prévue": r.plannedStart ?? "",
       Entrée: r.entree ?? "",
@@ -1352,7 +1352,7 @@ function ReportsView({
               <th rowSpan={2} className="hr-sticky-col hr-sticky-head px-3 py-3 whitespace-nowrap align-middle w-[112px] min-w-[112px] max-w-[112px]" style={{ position: "sticky", left: 0, zIndex: 45 }}>Date</th>
               <th rowSpan={2} className="hr-sticky-col hr-sticky-head px-3 py-3 whitespace-nowrap align-middle w-[176px] min-w-[176px] max-w-[176px]" style={{ position: "sticky", left: 112, zIndex: 45 }}>Employé</th>
               <th rowSpan={2} className="hr-sticky-col hr-sticky-head px-3 py-3 whitespace-nowrap align-middle w-[160px] min-w-[160px] max-w-[160px]" style={{ position: "sticky", left: 288, zIndex: 45 }}>PDV</th>
-              <th rowSpan={2} className="px-3 py-3 whitespace-nowrap align-middle">Journée</th>
+              <th rowSpan={2} className="px-3 py-3 whitespace-nowrap align-middle">Planifié</th>
               {((showStatut ? 1 : 0) + (showManual ? 1 : 0)) > 0 && (
                 <th colSpan={(showStatut ? 1 : 0) + (showManual ? 1 : 0)} className="px-3 py-2.5 whitespace-nowrap border-l border-primary-foreground/25">Suivi</th>
               )}
@@ -1383,7 +1383,7 @@ function ReportsView({
                 <td className="hr-sticky-col px-3 py-2.5 w-[176px] min-w-[176px] max-w-[176px] truncate font-semibold" style={{ position: "sticky", left: 112, zIndex: 25 }} title={r.agentName}>{r.agentName}</td>
                 <td className="hr-sticky-col px-3 py-2.5 w-[160px] min-w-[160px] max-w-[160px] truncate font-medium" style={{ position: "sticky", left: 288, zIndex: 25 }} title={pdvs.find((p) => p.id === r.pdvId)?.name ?? "—"}>{pdvs.find((p) => p.id === r.pdvId)?.name ?? "—"}</td>
                 <td className="px-3 py-2.5 whitespace-nowrap">
-                  {r.dayType ? DAY_TYPE_LABELS[r.dayType] : "—"}
+                  {isPlannedWorkDay(r.dayType) ? "Oui" : "Nn"}
                   {r.isHoliday && <Badge className="ml-1 text-[9px]">Férié</Badge>}
                 </td>
                 {showStatut && (
