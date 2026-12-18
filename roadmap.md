@@ -1,3 +1,4 @@
+- [x] Groupes de planning : flèche afficher/masquer indépendante ; 19 tests réussis, groupes RH et postes Planning vérifiés, Ménage/Sécurité vérifiés avec collaborateurs simulés ; aucune sauvegarde, non publié.
 - [x] Horaires du planning : plage compacte, saisie au toucher sans agrandir les lignes ; 9 tests réussis, ouverture/fermeture tactile et hauteur inchangée vérifiées dans RH avec Hassania, aucune donnée enregistrée, non publié.
 - [x] Plannings : blanc/gris clair et menu Actions ; 25 tests réussis, navigation/reprise confirmée puis annulée et affichage lecture seule vérifiés dans Planning et RH, aucune donnée modifiée, non publié.
 - [x] Tous les plannings : reprise confirmée de la semaine précédente, horaires et affectations conservés, droits respectés et jours déjà saisis préservés ; 22 tests réussis, confirmation/annulation et changement de semaine vérifiés dans RH connecté, aucune donnée réelle reprise, non publié.

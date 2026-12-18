@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { groupPlanningByPoste, keepPlannedShared } from "@/lib/planningPostes";
 import {
@@ -85,6 +85,7 @@ export function PlanningGrid({
   const [copyOpen, setCopyOpen] = useState(false);
   const [copying, setCopying] = useState(false);
   /** Mode RH : les lignes en lecture seule (agents, ménage, sécurité) sont masquées par défaut. */
+  const [collapsedSections, setCollapsedSections] = useState<Set<string>>(new Set());
   const [showReadOnly, setShowReadOnly] = useState(false);
   /** PDV choisi pour afficher les plannings en lecture seule (mode RH). */
   const [readOnlyPdvId, setReadOnlyPdvId] = useState<string>("");
@@ -191,6 +192,37 @@ export function PlanningGrid({
     () => (techCategorySeparators ? list.find((a) => norm(a.poste).includes("securite"))?.id ?? null : null),
     [list, techCategorySeparators],
   );
+  const sections = useMemo(() => {
+    const starts = new Map<string, { key: string; label: string }>();
+    if (groupByPoste) {
+      posteGroups.forEach((g) => {
+        if (g.agents[0]) starts.set(g.agents[0].id, { key: `poste:${g.poste}`, label: g.poste });
+      });
+    } else {
+      const add = (id: string | null, key: string, label: string) => {
+        if (id) starts.set(id, { key, label });
+      };
+      add(firstTechId, "tech", "Ménage & Sécurité — planning établi par le responsable technique (lecture seule)");
+      add(firstRegularAgentId, "agents", "Agents — lecture seule");
+      add(firstCaissierId, "caissiers", `Caissiers — planning établi par la RH${groupedCategories === true ? " (lecture seule)" : ""}`);
+      add(firstManagerId, "managers", "Managers — planning établi par la RH");
+      add(firstMenageId, "menage", "Ménage");
+      add(firstSecuriteId, "securite", "Sécurité");
+      if (list[0] && !starts.has(list[0].id)) {
+        starts.set(list[0].id, { key: `level:${level}`, label: level === "manager" ? "Managers" : "Employés" });
+      }
+    }
+    let current = { key: "default", label: "Collaborateurs" };
+    return new Map(list.map((a) => {
+      current = starts.get(a.id) ?? current;
+      return [a.id, { ...current, first: starts.has(a.id) }] as const;
+    }));
+  }, [groupByPoste, posteGroups, list, level, groupedCategories, firstTechId, firstRegularAgentId, firstCaissierId, firstManagerId, firstMenageId, firstSecuriteId]);
+  const toggleSection = (key: string) => setCollapsedSections((prev) => {
+    const next = new Set(prev);
+    if (next.has(key)) next.delete(key); else next.add(key);
+    return next;
+  });
   const rowReadOnly = (a: HrAgent) =>
     readOnly ||
     (isTechPoste(a)
@@ -434,116 +466,32 @@ export function PlanningGrid({
               <col className="w-[220px]" />
               {days.map((d) => <col key={d} className="w-[123px]" />)}
             </colgroup>
-            {!groupByPoste && groupedCategories !== "rh" && !techCategorySeparators && <thead className="bg-card">
-              <tr>
-                <th className="sticky left-0 z-30 !bg-sidebar !px-4 !py-3 text-left text-[11px] font-bold uppercase text-sidebar-foreground border-r border-sidebar-border">
-                  Collaborateur
-                </th>
-                {days.map((d, i) => {
-                  const hol = holidayMap.get(d);
-                  return (
-                    <th key={d} className={`!px-2 !py-2.5 text-center border-b-2 ${i > 4 ? "!bg-sidebar border-muted-foreground/30" : "!bg-sidebar border-primary/60"}`}>
-                      <span className={`block text-[11px] font-bold normal-case ${i > 4 ? "text-sidebar-foreground/70" : "text-sidebar-foreground"}`}>{DOW_LABELS[i]}</span>
-                      <span className={`block text-[10px] font-semibold ${i > 4 ? "text-sidebar-foreground/60" : "text-sidebar-foreground/80"}`}>{formatFr(d).slice(0, 5)}</span>
-                      {hol && <span className="mt-1 block truncate text-[9px] font-medium normal-case text-warning-foreground">Férié</span>}
-                    </th>
-                  );
-                })}
-              </tr>
-            </thead>}
             <tbody>
-              {list.map((a) => (
+              {list.map((a) => {
+                const section = sections.get(a.id)!;
+                const expanded = !collapsedSections.has(section.key);
+                return (
                 <Fragment key={a.id}>
-                {groupByPoste && posteHeaders.has(a.id) && (
-                  <>
-                    <tr>
-                      <td colSpan={days.length + 1} className="border-y border-sidebar-border !bg-sidebar !px-4 !py-2 text-sidebar-foreground">
-                        <span className="sticky left-4 inline-block max-w-[190px] whitespace-normal break-words text-[11px] font-bold">
-                          {posteHeaders.get(a.id)}{rowReadOnly(a) && " — lecture seule"}
-                        </span>
-                      </td>
-                    </tr>
-                    {dateHeaderRow(`dates-poste-${a.id}`)}
-                  </>
-                )}
-                {!groupByPoste && a.id === firstMenageId && (
-                  <Fragment key={`sep-menage-${a.id}`}>
-                    <tr>
-                      <td
-                        colSpan={days.length + 1}
-                        className="sticky left-0 border-y border-sidebar-border !bg-sidebar !px-4 !py-2 text-[10px] font-bold uppercase tracking-wide text-sidebar-foreground"
-                      >
-                        Ménage
-                      </td>
-                    </tr>
-                    {(techCategorySeparators || a.id !== list[0]?.id) && dateHeaderRow(`dates-menage-${a.id}`)}
-                  </Fragment>
-                )}
-                {!groupByPoste && a.id === firstSecuriteId && (
-                  <Fragment key={`sep-securite-${a.id}`}>
-                    <tr>
-                      <td
-                        colSpan={days.length + 1}
-                        className="sticky left-0 border-y border-sidebar-border !bg-sidebar !px-4 !py-2 text-[10px] font-bold uppercase tracking-wide text-sidebar-foreground"
-                      >
-                        Sécurité
-                      </td>
-                    </tr>
-                    {(techCategorySeparators || a.id !== list[0]?.id) && dateHeaderRow(`dates-securite-${a.id}`)}
-                  </Fragment>
-                )}
-                {!groupByPoste && a.id === firstManagerId && (
-                  <Fragment key={`sep-manager-${a.id}`}>
-                    <tr>
-                      <td
-                        colSpan={days.length + 1}
-                        className="sticky left-0 border-y border-sidebar-border !bg-sidebar !px-4 !py-2 text-[10px] font-bold uppercase tracking-wide text-sidebar-foreground"
-                      >
-                        Managers — planning établi par la RH
-                      </td>
-                    </tr>
-                    {(groupedCategories === "rh" || a.id !== list[0]?.id) && dateHeaderRow(`dates-manager-${a.id}`)}
-                  </Fragment>
-                )}
-                {!groupByPoste && a.id === firstCaissierId && (
-                  <Fragment key={`sep-caissier-${a.id}`}>
-                    <tr>
-                      <td
-                        colSpan={days.length + 1}
-                        className="sticky left-0 border-y border-sidebar-border !bg-sidebar !px-4 !py-2 text-[10px] font-bold uppercase tracking-wide text-sidebar-foreground"
-                      >
-                        Caissiers — planning établi par la RH{groupedCategories === true && " (lecture seule)"}
-                      </td>
-                    </tr>
-                    {(groupedCategories === "rh" || a.id !== list[0]?.id) && dateHeaderRow(`dates-caissier-${a.id}`)}
-                  </Fragment>
-                )}
-                {!groupByPoste && a.id === firstRegularAgentId && (
-                  <Fragment key={`sep-agent-${a.id}`}>
-                    <tr>
-                      <td
-                        colSpan={days.length + 1}
-                        className="sticky left-0 border-y border-sidebar-border !bg-sidebar !px-4 !py-2 text-[10px] font-bold uppercase tracking-wide text-sidebar-foreground"
-                      >
-                        Agents — lecture seule
-                      </td>
-                    </tr>
-                    {a.id !== list[0]?.id && dateHeaderRow(`dates-agent-${a.id}`)}
-                  </Fragment>
-                )}
-                {!groupByPoste && a.id === firstTechId && (
-                  <Fragment key={`sep-tech-${a.id}`}>
-                    <tr>
-                      <td
-                        colSpan={days.length + 1}
-                        className="sticky left-0 border-y border-sidebar-border !bg-sidebar !px-4 !py-2 text-[10px] font-bold uppercase tracking-wide text-sidebar-foreground"
-                      >
-                        Ménage & Sécurité — planning établi par le responsable technique (lecture seule)
-                      </td>
-                    </tr>
-                    {a.id !== list[0]?.id && dateHeaderRow(`dates-tech-${a.id}`)}
-                  </Fragment>
-                )}
+                  {section.first && (
+                    <>
+                      <tr>
+                        <td colSpan={days.length + 1} className="border-y border-sidebar-border !bg-sidebar !px-3 !py-1 text-sidebar-foreground">
+                          <button
+                            type="button"
+                            aria-expanded={expanded}
+                            aria-label={`${expanded ? "Masquer" : "Afficher"} le planning ${section.label}`}
+                            onClick={() => toggleSection(section.key)}
+                            className="sticky left-3 flex min-h-9 max-w-[calc(100vw-4rem)] items-center gap-2 text-left text-[11px] font-bold"
+                          >
+                            <ChevronDown aria-hidden="true" className={`h-4 w-4 shrink-0 transition-transform ${expanded ? "" : "-rotate-90"}`} />
+                            <span>{section.label}{groupByPoste && rowReadOnly(a) && " — lecture seule"}</span>
+                          </button>
+                        </td>
+                      </tr>
+                      {expanded && dateHeaderRow(`dates-${section.key}`)}
+                    </>
+                  )}
+                  {expanded && (
                 <tr key={a.id} className="group">
                   <td className="sticky left-0 z-20 !bg-card !px-3 !py-2 border-r-2 border-border group-hover:!bg-accent">
                     <div className="flex min-w-0 items-center gap-2.5">
@@ -743,8 +691,10 @@ export function PlanningGrid({
                     );
                   })}
                 </tr>
+                  )}
                 </Fragment>
-              ))}
+              );
+              })}
             </tbody>
           </table>
         </div>
