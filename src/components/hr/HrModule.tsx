@@ -1353,18 +1353,18 @@ function ReportsView({
               <th rowSpan={2} className="hr-sticky-col hr-sticky-head px-3 py-3 whitespace-nowrap align-middle w-[176px] min-w-[176px] max-w-[176px]" style={{ position: "sticky", left: 112, zIndex: 45 }}>Employé</th>
               <th rowSpan={2} className="hr-sticky-col hr-sticky-head px-3 py-3 whitespace-nowrap align-middle w-[160px] min-w-[160px] max-w-[160px]" style={{ position: "sticky", left: 288, zIndex: 45 }}>PDV</th>
               <th rowSpan={2} className="px-3 py-3 whitespace-nowrap align-middle">Journée</th>
-              <th colSpan={hasAgentRows ? 5 : 3} className="px-3 py-2.5 whitespace-nowrap border-l border-primary-foreground/25">Pointages</th>
               {((showStatut ? 1 : 0) + (showManual ? 1 : 0)) > 0 && (
                 <th colSpan={(showStatut ? 1 : 0) + (showManual ? 1 : 0)} className="px-3 py-2.5 whitespace-nowrap border-l border-primary-foreground/25">Suivi</th>
               )}
+              <th colSpan={hasAgentRows ? 5 : 3} className="px-3 py-2.5 whitespace-nowrap border-l border-primary-foreground/25">Pointages</th>
               {ecartCols.length > 0 && (
                 <th colSpan={ecartCols.length} className="px-3 py-2.5 whitespace-nowrap border-l border-primary-foreground/25">Temps &amp; écarts</th>
               )}
             </tr>
             <tr className="bg-accent text-accent-foreground">
               {[
-                "Prévu", "Entrée", ...(hasAgentRows ? ["Pause début", "Pause fin"] : []), "Sortie",
                 ...suiviCols,
+                "Prévu", "Entrée", ...(hasAgentRows ? ["Pause début", "Pause fin"] : []), "Sortie",
                 ...ecartCols,
               ].map((h) => (
                 <th
@@ -1386,11 +1386,6 @@ function ReportsView({
                   {r.dayType ? DAY_TYPE_LABELS[r.dayType] : "—"}
                   {r.isHoliday && <Badge className="ml-1 text-[9px]">Férié</Badge>}
                 </td>
-                <td className="hr-report-group-start px-3 py-2.5 whitespace-nowrap font-mono">{r.plannedStart ?? "—"}</td>
-                <td className="px-3 py-2.5 whitespace-nowrap font-mono">{r.entree ?? "—"}</td>
-                {hasAgentRows && <td className="px-3 py-2.5 whitespace-nowrap font-mono">{r.pauseStart ?? "—"}</td>}
-                {hasAgentRows && <td className="px-3 py-2.5 whitespace-nowrap font-mono">{r.pauseEnd ?? "—"}</td>}
-                <td className="px-3 py-2.5 whitespace-nowrap font-mono">{r.sortie ?? "—"}</td>
                 {showStatut && (
                   <td className="hr-report-group-start px-3 py-2.5 whitespace-nowrap">
                     {r.absence ? (
@@ -1413,6 +1408,11 @@ function ReportsView({
                     )}
                   </td>
                 )}
+                <td className="hr-report-group-start px-3 py-2.5 whitespace-nowrap font-mono">{r.plannedStart ?? "—"}</td>
+                <td className="px-3 py-2.5 whitespace-nowrap font-mono">{r.entree ?? "—"}</td>
+                {hasAgentRows && <td className="px-3 py-2.5 whitespace-nowrap font-mono">{r.pauseStart ?? "—"}</td>}
+                {hasAgentRows && <td className="px-3 py-2.5 whitespace-nowrap font-mono">{r.pauseEnd ?? "—"}</td>}
+                <td className="px-3 py-2.5 whitespace-nowrap font-mono">{r.sortie ?? "—"}</td>
                 {showHeures && (
                   <td className={`${ecartCols[0] === "Heures travaillées" ? "hr-report-group-start " : ""}px-3 py-2.5 whitespace-nowrap font-mono font-semibold`}>{formatHours(r.workedHours)}</td>
                 )}
