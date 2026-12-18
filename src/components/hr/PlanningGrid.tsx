@@ -385,12 +385,6 @@ export function PlanningGrid({
               <option value="agent">Employés</option>
             </select>
           )}
-          {groupedCategories === "rh" && showReadOnly && (
-            <select aria-label="PDV des plannings en lecture seule" className="h-9 rounded-md border border-border bg-card px-2 text-xs" value={readOnlyPdvId} onChange={(e) => setReadOnlyPdvId(e.target.value)}>
-              <option value="">Choisir le PDV…</option>
-              {pdvs.filter((p) => !isHiddenPdv(p)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
-          )}
           <Popover open={actionsOpen} onOpenChange={setActionsOpen}>
             <PopoverTrigger asChild>
               <Button size="sm" variant="outline" className="h-9"><MoreHorizontal className="mr-1.5 h-4 w-4" />Actions</Button>
@@ -402,9 +396,18 @@ export function PlanningGrid({
                 </Button>
               )}
               {groupedCategories === "rh" && (
-                <Button size="sm" variant="ghost" className="h-auto min-h-10 w-full justify-start whitespace-normal text-left" onClick={() => { setShowReadOnly((v) => !v); setActionsOpen(false); }}>
+                <Button size="sm" variant="ghost" className="h-auto min-h-10 w-full justify-start whitespace-normal text-left" onClick={() => setShowReadOnly((v) => !v)}>
                   {showReadOnly ? "Masquer les plannings en lecture seule" : "Afficher les plannings en lecture seule"}
                 </Button>
+              )}
+              {groupedCategories === "rh" && showReadOnly && (
+                <label className="block space-y-1 px-2 pb-2 text-xs">
+                  <span>Choisir le PDV</span>
+                  <select aria-label="PDV des plannings en lecture seule" className="h-10 w-full rounded-md border border-border bg-card px-2 text-xs" value={readOnlyPdvId} onChange={(e) => setReadOnlyPdvId(e.target.value)}>
+                    <option value="">Choisir le PDV…</option>
+                    {pdvs.filter((p) => !isHiddenPdv(p)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </select>
+                </label>
               )}
               <Button size="sm" variant="ghost" className="min-h-10 w-full justify-start" disabled={copying} onClick={() => { setStart(weekStart(isoDate(new Date()))); setActionsOpen(false); }}>Aujourd'hui</Button>
             </PopoverContent>

@@ -27,6 +27,18 @@ async function apply() {
   fireEvent.click(screen.getByRole("button", { name: "Appliquer le planning" }));
 }
 describe("Reprise de semaine pour tous les plannings", () => {
+  it("propose le PDV dans Actions après activation de la lecture seule", async () => {
+    render(<PlanningGrid agents={agents} holidays={[]} isRh onChanged={() => {}} groupedCategories="rh" />);
+    fireEvent.click(screen.getByRole("button", { name: "Actions" }));
+    expect(screen.queryByRole("combobox", { name: "PDV des plannings en lecture seule" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Afficher les plannings en lecture seule" }));
+    const pdv = screen.getByRole("combobox", { name: "PDV des plannings en lecture seule" });
+    expect(pdv).toBeVisible();
+    fireEvent.change(pdv, { target: { value: "pdv" } });
+    expect(pdv).toHaveValue("pdv");
+    fireEvent.click(screen.getByRole("button", { name: "Masquer les plannings en lecture seule" }));
+    expect(screen.queryByRole("combobox", { name: "PDV des plannings en lecture seule" })).not.toBeInTheDocument();
+  });
   it.each([
     [{ groupedCategories: "rh" as const, agentsReadOnly: true }, ["manager", "cashier"]],
     [{ groupedCategories: true as const, plannedSharedOnly: true }, ["service"]],
