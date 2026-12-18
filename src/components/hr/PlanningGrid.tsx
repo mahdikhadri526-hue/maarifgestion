@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -13,6 +14,7 @@ import {
   DOW_LABELS,
   formatFr,
   getSchedules,
+  copyScheduleWeek,
   isoDate,
   saveSchedule,
   weekDays,
@@ -79,6 +81,8 @@ export function PlanningGrid({
   const [level, setLevel] = useState<"agent" | "manager">(showLevelToggle && isRh ? "manager" : "agent");
   const [rows, setRows] = useState<HrSchedule[]>([]);
   const [loading, setLoading] = useState(false);
+  const [copyOpen, setCopyOpen] = useState(false);
+  const [copying, setCopying] = useState(false);
   /** Mode RH : les lignes en lecture seule (agents, ménage, sécurité) sont masquées par défaut. */
   const [showReadOnly, setShowReadOnly] = useState(false);
   /** PDV choisi pour afficher les plannings en lecture seule (mode RH). */
@@ -193,6 +197,13 @@ export function PlanningGrid({
       : isCaissier(a)
         ? (groupedCategories === true) || !isRh
         : agentsReadOnly && (a.staff_level ?? "agent") === "agent");
+  // Use the entire editable roster, not only this week's visible shared rows or level tab.
+  const copyAgents = agents.filter((a) => a.active && !rowReadOnly(a) && (
+    techMode === "only" ? isTechPoste(a) :
+    groupedCategories === "rh" ? needsAssignment(a) || isCaissier(a) :
+    groupedCategories ? !needsAssignment(a) :
+    !isTechPoste(a) && (caissierMode === "only" ? isCaissier(a) : caissierMode !== "exclude" || !isCaissier(a))
+  ));
   const holidayMap = useMemo(
     () => new Map(holidays.map((h) => [h.holiday_date, h.label])),
     [holidays],
@@ -217,6 +228,34 @@ export function PlanningGrid({
   useEffect(() => {
     void load();
   }, [load]);
+
+  const applyPreviousWeek = async () => {
+    setCopying(true);
+    try {
+      const ids = planningPdvId ? [planningPdvId] : pdvs.map((p) => p.id);
+      const [previous, current] = await Promise.all([
+        getSchedules(ids, addWeek(days[0], -1), addWeek(days[6], -1)),
+        getSchedules(ids, days[0], days[6]),
+      ]);
+      const allowed = new Set(copyAgents.map((a) => a.id));
+      const occupied = new Set(current.map((r) => `${r.agent_id}|${r.work_date}`));
+      const copies = previous.filter((r) => allowed.has(r.agent_id) && r.day_type)
+        .map(({ id: _id, ...r }) => ({ ...r, work_date: addWeek(r.work_date, 1) }))
+        .filter((r) => !occupied.has(`${r.agent_id}|${r.work_date}`));
+      if (!copies.length) {
+        toast.info("Aucun jour à reprendre : semaine précédente vide ou jours déjà renseignés.");
+        return;
+      }
+      await copyScheduleWeek(copies);
+      await load();
+      await onChanged();
+      toast.success("Planning de la semaine précédente appliqué. Les jours déjà saisis sont conservés.");
+    } catch (e: any) {
+      toast.error(e?.message ?? "Reprise du planning impossible");
+    } finally {
+      setCopying(false);
+    }
+  };
 
   const cell = (agentId: string, date: string) =>
     rows.find((r) => r.agent_id === agentId && r.work_date === date) ?? null;
@@ -306,6 +345,11 @@ export function PlanningGrid({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {copyAgents.length > 0 && (
+            <Button size="sm" variant="secondary" disabled={loading || copying} onClick={() => setCopyOpen(true)}>
+              {copying ? "Reprise en cours…" : "Appliquer la semaine précédente"}
+            </Button>
+          )}
           {groupedCategories === "rh" && (
             <>
               <Button
@@ -361,11 +405,12 @@ export function PlanningGrid({
             className="h-9 w-9"
             aria-label="Semaine précédente"
             title="Semaine précédente"
+            disabled={copying}
             onClick={() => setStart(addWeek(start, -1))}
           >
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <Button size="sm" variant="secondary" className="h-9" onClick={() => setStart(weekStart(isoDate(new Date())))}>
+          <Button size="sm" variant="secondary" className="h-9" disabled={copying} onClick={() => setStart(weekStart(isoDate(new Date())))}>
             Aujourd'hui
           </Button>
           <Button
@@ -374,12 +419,30 @@ export function PlanningGrid({
             className="h-9 w-9"
             aria-label="Semaine suivante"
             title="Semaine suivante"
+            disabled={copying}
             onClick={() => setStart(addWeek(start, 1))}
           >
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
       </div>
+
+      <AlertDialog open={copyOpen} onOpenChange={setCopyOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Appliquer le planning de la semaine précédente ?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Reprendre la semaine du {formatFr(addWeek(days[0], -1))} au {formatFr(addWeek(days[6], -1))}
+              {" pour la semaine du "}{formatFr(days[0])} au {formatFr(days[6])}.
+              {" Les types de jours, horaires, affectations et notes seront repris pour tous les collaborateurs modifiables de ce planning et du périmètre choisi. Les jours déjà renseignés et les plannings en lecture seule restent inchangés."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void applyPreviousWeek()}>Appliquer le planning</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {loading && <div className="border-b border-border px-4 py-2 text-xs text-muted-foreground">Chargement…</div>}
 

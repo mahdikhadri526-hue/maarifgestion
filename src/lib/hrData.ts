@@ -212,15 +212,31 @@ export async function getSchedules(
   from: string,
   to: string,
 ): Promise<HrSchedule[]> {
-  const { data, error } = await supabase
-    .from("hr_schedules" as any)
-    .select("id, pdv_id, agent_id, work_date, day_type, start_time, end_time, work_shift, notes")
-    .in("pdv_id", pdvIds)
-    .gte("work_date", from)
-    .lte("work_date", to)
-    .order("work_date");
+  if (!pdvIds.length) return [];
+  const rows: HrSchedule[] = [];
+  for (;;) {
+    const { data, error } = await supabase
+      .from("hr_schedules" as any)
+      .select("id, pdv_id, agent_id, work_date, day_type, start_time, end_time, work_shift, notes")
+      .in("pdv_id", pdvIds)
+      .gte("work_date", from)
+      .lte("work_date", to)
+      .order("id")
+      .range(rows.length, rows.length + 499);
+    if (error) throw error;
+    if (!data?.length) return rows;
+    rows.push(...data as unknown as HrSchedule[]);
+  }
+}
+
+/** Insert the previous week's cells without overwriting concurrent or existing entries. */
+export async function copyScheduleWeek(rows: Omit<HrSchedule, "id">[]): Promise<void> {
+  if (!rows.length) return;
+  const { error } = await supabase.from("hr_schedules" as any).upsert(rows, {
+    onConflict: "agent_id,work_date",
+    ignoreDuplicates: true,
+  });
   if (error) throw error;
-  return (data ?? []) as unknown as HrSchedule[];
 }
 
 export async function saveSchedule(row: {
