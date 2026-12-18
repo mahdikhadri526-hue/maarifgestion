@@ -24,7 +24,7 @@ export const DAY_TYPE_LABELS: Record<DayType, string> = {
 
 /** Motifs supplémentaires affichés uniquement après un clic sur « Plus… ». */
 export const EXTRA_DAY_TYPES: DayType[] = [
-  "maladie", "accident_travail", "conge_maternite", "conge_paternite", "conge_parental", "mariage", "circoncision", "naissance", "deces",
+  "maladie", "accident_travail", "conge_maternite", "mariage", "circoncision", "naissance", "deces",
 ];
 
 export const DAY_TYPES: DayType[] = ["travail", "repos", "conge", "recuperation"];
