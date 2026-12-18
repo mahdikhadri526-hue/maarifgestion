@@ -665,7 +665,8 @@ export function PlanningGrid({
                                 </select>
                               )}
                               {!needsAssignment(a) && !c?.work_shift && (
-                                <div className="mt-0.5 flex items-center gap-0.5 border-t border-current/15 pt-0.5">
+                                <div className="mt-1 space-y-1 border-t border-current/15 pt-1">
+                                  <span className="block text-center text-[10px] font-medium">Heure d’entrée</span>
                                   <StartTimeInput
                                     label={`Entrée prévue de ${a.full_name} le ${formatFr(d)}`}
                                     optional={needsPdvAndHours(a)}
@@ -674,9 +675,8 @@ export function PlanningGrid({
                                       void update(a, d, { start_time: v, end_time: addEightHours(v) })
                                     }
                                   />
-                                  <span className="text-[9px] opacity-60">–</span>
-                                  <span className="h-6 min-w-0 flex-1 text-center font-mono text-xs font-medium leading-6 opacity-70">
-                                    {c?.end_time ? c.end_time.slice(0, 5) : "--:--"}
+                                  <span className="block text-center text-[10px] font-medium opacity-70">
+                                    Sortie : {c?.end_time ? c.end_time.slice(0, 5) : "--:--"}
                                   </span>
                                 </div>
                               )}
@@ -750,11 +750,10 @@ function StartTimeInput({
   };
   return (
     <Input
-      inputMode="numeric"
-      placeholder=""
-      maxLength={5}
+      type="time"
+      step={60}
       aria-label={label}
-      className="h-6 min-w-0 flex-1 border-0 bg-transparent px-0 text-center font-mono !text-xs font-medium shadow-none focus-visible:ring-1"
+      className="h-11 min-w-0 w-full border border-current/30 bg-background px-1 text-center font-mono !text-sm font-medium shadow-none focus-visible:ring-1"
       value={shown}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
