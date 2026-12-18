@@ -24,7 +24,7 @@ vi.mock("qz-tray", () => ({
 import { connectQz, printQzLabel, qzConnectionError, qzConnectionAttempts } from "@/lib/qzPrinting";
 import { defaultLabelTemplate } from "@/lib/labelPrinting";
 const fields = { nom: "Crêpe", production: "2026-11-30", dlc: "2026-12-01", lot: "LOT30", ingredients: "Farine", allergenes: "Gluten", lignes: "" };
-const pcOptions = { host: "192.168.110.24", port: { secure: [8181] }, usingSecure: true, retries: 1, delay: 1 };
+const pcOptions = { host: "192.168.110.22", port: { secure: [8181] }, usingSecure: true, retries: 1, delay: 1 };
 beforeEach(() => { vi.clearAllMocks(); mock.active = false; mock.connect.mockImplementation(async () => { mock.active = true; }); mock.find.mockResolvedValue(["Datamax-O'Neil I-4208"]); mock.create.mockReturnValue({ printer: "Datamax" }); mock.print.mockResolvedValue(null); });
 describe("Connexion et envoi QZ Tray", () => {
   it("n’enregistre ni certificat ni signature auprès de QZ Tray", async () => {
