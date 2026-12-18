@@ -164,7 +164,7 @@ export function computeDay(params: {
     sortie: hhmm(s),
     pauseMinutes: Math.round(countedPauseMs / 60000),
     workedHours: Number(worked.toFixed(2)),
-    overtimeHours: noPauseOrOvertime ? 0 : Number(Math.max(0, worked - OVERTIME_THRESHOLD_HOURS - lateMinutes / 60).toFixed(2)),
+    overtimeHours: noPauseOrOvertime || !present ? 0 : Number((worked - OVERTIME_THRESHOLD_HOURS - lateMinutes / 60).toFixed(2)),
     lateMinutes,
     pauseLateMinutes,
     present,
@@ -390,8 +390,9 @@ export function missingWeeklyRest(params: {
 
 /** Formate des minutes en « 00h00m ». */
 export function formatMinutes(min: number): string {
-  const t = Math.round(min);
-  return `${String(Math.floor(t / 60)).padStart(2, "0")}h${String(t % 60).padStart(2, "0")}`;
+  const rounded = Math.round(min);
+  const t = Math.abs(rounded);
+  return `${rounded < 0 ? "-" : ""}${String(Math.floor(t / 60)).padStart(2, "0")}h${String(t % 60).padStart(2, "0")}`;
 }
 
 /** Convertit une durée en heures décimales vers l'affichage heures/minutes. */

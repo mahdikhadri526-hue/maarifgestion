@@ -1430,7 +1430,7 @@ function ReportsView({
                   <td className={`${ecartCols[0] === "Heures travaillées" ? "hr-report-group-start " : ""}px-3 py-2.5 whitespace-nowrap font-mono font-semibold`}>{formatHours(r.workedHours)}</td>
                 )}
                 {showHSup && (
-                  <td className={`${ecartCols[0] === "H. sup." ? "hr-report-group-start " : ""}px-3 py-2.5 whitespace-nowrap font-mono`}>{r.overtimeHours > 0 ? formatHours(r.overtimeHours) : "—"}</td>
+                  <td className={`${ecartCols[0] === "H. sup." ? "hr-report-group-start " : ""}px-3 py-2.5 whitespace-nowrap font-mono`}>{r.overtimeHours !== 0 ? formatHours(r.overtimeHours) : "—"}</td>
                 )}
                 {showRetard && (
                   <td className={`${ecartCols[0] === "Retard" ? "hr-report-group-start " : ""}px-3 py-2.5 whitespace-nowrap font-mono ${r.lateMinutes > 0 ? "text-destructive font-semibold" : ""}`}>

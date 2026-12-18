@@ -61,6 +61,12 @@ describe("durées RH en heures et minutes", () => {
     expect(formatHours(0)).toBe("00h00");
   });
 
+  it("affiche les durées négatives avec un seul signe moins", () => {
+    expect(formatHours(-0.5)).toBe("-00h30");
+    expect(formatHours(-1.25)).toBe("-01h15");
+    expect(formatHours(-8)).toBe("-08h00");
+  });
+
   it("affiche les totaux sans les limiter à une journée", () => {
     expect(formatHours(48.5)).toBe("48h30");
     expect(formatHours(159.999)).toBe("160h00");
@@ -188,13 +194,24 @@ describe("computeDay", () => {
     expect(formatHours(r.overtimeHours)).toBe("00h45");
   });
 
-  it("ne produit pas d'heures supplémentaires négatives lorsque le retard dépasse le surplus", () => {
+  it("conserve les heures supplémentaires négatives lorsque le retard dépasse le surplus", () => {
     const r = computeDay({
       ...base, date: "2026-12-18", schedule: { day_type: "travail", start_time: "08:00" } as any,
       punches: [punch("entree", "2026-12-18T09:00:00"), punch("sortie", "2026-12-18T17:30:00")],
     });
     expect(r.workedHours).toBe(8.5);
     expect(r.lateMinutes).toBe(60);
+    expect(r.overtimeHours).toBe(-0.5);
+    expect(formatHours(r.overtimeHours)).toBe("-00h30");
+  });
+
+  it("affiche un déficit pour une journée travaillée inférieure à 8 heures", () => {
+    const r = computeDay({ ...base, date: "2026-12-18", punches: [punch("entree", "2026-12-18T08:00:00"), punch("sortie", "2026-12-18T15:00:00")] });
+    expect(r.overtimeHours).toBe(-1);
+  });
+
+  it.each(["repos", "travail"])("ne crée pas de déficit sans pointage pour %s", (dayType) => {
+    const r = computeDay({ ...base, date: "2026-12-18", schedule: { day_type: dayType } as any, punches: [] });
     expect(r.overtimeHours).toBe(0);
   });
 });
