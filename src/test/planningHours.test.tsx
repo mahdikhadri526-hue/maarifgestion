@@ -15,6 +15,7 @@ async function open() {
   const date = weekStart(isoDate(new Date()));
   mocks.load.mockResolvedValue([{ id: "schedule", agent_id: "agent", pdv_id: "tachfine", work_date: date, day_type: "travail", start_time: null, end_time: null, work_shift: null }]);
   render(<PlanningGrid agents={[{ id: "agent", full_name: "Hassania", poste: "Caissier", staff_level: "agent", pdv_id: "tachfine", active: true, hire_date: null }]} holidays={[]} isRh onChanged={() => {}} groupedCategories="rh" showLevelToggle={false} />);
+  fireEvent.click(await screen.findByRole("button", { name: `Modifier les horaires de Hassania le ${formatFr(date)}` }));
   const start = await screen.findByLabelText(`Entrée prévue de Hassania le ${formatFr(date)}`);
   const end = screen.getByLabelText(`Sortie prévue de Hassania le ${formatFr(date)}`);
   return { start, end };

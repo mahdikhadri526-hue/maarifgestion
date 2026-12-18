@@ -703,7 +703,18 @@ export function PlanningGrid({
                                 </select>
                               )}
                               {!needsAssignment(a) && !c?.work_shift && (
-                                <div className="mt-1 space-y-1 border-t border-current/15 pt-1">
+                                <Popover>
+                                  <PopoverTrigger asChild>
+                                    <button
+                                      type="button"
+                                      aria-label={`Modifier les horaires de ${a.full_name} le ${formatFr(d)}`}
+                                      className="mt-0.5 h-7 w-full whitespace-nowrap border-t border-current/15 text-center font-mono text-[10px] font-semibold outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                    >
+                                      {c?.start_time?.slice(0, 5) || "--:--"} – {c?.end_time?.slice(0, 5) || "--:--"}
+                                    </button>
+                                  </PopoverTrigger>
+                                  <PopoverContent className="planning-grid w-64 space-y-2 p-3" align="center">
+                                    <p className="text-xs font-semibold">{a.full_name} · {formatFr(d)}</p>
                                   <span className="block text-center text-[10px] font-medium">Heure d’entrée</span>
                                   <StartTimeInput
                                     label={`Entrée prévue de ${a.full_name} le ${formatFr(d)}`}
@@ -719,7 +730,9 @@ export function PlanningGrid({
                                     value={c?.end_time ?? ""}
                                     onCommit={(v) => void update(a, d, { end_time: v })}
                                   />
-                                </div>
+                                    <p className="text-[10px] text-muted-foreground">Sortie automatique à +8 h, modifiable.</p>
+                                  </PopoverContent>
+                                </Popover>
                               )}
 
                               </>
