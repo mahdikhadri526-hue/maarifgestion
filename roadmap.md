@@ -176,3 +176,5 @@
 - [x] Ajouter les photos personnelles sur fond blanc d’Amande caramélisé, Orange confit et Bigarreaux, puis créer les illustrations sur fond blanc de Pâte à crêpe et Pâte à gauffre ; 35 produits Mise en place avec image chargée vérifiés dans l’application, 49 contrôles réussis, accès d’essai retirés, non publié.
 - [x] Étiquettes : le PDV « Etiquettes » suit automatiquement Maarif principal (produits, catégories, logo, mise en page) à chaque enregistrement ; création, modification et suppression vérifiées en base avec un produit d’essai retiré, non vérifié sur la tablette, non publié.
 - [x] Étiquettes : paramètres masqués derrière le code du pointage, redemandé à chaque ouverture ; mauvais code refusé, 15 contrôles réussis, non publié.
+
+- [x] Table Étiquettes séparée des recettes, paramètres et impressions réutilisés sans modification ; 51 tests réussis et navigation vérifiée avec compte temporaire et données simulées, aucune sauvegarde ; impression physique non vérifiée, non publié.

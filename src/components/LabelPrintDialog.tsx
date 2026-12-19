@@ -27,6 +27,7 @@ type Product = { id: string; name: string; notes: string | null };
 type Recipe = { id: string; finished_product_id: string };
 type Ingredient = { product_id: string; category: string; notes: string | null };
 type Props = {
+  embedded?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   products: Product[];
@@ -35,7 +36,7 @@ type Props = {
 };
 const emptyFields = (): LabelFields => ({ nom: "", production: format(new Date(), "yyyy-MM-dd"), dlc: "", lot: "", ingredients: "", allergenes: "", lignes: "" });
 
-export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockMap }: Props) {
+export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockMap, embedded = false }: Props) {
   const { pdvId, user, hasAdminRole, can } = useAuth();
   const canManage = canDisplayAdminTable(user?.email, hasAdminRole) && can("edit_recipes");
   const [savedProducts, setSavedProducts] = useState<LabelProduct[]>([]);
@@ -347,9 +348,8 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   const template = mode === "html" ? htmlTemplate : dplTemplate;
   const activeQuantity = productId.startsWith("label:") ? Math.max(1, Number(quantities[productId.slice(6)] ?? "0")) : 1;
   const invalid = validateLabel(fields, activeQuantity);
-  return <Dialog open={open} onOpenChange={busy ? undefined : onOpenChange}>
-    <DialogContent aria-describedby={undefined} className="max-w-3xl max-h-[90dvh] overflow-y-auto">
-      <DialogHeader><DialogTitle className="flex items-center gap-2"><Printer className="h-5 w-5" /> Étiquettes — Datamax-O’Neil I-4208</DialogTitle></DialogHeader>
+  const content = <>
+      {embedded ? <h2 className="flex items-center gap-2 font-semibold"><Printer className="h-5 w-5" /> Étiquettes — Datamax-O’Neil I-4208</h2> : <DialogHeader><DialogTitle className="flex items-center gap-2"><Printer className="h-5 w-5" /> Étiquettes — Datamax-O’Neil I-4208</DialogTitle></DialogHeader>}
       <div className="rounded-md border p-3 space-y-3">
         <div className="space-y-1"><p className="text-sm font-medium">Catégorie</p><div className="flex flex-wrap gap-2" role="group" aria-label="Catégorie des produits">{[{ id: "all", name: "all" }, ...categories].map(row => <Button key={row.id} type="button" size="sm" variant={categoryFilter === row.name ? "default" : "outline"} aria-pressed={categoryFilter === row.name} disabled={busy || catalogLoading} onClick={() => { const value = row.name; setCategoryFilter(value); if (productId.startsWith("label:") && value !== "all" && savedProducts.find(p => `label:${p.id}` === productId)?.category !== value) { generation.current += 1; setProductId(""); setFields(emptyFields()); setEntries([]); setEntryId("none"); } }}>{row.name === "all" ? "Toutes" : row.name}</Button>)}</div></div>
         <div className="space-y-2">
@@ -451,6 +451,8 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
       </div>}
       {selectionError ? <p role="status" className="text-sm text-muted-foreground">{selectionError}</p> : productId && invalid && <p role="status" className="text-sm text-muted-foreground">{invalid}</p>}
       <Button onClick={print} disabled={!layoutReady || !hasCollaborator || busy || loading || !!loadError || connecting || !printItems.length || !!selectionError || !template.trim()}><Printer className="h-4 w-4 mr-2" />{busy ? "Veuillez patienter…" : printItems.length > 1 ? `Imprimer la sélection (${selectedQuantityTotal})` : "Imprimer les étiquettes"}</Button>
-    </DialogContent>
+    </>;
+  return embedded ? <section aria-label="Table des étiquettes" className="mx-auto max-w-3xl rounded-lg border bg-card p-4 space-y-4">{content}</section> : <Dialog open={open} onOpenChange={busy ? undefined : onOpenChange}>
+    <DialogContent aria-describedby={undefined} className="max-w-3xl max-h-[90dvh] overflow-y-auto">{content}</DialogContent>
   </Dialog>;
 }

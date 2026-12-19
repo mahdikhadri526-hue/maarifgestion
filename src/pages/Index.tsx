@@ -24,7 +24,7 @@ const HrModule = lazy(() => import("@/components/hr/HrModule").then((m) => ({ de
 const PlanningModule = lazy(() => import("@/components/hr/PlanningModule").then((m) => ({ default: m.PlanningModule })));
 const UserManagement = lazy(() => import("@/components/auth/UserManagement").then((m) => ({ default: m.UserManagement })));
 const AnomalyCenter = lazy(() => import("@/components/anomalies/AnomalyCenter").then((m) => ({ default: m.AnomalyCenter })));
-import { LayoutDashboard, History, PlusCircle, Database, FileText, BarChart3, ClipboardList, Boxes, ClipboardCheck, CalendarDays, ArrowRight, Thermometer, ChefHat, Sparkles, Snowflake, Scale, CalendarClock, Wrench, ScanFace, Users } from "lucide-react";
+import { LayoutDashboard, History, PlusCircle, Database, FileText, BarChart3, ClipboardList, Boxes, ClipboardCheck, CalendarDays, ArrowRight, Thermometer, ChefHat, Sparkles, Snowflake, Scale, CalendarClock, Wrench, ScanFace, Users, Printer } from "lucide-react";
 import { PepTodayCard } from "@/components/pep/PepTodayCard";
 import { PdvHandoverCard } from "@/components/PdvHandoverCard";
 import { TechAlertsCard } from "@/components/tech/TechAlertsCard";
@@ -39,7 +39,7 @@ import { VoiceGuideManager } from "@/components/VoiceGuideManager";
 import { PageTitle } from "@/components/PageTitle";
 import { useSharedCatalogRevision } from "@/hooks/useSharedCatalogRevision";
 
-type Tab = "dashboard" | "rh" | "planning" | "stock-initial" | "mouvements" | "historique" | "produit" | "requisition" | "lots" | "autocontrole" | "stuffs-glace" | "hebdo" | "temperatures" | "recettes" | "nettoyage" | "ecarts" | "ecarts-matieres" | "pep" | "tech" | "pointage";
+type Tab = "dashboard" | "rh" | "planning" | "stock-initial" | "mouvements" | "historique" | "produit" | "requisition" | "lots" | "autocontrole" | "stuffs-glace" | "hebdo" | "temperatures" | "recettes" | "etiquettes" | "nettoyage" | "ecarts" | "ecarts-matieres" | "pep" | "tech" | "pointage";
 
 const Index = () => {
   const [tab, setTab] = useState<Tab>("dashboard");
@@ -96,6 +96,7 @@ const Index = () => {
     { id: "hebdo" as Tab, label: "Suivi hebdomadaire", icon: CalendarDays, perm: "view_weekly" },
     { id: "temperatures" as Tab, label: "Températures frigos", icon: Thermometer, perm: "view_temperatures" },
     { id: "recettes" as Tab, label: "Recettes des produits finis", icon: ChefHat, perm: "view_recipes" },
+    { id: "etiquettes" as Tab, label: "Étiquettes", icon: Printer, perm: "view_recipes" },
     { id: "nettoyage" as Tab, label: "Nettoyage", icon: Sparkles, perm: "view_cleaning" },
     { id: "ecarts" as Tab, label: "Calcul des écarts", icon: Scale, perm: "view_ecarts" },
     { id: "ecarts-matieres" as Tab, label: "Analyse des écarts matières", icon: BarChart3, perm: "view_ecarts" },
@@ -121,6 +122,7 @@ const Index = () => {
     hebdo: "Suivi hebdomadaire",
     temperatures: "Températures frigos",
     recettes: "Recettes des produits finis",
+    etiquettes: "Étiquettes",
     nettoyage: "Suivi de nettoyage quotidien",
     ecarts: "Calcul des écarts",
     "ecarts-matieres": "Analyse des écarts matières",
@@ -337,6 +339,7 @@ const Index = () => {
             {tab === "hebdo" && <WeeklyTracking />}
             {tab === "temperatures" && <FridgeTemperatureManager />}
             {tab === "recettes" && can("view_recipes") && <RecipeManager />}
+            {tab === "etiquettes" && can("view_recipes") && <RecipeManager labelsOnly />}
             {tab === "ecarts-matieres" && <MaterialVarianceModule />}
             {tab === "nettoyage" && <CleaningManager />}
             {tab === "ecarts" && <EcartHub glace={<EcartModule />} />}
