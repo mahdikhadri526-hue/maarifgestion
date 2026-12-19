@@ -179,7 +179,7 @@ describe("computeDay", () => {
     expect(r.overtimeHours).toBe(1);
   });
 
-  it("déduit le dépassement de pause une seule fois et le retard d'entrée", () => {
+  it("déduit les retards du surplus des heures travaillées affichées", () => {
     const r = computeDay({
       ...base, date: "2026-12-18", schedule: { day_type: "travail", start_time: "08:00" } as any,
       punches: [
@@ -190,8 +190,8 @@ describe("computeDay", () => {
     expect(r.workedHours).toBe(9.25);
     expect(r.pauseLateMinutes).toBe(15);
     expect(r.lateMinutes).toBe(30);
-    expect(r.overtimeHours).toBe(0.75);
-    expect(formatHours(r.overtimeHours)).toBe("00h45");
+    expect(r.overtimeHours).toBe(0.5);
+    expect(formatHours(r.overtimeHours)).toBe("00h30");
   });
 
   it("conserve les heures supplémentaires négatives lorsque le retard dépasse le surplus", () => {
@@ -205,9 +205,24 @@ describe("computeDay", () => {
     expect(formatHours(r.overtimeHours)).toBe("-00h30");
   });
 
-  it("affiche un déficit pour une journée travaillée inférieure à 8 heures", () => {
+  it("ne crée pas de déficit supplémentaire sous 8 heures sans retard", () => {
     const r = computeDay({ ...base, date: "2026-12-18", punches: [punch("entree", "2026-12-18T08:00:00"), punch("sortie", "2026-12-18T15:00:00")] });
-    expect(r.overtimeHours).toBe(-1);
+    expect(r.overtimeHours).toBe(0);
+  });
+
+  it("applique l'exemple confirmé : 6h30 travaillées, 1h de retard et 30 min de retard pause donnent -1h30", () => {
+    const r = computeDay({
+      ...base, date: "2026-12-20", schedule: { day_type: "travail", start_time: "08:00" } as any,
+      punches: [
+        punch("entree", "2026-12-20T09:00:00"), punch("pause", "2026-12-20T12:00:00"),
+        punch("retour", "2026-12-20T13:00:00"), punch("sortie", "2026-12-20T16:00:00"),
+      ],
+    });
+    expect(r.workedHours).toBe(6.5);
+    expect(r.lateMinutes).toBe(60);
+    expect(r.pauseLateMinutes).toBe(30);
+    expect(r.overtimeHours).toBe(-1.5);
+    expect(formatHours(r.overtimeHours)).toBe("-01h30");
   });
 
   it.each(["repos", "travail"])("ne crée pas de déficit sans pointage pour %s", (dayType) => {
