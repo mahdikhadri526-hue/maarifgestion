@@ -23,7 +23,7 @@ import cakeMarbre from "@/assets/label-products/cake-marbre.asset.json";
 import jusCitron from "@/assets/label-products/jus-citron.asset.json";
 import jusOrange from "@/assets/label-products/jus-orange.asset.json";
 import fruitsMacedoine from "@/assets/label-products/fruits-macedoine.asset.json";
-import painSavoie from "@/assets/label-products/pain-savoie-rectangle.asset.json";
+import painSavoie from "@/assets/label-products/pain-savoie-personnel-blanc.asset.json";
 import chocolatBlanc from "@/assets/label-products/chocolat-blanc.asset.json";
 import amandeCaramelisee from "@/assets/label-products/amande-caramelisee.asset.json";
 import orangeConfit from "@/assets/label-products/orange-confit.asset.json";
