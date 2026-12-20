@@ -493,7 +493,7 @@ export function AutocontrolManager() {
   const [showClaims, setShowClaims] = useState<false | string>(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const { can, user, pdvId, hasAdminRole: isAdmin } = useAuth();
-  const shelfLifeQuery = useQuery({ queryKey: ["autocontrol-shelf-life", pdvId], queryFn: () => loadAutocontrolShelfLife(pdvId!), enabled: !!pdvId });
+  const shelfLifeQuery = useQuery({ queryKey: ["autocontrol-shelf-life"], queryFn: loadAutocontrolShelfLife, enabled: !!pdvId, staleTime: 0 });
   const shelfLifeDays = autocontrolShelfLife(form.ficheType, form.article, shelfLifeQuery.data);
   const operatorOptions = useOperators();
   const managerOptions = useManagers();
@@ -1199,7 +1199,7 @@ export function AutocontrolManager() {
           ? <p role="alert" className="mb-3 text-sm text-destructive">Impossible de charger les durées de conservation. <Button variant="outline" onClick={() => shelfLifeQuery.refetch()}>Réessayer</Button></p>
           : shelfLifeQuery.isPending
             ? <p className="mb-3 text-sm text-muted-foreground">Chargement des durées de conservation…</p>
-            : <AutocontrolShelfLifeSettings key={pdvId} pdvId={pdvId} settings={shelfLifeQuery.data ?? {}} canEdit={can("edit_autocontrol")} />)}
+            : isAdmin && <AutocontrolShelfLifeSettings settings={shelfLifeQuery.data ?? {}} canEdit={isAdmin} />)}
         <div className="mb-3">
           <label htmlFor="autocontrol-type" className="text-xs font-medium text-muted-foreground">Type de fiche *</label>
           <Select

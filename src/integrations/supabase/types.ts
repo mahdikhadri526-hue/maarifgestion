@@ -160,6 +160,22 @@ export type Database = {
           },
         ]
       }
+      autocontrol_shared_shelf_life_settings: {
+        Row: {
+          control_key: string
+          shelf_life_days: number
+        }
+        ComputedFields: never
+        Insert: {
+          control_key: string
+          shelf_life_days: number
+        }
+        Update: {
+          control_key?: string
+          shelf_life_days?: number
+        }
+        Relationships: []
+      }
       autocontrol_shelf_life_settings: {
         Row: {
           control_key: string

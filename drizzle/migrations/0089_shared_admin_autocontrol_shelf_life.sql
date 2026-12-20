@@ -1,0 +1,11 @@
+CREATE TABLE public.autocontrol_shared_shelf_life_settings (control_key text PRIMARY KEY CHECK (control_key IN ('Oranges/Bigarreaux confits:Orange confit','Oranges/Bigarreaux confits:Bigarreaux confits','Décoration','Panaché','Cornet/Tulipe/Gaufrette','Pâte à gaufre','Pâte à crêpe','Autre')), shelf_life_days integer NOT NULL CHECK (shelf_life_days BETWEEN 0 AND 3650));
+GRANT SELECT,INSERT,UPDATE,DELETE ON public.autocontrol_shared_shelf_life_settings TO authenticated;
+GRANT ALL ON public.autocontrol_shared_shelf_life_settings TO service_role;
+ALTER TABLE public.autocontrol_shared_shelf_life_settings ENABLE ROW LEVEL SECURITY;
+CREATE POLICY shared_shelf_life_read ON public.autocontrol_shared_shelf_life_settings FOR SELECT TO authenticated USING (true);
+CREATE POLICY shared_shelf_life_insert ON public.autocontrol_shared_shelf_life_settings FOR INSERT TO authenticated WITH CHECK (public.is_admin((select auth.uid())));
+CREATE POLICY shared_shelf_life_update ON public.autocontrol_shared_shelf_life_settings FOR UPDATE TO authenticated USING (public.is_admin((select auth.uid()))) WITH CHECK (public.is_admin((select auth.uid())));
+CREATE POLICY shared_shelf_life_delete ON public.autocontrol_shared_shelf_life_settings FOR DELETE TO authenticated USING (public.is_admin((select auth.uid())));
+INSERT INTO public.autocontrol_shared_shelf_life_settings(control_key,shelf_life_days) SELECT control_key,min(shelf_life_days) FROM public.autocontrol_shelf_life_settings GROUP BY control_key HAVING count(DISTINCT shelf_life_days)=1;
+CREATE POLICY legacy_shelf_life_admin_only ON public.autocontrol_shelf_life_settings AS RESTRICTIVE FOR ALL TO authenticated USING (public.is_admin((select auth.uid()))) WITH CHECK (public.is_admin((select auth.uid())));
+COMMENT ON TABLE public.autocontrol_shelf_life_settings IS 'DEPRECATED: replaced by autocontrol_shared_shelf_life_settings; preserved for compatibility, no longer read by the app.';

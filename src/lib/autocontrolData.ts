@@ -107,7 +107,7 @@ export async function getAutocontrols(): Promise<AutocontrolEntry[]> {
 }
 
 export async function addAutocontrol(entry: Omit<AutocontrolEntry, "id" | "createdAt">) {
-  const settings = await loadAutocontrolShelfLife(requireCurrentPdvId());
+  const settings = await loadAutocontrolShelfLife();
   const days = autocontrolShelfLife(entry.ficheType, entry.article, settings);
   const calculatedDlc = autocontrolDlc(entry.controlDate, days);
   const { error } = await supabase.from("autocontrols").insert({

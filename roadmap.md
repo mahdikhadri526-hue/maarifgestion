@@ -1,3 +1,4 @@
+- [x] Autocontrôles : durées communes à tous les PDV, option administrateur uniquement ; quatre réglages existants conservés, refus réel non-admin vérifié, 21 tests réussis, affichage admin/manager et DLC commune vérifiés avec données simulées ; aucune ancienne DLC modifiée, non publié.
 - [x] Groupes de planning : flèche afficher/masquer indépendante ; 19 tests réussis, groupes RH et postes Planning vérifiés, Ménage/Sécurité vérifiés avec collaborateurs simulés ; aucune sauvegarde, non publié.
 - [x] Horaires du planning : plage compacte, saisie au toucher sans agrandir les lignes ; 9 tests réussis, ouverture/fermeture tactile et hauteur inchangée vérifiées dans RH avec Hassania, aucune donnée enregistrée, non publié.
 - [x] Plannings : blanc/gris clair et menu Actions ; 25 tests réussis, navigation/reprise confirmée puis annulée et affichage lecture seule vérifiés dans Planning et RH, aucune donnée modifiée, non publié.

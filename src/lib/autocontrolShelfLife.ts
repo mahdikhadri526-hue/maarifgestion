@@ -27,16 +27,16 @@ export function autocontrolDlc(date: string, days: number | null): string {
   value.setUTCDate(value.getUTCDate() + days);
   return value.toISOString().slice(0, 10);
 }
-export async function loadAutocontrolShelfLife(pdvId: string): Promise<ShelfLifeSettings> {
-  const { data, error } = await supabase.from("autocontrol_shelf_life_settings").select("control_key,shelf_life_days").eq("pdv_id", pdvId);
+export async function loadAutocontrolShelfLife(): Promise<ShelfLifeSettings> {
+  const { data, error } = await supabase.from("autocontrol_shared_shelf_life_settings").select("control_key,shelf_life_days");
   if (error) throw error;
   return Object.fromEntries((data ?? []).map(row => [row.control_key, row.shelf_life_days]));
 }
-export async function saveAutocontrolShelfLife(pdvId: string, key: string, days: number | null) {
+export async function saveAutocontrolShelfLife(key: string, days: number | null) {
   if (!SHELF_LIFE_CONTROLS.some(item => item.key === key)) throw new Error("Type de fiche invalide");
   if (days != null && (!Number.isInteger(days) || days < 0 || days > 3650)) throw new Error("Saisissez un nombre entier entre 0 et 3650 jours");
   const result = days == null
-    ? await supabase.from("autocontrol_shelf_life_settings").delete().eq("pdv_id", pdvId).eq("control_key", key)
-    : await supabase.from("autocontrol_shelf_life_settings").upsert({ pdv_id: pdvId, control_key: key, shelf_life_days: days }, { onConflict: "pdv_id,control_key" });
+    ? await supabase.from("autocontrol_shared_shelf_life_settings").delete().eq("control_key", key)
+    : await supabase.from("autocontrol_shared_shelf_life_settings").upsert({ control_key: key, shelf_life_days: days }, { onConflict: "control_key" });
   if (result.error) throw result.error;
 }

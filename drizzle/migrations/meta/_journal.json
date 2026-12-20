@@ -624,6 +624,13 @@
       "when": 1797749971179,
       "tag": "0088_optimize_autocontrol_shelf_life_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1797750712223,
+      "tag": "0089_shared_admin_autocontrol_shelf_life",
+      "breakpoints": true
     }
   ]
 }

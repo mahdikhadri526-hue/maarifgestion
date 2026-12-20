@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ rows: [] as any[], insert: vi.fn(), update: vi.fn(), error: null as any }));
 vi.mock("@/lib/pdvStore", () => ({ requireCurrentPdvId: () => "pdv-test" }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: () => ({ select: () => ({ eq: async () => ({ data: mocks.rows, error: mocks.error }) }) }) } }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: () => ({ select: async () => ({ data: mocks.rows, error: mocks.error }) }) } }));
 vi.mock("@/lib/db", () => ({ supabase: { from: () => ({ insert: mocks.insert, update: (payload: any) => { mocks.update(payload); return { eq: async () => ({ error: null }) }; } }) } }));
 import { addAutocontrol, updateAutocontrol, type AutocontrolEntry } from "@/lib/autocontrolData";
 const base: Omit<AutocontrolEntry, "id" | "createdAt"> = { ficheType: "Panaché", article: "Panaché", controlDate: "2026-12-20", collaborateur: "Test", lotNumber: "L1", quantity: 1, dlc: "2027-03-20", visaManager: null, notes: null, extraData: { ingredients: [{ name: "Test", quantity: "1", lot: "L1" }] } };

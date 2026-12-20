@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { SHELF_LIFE_CONTROLS, saveAutocontrolShelfLife, type ShelfLifeSettings } from "@/lib/autocontrolShelfLife";
 import { toast } from "sonner";
 
-export function AutocontrolShelfLifeSettings({ pdvId, settings, canEdit }: { pdvId: string; settings: ShelfLifeSettings; canEdit: boolean }) {
+export function AutocontrolShelfLifeSettings({ settings, canEdit }: { settings: ShelfLifeSettings; canEdit: boolean }) {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState<string | null>(null);
   const client = useQueryClient();
@@ -13,16 +13,18 @@ export function AutocontrolShelfLifeSettings({ pdvId, settings, canEdit }: { pdv
     setSaving(key);
     try {
       const text = drafts[key];
-      await saveAutocontrolShelfLife(pdvId, key, text === "" ? null : Number(text));
-      await client.invalidateQueries({ queryKey: ["autocontrol-shelf-life", pdvId] });
+      if (!canEdit) throw new Error("Réglage réservé à l’administrateur");
+      await saveAutocontrolShelfLife(key, text === "" ? null : Number(text));
+      await client.invalidateQueries({ queryKey: ["autocontrol-shelf-life"] });
       setDrafts(previous => { const next = { ...previous }; delete next[key]; return next; });
-      toast.success("Durée de conservation enregistrée");
+      toast.success("Durée de conservation enregistrée pour tous les PDV");
     } catch (error: any) { toast.error("Durée non enregistrée", { description: error.message }); }
     finally { setSaving(null); }
   }
+  if (!canEdit) return null;
   return <details className="mb-4 rounded-lg border p-3">
     <summary className="cursor-pointer text-sm font-medium">Durées de conservation</summary>
-    <p className="my-3 text-xs text-muted-foreground">DLC = date du contrôle + durée en jours. Ces réglages concernent uniquement les prochaines fiches de ce PDV. Une case vide conserve le fonctionnement d’origine ; les pertes et casses ne sont pas concernées.</p>
+    <p className="my-3 text-xs text-muted-foreground">DLC = date du contrôle + durée en jours. Réglages réservés à l’administrateur et communs à tous les PDV pour les prochaines fiches, sans modifier l’historique. Une case vide conserve le fonctionnement d’origine ; les pertes et casses ne sont pas concernées.</p>
     <div className="grid gap-3 sm:grid-cols-2">
       {SHELF_LIFE_CONTROLS.map(control => <div key={control.key} className="space-y-1">
         <label htmlFor={`conservation-${control.key}`} className="text-xs font-medium">{control.label} — jours</label>
