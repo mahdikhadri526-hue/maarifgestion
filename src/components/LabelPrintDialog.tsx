@@ -361,7 +361,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-2" role="group" aria-label="Produit">{savedProducts.filter(product => categoryFilter === "all" || (product.category || "Tartes") === categoryFilter).map(product => {
             const selected = Number(quantities[product.id] ?? "0") > 0;
             const buttonPhoto = labelButtonPhoto(product);
-            return <div key={product.id} className={`flex items-center sm:block overflow-hidden rounded-md border transition-colors ${selected ? "border-primary ring-2 ring-primary" : ""}`}>
+            return <div key={product.id} className={`flex flex-wrap items-center sm:block overflow-hidden rounded-md border transition-colors ${selected ? "border-primary ring-2 ring-primary" : ""}`}>
               <button type="button" aria-pressed={selected} disabled={busy || catalogLoading} onClick={() => void selectProduct(`label:${product.id}`)} className="block w-16 shrink-0 sm:w-full disabled:opacity-50">
                 <div className={`aspect-square w-full flex items-center justify-center ${isMiseEnPlaceCategory(product.category) ? "bg-white" : "bg-muted"}`}>{buttonPhoto ? <img src={buttonPhoto} alt="" className="h-full w-full object-contain" /> : <ImageIcon className="h-8 w-8 text-muted-foreground" />}</div>
                 <span className="sr-only">{product.name}</span>
@@ -370,6 +370,14 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
                 <span className="min-w-0 flex-1 break-words text-base font-semibold leading-snug sm:text-sm" title={product.name}>{product.name}</span>
                 <div className="w-14 shrink-0"><Label htmlFor={`label-quantity-${product.id}`} className="sr-only">Nombre d’étiquettes — {product.name}</Label><Input id={`label-quantity-${product.id}`} type="number" min="0" step="1" value={quantities[product.id] ?? ""} onChange={event => setQuantities(previous => ({ ...previous, [product.id]: event.target.value }))} disabled={busy || catalogLoading} className="h-10 px-1 text-center text-base sm:h-7 sm:text-xs" /></div>
               </div>
+              {canChooseProductionDate(product.name) && <div className="w-full space-y-1 border-t px-2 py-2">
+                <Label htmlFor={`label-print-production-${product.id}`} className="text-xs">Date de production — {product.name}</Label>
+                <Input id={`label-print-production-${product.id}`} type="date" value={productId === `label:${product.id}` ? fields.production : productionDates[product.id] ?? preparationDate} onChange={event => {
+                  const value = event.target.value;
+                  setProductionDates(previous => ({ ...previous, [product.id]: value }));
+                  if (productId === `label:${product.id}`) update("production", value);
+                }} disabled={busy || catalogLoading} className="h-10 text-base" />
+              </div>}
             </div>;
           })}</div>
           {!!printItems.length && <p role="status" className="text-xs text-muted-foreground">{printItems.length} produit{printItems.length > 1 ? "s" : ""} sélectionné{printItems.length > 1 ? "s" : ""} — {selectedQuantityTotal} étiquette{selectedQuantityTotal > 1 ? "s" : ""}</p>}
@@ -382,7 +390,6 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
       {loadError && <p role="alert" className="text-sm text-destructive">{loadError}</p>}
       {catalogError && <p role="alert" className="text-sm text-destructive">{catalogError}</p>}
       {!layoutReady && open && <p role="status" className="text-sm text-muted-foreground">{layoutError ? `Réglages non chargés : ${layoutError}. Fermez puis rouvrez les étiquettes pour réessayer.` : "Chargement des réglages d’impression…"}</p>}
-      {activeSavedProduct && canChooseProductionDate(activeSavedProduct.name) && <div className="space-y-1 rounded-md border p-3"><Label htmlFor="label-print-production">Date de production — {activeSavedProduct.name}</Label><Input id="label-print-production" type="date" value={fields.production} onChange={event => update("production", event.target.value)} disabled={busy || loading} /><p className="text-xs text-muted-foreground">Date pour cette impression. La DLC suit la durée de conservation existante ; les paramètres restent inchangés.</p></div>}
       {!showSettings && productId && layoutReady && <LabelPreview layout={layout} fields={printableFields} template={htmlTemplate} />}
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" aria-expanded={showSettings} onClick={toggleSettings}>{settingsUnlocked ? <Settings className="h-4 w-4 mr-2" /> : <Lock className="h-4 w-4 mr-2" />}{showSettings ? "Masquer les paramètres" : "Paramètres"}</Button>

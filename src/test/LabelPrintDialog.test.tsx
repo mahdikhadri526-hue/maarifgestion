@@ -2,7 +2,7 @@ import { within, fireEvent, render, screen, waitFor, cleanup } from "@testing-li
 import { format } from "date-fns";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ connected: true, userId: "user-test", loadLayout: vi.fn(), checkCode: vi.fn(async (code: string) => code === "4321"), print: vi.fn().mockResolvedValue(undefined), connect: vi.fn().mockResolvedValue(["Datamax-O'Neil I-4208"]), get: vi.fn(), rows: vi.fn(), loadCategories: vi.fn().mockResolvedValue([{ id: "cat1", pdv_id: "pdv-test", name: "Tartes" }]), addCategory: vi.fn(), loadProducts: vi.fn().mockResolvedValue([]), saveProduct: vi.fn(), saveLayout: vi.fn().mockResolvedValue(undefined), deleteProduct: vi.fn().mockResolvedValue(undefined), operators: ["ElMahdi Khadri", "Amina Berrada"], android: false }));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ pdvId: "pdv-test", user: { id: mocks.userId, email: "khadri1982@gmail.com" }, hasAdminRole: true, can: () => true }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ pdvId: "pdv-test", user: { id: mocks.userId, email: mocks.userId === "labels-account" ? "gestion-etiquettes@oliveri.com" : "khadri1982@gmail.com" }, hasAdminRole: mocks.userId !== "labels-account", can: (key: string) => mocks.userId !== "labels-account" || key === "view_labels" }) }));
 vi.mock("@/lib/labelProducts", async () => ({ ...(await vi.importActual<typeof import("@/lib/labelProducts")>("@/lib/labelProducts")), loadLabelCategories: mocks.loadCategories, addLabelCategory: mocks.addCategory, loadLabelProducts: mocks.loadProducts, saveLabelProduct: mocks.saveProduct, deleteLabelProduct: mocks.deleteProduct }));
 vi.mock("@/lib/qzPrinting", () => ({ connectQz: mocks.connect, disconnectQz: vi.fn(), isQzConnected: () => mocks.connected, printQzLabel: mocks.print, isAndroidDevice: () => mocks.android, qzConnectionError: (error: unknown) => String(error), QZ_PC_HOST: "192.168.110.22", QZ_SECURE_PORT: 8181 }));
 vi.mock("@/lib/kioskPin", () => ({ checkKioskPin: mocks.checkCode }));
@@ -35,6 +35,27 @@ function choose(label: string, option: string) {
   fireEvent.click(screen.getByRole("option", { name: option }));
 }
 describe("Formulaire étiquettes", () => {
+  it("permet au compte Étiquettes de dater les trois produits sans toucher leurs photos ni les paramètres", async () => {
+    mocks.userId = "labels-account";
+    const names = ["Cake citron", "Cake marbré", "Pain de Savoie"];
+    const base = { pdv_id: "pdv-test", category: "MISE EN PLACE", production_date: "2026-12-17", dlc: "2026-12-24", lot: "M17", ingredients: "", allergens: "", custom_lines: "", shelf_life_days: 7 };
+    mocks.loadProducts.mockResolvedValue([...names.map((name, index) => ({ ...base, id: `date-${index}`, name })), { ...base, id: "miel", name: "Miel" }]);
+    render(<LabelPrintDialog embedded open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />);
+    for (const [index, name] of names.entries()) {
+      fireEvent.change(await screen.findByLabelText(`Date de production — ${name}`), { target: { value: `2026-12-${18 + index}` } });
+      fireEvent.change(screen.getByLabelText(`Nombre d’étiquettes — ${name}`), { target: { value: "1" } });
+    }
+    expect(screen.queryByLabelText("Date de production — Miel")).toBeNull();
+    choose("Collaborateur du PDV", "ElMahdi Khadri");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Imprimer la sélection (3)" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Imprimer la sélection (3)" }));
+    await waitFor(() => expect(mocks.print).toHaveBeenCalledTimes(3));
+    for (const [index, name] of names.entries()) expect(mocks.print.mock.calls.find(call => call[1].nom === name)?.[1]).toMatchObject({ production: `2026-12-${18 + index}`, dlc: `2026-12-${25 + index}` });
+    expect(mocks.saveProduct).not.toHaveBeenCalled();
+    expect(mocks.saveLayout).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText("Code des paramètres")).toBeNull();
+    mocks.loadProducts.mockResolvedValue([]);
+  });
   it.each(["Cake marbré", "Cake citron", "Pain de Savoie"])("choisit la production de %s sans ouvrir ni enregistrer les paramètres", async (name) => {
     const base = { pdv_id: "pdv-test", category: "MISE EN PLACE", production_date: "2026-12-17", dlc: "2026-12-24", lot: "M17", ingredients: "", allergens: "", custom_lines: "", shelf_life_days: 7 };
     mocks.loadProducts.mockResolvedValue([{ ...base, id: "dated", name }, { ...base, id: "other", name: "Miel" }]);
@@ -43,7 +64,8 @@ describe("Formulaire étiquettes", () => {
     fireEvent.change(screen.getByLabelText(`Date de production — ${name}`), { target: { value: "2026-12-18" } });
     fireEvent.change(screen.getByLabelText(`Nombre d’étiquettes — ${name}`), { target: { value: "1" } });
     await pick("Miel");
-    expect(screen.queryByLabelText(/Date de production —/)).toBeNull();
+    expect(screen.getByLabelText(`Date de production — ${name}`)).toHaveValue("2026-12-18");
+    expect(screen.queryByLabelText("Date de production — Miel")).toBeNull();
     fireEvent.change(screen.getByLabelText("Nombre d’étiquettes — Miel"), { target: { value: "1" } });
     await pick(name);
     expect(screen.getByLabelText(`Date de production — ${name}`)).toHaveValue("2026-12-18");
