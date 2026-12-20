@@ -96,7 +96,7 @@ const Index = () => {
     { id: "hebdo" as Tab, label: "Suivi hebdomadaire", icon: CalendarDays, perm: "view_weekly" },
     { id: "temperatures" as Tab, label: "Températures frigos", icon: Thermometer, perm: "view_temperatures" },
     { id: "recettes" as Tab, label: "Recettes des produits finis", icon: ChefHat, perm: "view_recipes" },
-    { id: "etiquettes" as Tab, label: "Étiquettes", icon: Printer, perm: "view_recipes" },
+    { id: "etiquettes" as Tab, label: "Étiquettes", icon: Printer, perm: "view_labels" },
     { id: "nettoyage" as Tab, label: "Nettoyage", icon: Sparkles, perm: "view_cleaning" },
     { id: "ecarts" as Tab, label: "Calcul des écarts", icon: Scale, perm: "view_ecarts" },
     { id: "ecarts-matieres" as Tab, label: "Analyse des écarts matières", icon: BarChart3, perm: "view_ecarts" },
@@ -339,7 +339,7 @@ const Index = () => {
             {tab === "hebdo" && <WeeklyTracking />}
             {tab === "temperatures" && <FridgeTemperatureManager />}
             {tab === "recettes" && can("view_recipes") && <RecipeManager />}
-            {tab === "etiquettes" && can("view_recipes") && <RecipeManager labelsOnly />}
+            {tab === "etiquettes" && can("view_labels") && <RecipeManager labelsOnly />}
             {tab === "ecarts-matieres" && <MaterialVarianceModule />}
             {tab === "nettoyage" && <CleaningManager />}
             {tab === "ecarts" && <EcartHub glace={<EcartModule />} />}

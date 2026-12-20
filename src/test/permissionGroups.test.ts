@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import { ALL_PERMISSIONS, PERMISSION_GROUPS } from "@/contexts/AuthContext";
 
 describe("permissions des ajouts récents", () => {
+  it("propose un droit Étiquettes indépendant des recettes dans les permissions", () => {
+    expect(PERMISSION_GROUPS.find(group => group.title === "Étiquettes")?.keys).toEqual(["view_labels"]);
+    expect(ALL_PERMISSIONS.find(permission => permission.key === "view_labels")?.label).toBe("Voir / imprimer les étiquettes");
+    expect(PERMISSION_GROUPS.find(group => group.title === "Recettes & produits finis")?.keys).not.toContain("view_labels");
+  });
   it("retire les permissions Inventaire proposées sans retirer les droits Recettes et Stock restant", () => {
     const keys = ALL_PERMISSIONS.map(permission => permission.key) as string[];
     expect(keys).not.toContain("view_inventory");

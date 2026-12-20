@@ -9,6 +9,17 @@ const state = (patch: Partial<PermissionState> = {}): PermissionState => ({
 });
 
 describe("permissions effectives", () => {
+  it("autorise Étiquettes sans donner accès aux recettes et ne l'hérite pas des recettes", () => {
+    const labels = state({ permissions: new Set(), pdvPermissions: new Set(["view_labels"]) });
+    expect(hasEffectivePermission(labels, "view_labels")).toBe(true);
+    expect(hasEffectivePermission(labels, "view_recipes")).toBe(false);
+    expect(hasEffectivePermission(state(), "view_labels")).toBe(false);
+  });
+  it("respecte un refus individuel Étiquettes et attend les droits du PDV", () => {
+    const labels = state({ permissions: new Set(), pdvPermissions: new Set(["view_labels"]), individualDenied: new Set(["view_labels"]) });
+    expect(hasEffectivePermission(labels, "view_labels")).toBe(false);
+    expect(hasEffectivePermission(state({ permissions: new Set(["view_labels"]), pdvPermissions: null }), "view_labels")).toBe(false);
+  });
   it("ne déverrouille pas Stock restant avec le droit Stock initial", () => {
     expect(hasEffectivePermission(state(), "edit_stock")).toBe(true);
     expect(hasEffectivePermission(state({ pdvPermissions: new Set() }), "edit_remaining_stock")).toBe(false);
