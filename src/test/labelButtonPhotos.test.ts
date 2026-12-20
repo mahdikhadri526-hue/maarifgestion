@@ -14,7 +14,7 @@ describe("Photos des boutons d’étiquettes", () => {
     expect(photo).not.toBeNull();
     expect(labelButtonPhoto({ name: corrige })).toBe(photo);
   });
-  it.each(["Smarties", "Noix topping", "Amande topping", "Amandes topping", "Poudre de cacao", "Poudre cacao"])("ajoute une illustration remplaçable pour %s dans toutes les catégories", name => {
+  it.each(["Smarties", "Noix topping", "Amande topping", "Amandes topping", "Poudre de cacao", "Poudre cacao", "Tranche Sorbet", "TRC sorbet"])("ajoute une illustration remplaçable pour %s dans toutes les catégories", name => {
     expect(labelButtonPhoto({ name, photo: null })).toMatch(/\.jpg$/);
     expect(labelButtonPhoto({ name, photo: "photo-personnelle" })).toBe("photo-personnelle");
     expect(labelButtonPhoto({ name, photo: "" })).toBe("");

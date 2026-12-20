@@ -34,6 +34,7 @@ import smarties from "@/assets/label-products/smarties.asset.json";
 import noixTopping from "@/assets/label-products/noix-topping.asset.json";
 import amandeTopping from "@/assets/label-products/amande-topping.asset.json";
 import poudreCacao from "@/assets/label-products/poudre-cacao.asset.json";
+import trancheSorbet from "@/assets/label-products/tranche-sorbet-personnel.asset.json";
 
 const normalize = (name: string) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’]/g, "'").trim().toUpperCase();
 const photos: Record<string, string> = {
@@ -81,6 +82,8 @@ const photos: Record<string, string> = {
   "AMANDES TOPPING": amandeTopping.url,
   "POUDRE DE CACAO": poudreCacao.url,
   "POUDRE CACAO": poudreCacao.url,
+  "TRANCHE SORBET": trancheSorbet.url,
+  "TRC SORBET": trancheSorbet.url,
 };
 
 /** Personal photos win; an empty string explicitly hides the illustrative photo. */
