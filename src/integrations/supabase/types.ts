@@ -160,6 +160,33 @@ export type Database = {
           },
         ]
       }
+      autocontrol_shelf_life_settings: {
+        Row: {
+          control_key: string
+          pdv_id: string
+          shelf_life_days: number
+        }
+        ComputedFields: never
+        Insert: {
+          control_key: string
+          pdv_id: string
+          shelf_life_days: number
+        }
+        Update: {
+          control_key?: string
+          pdv_id?: string
+          shelf_life_days?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "autocontrol_shelf_life_settings_pdv_id_fkey"
+            columns: ["pdv_id"]
+            isOneToOne: false
+            referencedRelation: "pdvs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       autocontrols: {
         Row: {
           article: string

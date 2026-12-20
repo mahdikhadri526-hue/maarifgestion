@@ -1,4 +1,6 @@
 import { supabase } from "@/lib/db";
+import { requireCurrentPdvId } from "@/lib/pdvStore";
+import { loadAutocontrolShelfLife, autocontrolShelfLife, autocontrolDlc } from "@/lib/autocontrolShelfLife";
 
 export type FicheType =
   | "Oranges/Bigarreaux confits"
@@ -35,6 +37,7 @@ export interface PanacheMatiere {
 }
 
 export interface CtgExtraData {
+  shelfLifeDays?: number;
   ingredients?: IngredientLine[];
   matieresPremieres?: PanacheMatiere[];
   perteKg?: string | null;
@@ -104,6 +107,9 @@ export async function getAutocontrols(): Promise<AutocontrolEntry[]> {
 }
 
 export async function addAutocontrol(entry: Omit<AutocontrolEntry, "id" | "createdAt">) {
+  const settings = await loadAutocontrolShelfLife(requireCurrentPdvId());
+  const days = autocontrolShelfLife(entry.ficheType, entry.article, settings);
+  const calculatedDlc = autocontrolDlc(entry.controlDate, days);
   const { error } = await supabase.from("autocontrols").insert({
     fiche_type: entry.ficheType,
     control_date: entry.controlDate,
@@ -111,10 +117,10 @@ export async function addAutocontrol(entry: Omit<AutocontrolEntry, "id" | "creat
     article: entry.article,
     lot_number: entry.lotNumber,
     quantity: entry.quantity,
-    dlc: entry.dlc,
+    dlc: calculatedDlc || entry.dlc,
     visa_manager: entry.visaManager,
     notes: entry.notes,
-    extra_data: entry.extraData as any,
+    extra_data: (days == null ? entry.extraData : { ...entry.extraData, shelfLifeDays: days }) as any,
   });
   if (error) throw error;
 }

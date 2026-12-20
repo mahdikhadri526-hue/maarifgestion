@@ -63,6 +63,9 @@ import { printElement, printStructuredPdf, downloadStructuredPdf, type PdfTableS
 import { PateAutocontrolForm, isPateFiche } from "@/components/PateAutocontrolForm";
 import { PATE_MANAGER_CONTROLS, validatePateManager } from "@/lib/pateValidation";
 import { getCtgProductionLot } from "@/lib/ctgProductionLot";
+import { useQuery } from "@tanstack/react-query";
+import { autocontrolDlc, autocontrolShelfLife, loadAutocontrolShelfLife } from "@/lib/autocontrolShelfLife";
+import { AutocontrolShelfLifeSettings } from "@/components/AutocontrolShelfLifeSettings";
 
 const CLAIMS_FICHE = "Réclamations & Retours";
 
@@ -441,26 +444,6 @@ function getDayName(iso: string): string {
   return DAY_NAMES_FR[parseISODateLocal(iso).getDay()];
 }
 
-function addDaysISO(iso: string, days: number): string {
-  if (!iso) return "";
-  const d = parseISODateLocal(iso);
-  d.setDate(d.getDate() + days);
-  return fmtISO(d);
-}
-
-// Calcul automatique de la DLC en fonction de la fiche + article + date de contrôle.
-// Panaché : +90 j — CTG : +20 j — Orange confit : +20 j — Bigarreaux confits : +51 j.
-function computeAutoDlc(ficheType: FicheType, article: string, controlDate: string): string {
-  if (!controlDate) return "";
-  if (ficheType === "Panaché") return addDaysISO(controlDate, 90);
-  if (ficheType === "Cornet/Tulipe/Gaufrette") return addDaysISO(controlDate, 20);
-  if (ficheType === "Oranges/Bigarreaux confits") {
-    if (article === "Orange confit") return addDaysISO(controlDate, 20);
-    if (article === "Bigarreaux confits") return addDaysISO(controlDate, 51);
-  }
-  return "";
-}
-
 async function syncTarteMovementEntry(
   autocontrolArticle: string,
   quantity: number,
@@ -509,7 +492,9 @@ export function AutocontrolManager() {
   const [submitting, setSubmitting] = useState(false);
   const [showClaims, setShowClaims] = useState<false | string>(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
-  const { can, user, hasAdminRole: isAdmin } = useAuth();
+  const { can, user, pdvId, hasAdminRole: isAdmin } = useAuth();
+  const shelfLifeQuery = useQuery({ queryKey: ["autocontrol-shelf-life", pdvId], queryFn: () => loadAutocontrolShelfLife(pdvId!), enabled: !!pdvId });
+  const shelfLifeDays = autocontrolShelfLife(form.ficheType, form.article, shelfLifeQuery.data);
   const operatorOptions = useOperators();
   const managerOptions = useManagers();
   const [ctgProducts, setCtgProducts] = useState<Record<CtgProductKey, CtgProductRow>>(initialCtgProducts());
@@ -732,7 +717,7 @@ export function AutocontrolManager() {
       a.localeCompare(b, "fr"),
     );
   }, [isPerte, perteType]);
-  const isAutoDlc = isPanache || (form.ficheType === "Oranges/Bigarreaux confits" && isConfit);
+  const isAutoDlc = shelfLifeDays != null;
 
   const refresh = useCallback(async () => {
     try {
@@ -919,17 +904,17 @@ export function AutocontrolManager() {
 
   // Auto-remplissage de la DLC pour la fiche principale (Panaché, Oranges/Bigarreaux confits)
   useEffect(() => {
-    const auto = computeAutoDlc(form.ficheType, form.article, form.controlDate);
+    const auto = autocontrolDlc(form.controlDate, shelfLifeDays);
     if (!auto) return;
     if (form.ficheType === "Cornet/Tulipe/Gaufrette") return; // géré par produit
     setForm((f) => (f.dlc === auto ? f : { ...f, dlc: auto }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form.ficheType, form.article, form.controlDate]);
+  }, [form.ficheType, form.article, form.controlDate, shelfLifeDays]);
 
   // Auto-remplissage de la DLC des produits CTG (Cornet/Tulipe/Gaufrette : +20 j)
   useEffect(() => {
     if (form.ficheType !== "Cornet/Tulipe/Gaufrette") return;
-    const auto = addDaysISO(form.controlDate, 20);
+    const auto = autocontrolDlc(form.controlDate, shelfLifeDays);
     if (!auto) return;
     setCtgProducts((s) => {
       let changed = false;
@@ -943,10 +928,14 @@ export function AutocontrolManager() {
       return changed ? next : s;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form.ficheType, form.controlDate]);
+  }, [form.ficheType, form.controlDate, shelfLifeDays]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (shelfLifeQuery.isPending || shelfLifeQuery.isError) {
+      toast.error("Attendez le chargement des durées de conservation ou réessayez");
+      return;
+    }
 
     const errors: string[] = [];
       // Pour Panaché on relâche l'exigence article (remplacé par matières premières)
@@ -1206,8 +1195,13 @@ export function AutocontrolManager() {
           <ClipboardCheck className="h-5 w-5 text-primary" />
           <h2 className="text-lg font-semibold">Nouvelle fiche d'autocontrôle</h2>
         </div>
+        {!showClaims && pdvId && (shelfLifeQuery.isError
+          ? <p role="alert" className="mb-3 text-sm text-destructive">Impossible de charger les durées de conservation. <Button variant="outline" onClick={() => shelfLifeQuery.refetch()}>Réessayer</Button></p>
+          : shelfLifeQuery.isPending
+            ? <p className="mb-3 text-sm text-muted-foreground">Chargement des durées de conservation…</p>
+            : <AutocontrolShelfLifeSettings key={pdvId} pdvId={pdvId} settings={shelfLifeQuery.data ?? {}} canEdit={can("edit_autocontrol")} />)}
         <div className="mb-3">
-          <label className="text-xs font-medium text-muted-foreground">Type de fiche *</label>
+          <label htmlFor="autocontrol-type" className="text-xs font-medium text-muted-foreground">Type de fiche *</label>
           <Select
             value={showClaims ? (showClaims as string) : form.ficheType}
             onValueChange={(v) => {
@@ -1220,6 +1214,7 @@ export function AutocontrolManager() {
               setForm((f) => ({
                 ...f,
                 ficheType: newType,
+                dlc: "",
                 article: DEFAULT_ARTICLE_BY_FICHE[newType] ?? f.article,
                 extraData:
                   newType === "Cornet/Tulipe/Gaufrette"
@@ -1232,7 +1227,7 @@ export function AutocontrolManager() {
               }));
             }}
           >
-            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectTrigger id="autocontrol-type"><SelectValue /></SelectTrigger>
             <SelectContent>
               {FICHE_TYPES.map((t) => (
                 <SelectItem key={t} value={t}>{t}</SelectItem>
@@ -1244,14 +1239,15 @@ export function AutocontrolManager() {
           </Select>
         </div>
         {!showClaims && isPateFiche(form.ficheType) && (
-          <PateAutocontrolForm ficheType={form.ficheType} operatorOptions={operatorOptions} onSaved={refresh} />
+          <PateAutocontrolForm ficheType={form.ficheType} operatorOptions={operatorOptions} onSaved={refresh} shelfLifeDays={shelfLifeDays} />
         )}
         {!showClaims && !isPateFiche(form.ficheType) && (
         <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 
           <div>
-            <label className="text-xs font-medium text-muted-foreground">Date *</label>
+            <label htmlFor="autocontrol-date" className="text-xs font-medium text-muted-foreground">Date *</label>
             <Input
+              id="autocontrol-date"
               type="date"
               value={form.controlDate}
               onChange={(e) => setForm((f) => ({ ...f, controlDate: e.target.value }))}
@@ -1587,10 +1583,11 @@ export function AutocontrolManager() {
             />
           </div>
           )}
-          {!isDecoration && !isCtg && !isPerte && (
+          {!isCtg && !isPerte && (!isDecoration || isAutoDlc) && (
             <div>
-              <label className="text-xs font-medium text-muted-foreground">DLC</label>
+              <label htmlFor="autocontrol-dlc" className="text-xs font-medium text-muted-foreground">DLC</label>
               <Input
+                id="autocontrol-dlc"
                 type="date"
                 value={form.dlc}
                 readOnly={isAutoDlc}

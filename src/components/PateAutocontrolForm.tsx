@@ -9,6 +9,7 @@ import { fetchLotChoicesForProduct } from "@/lib/lotSuggestions";
 import { addAutocontrol, type FicheType, type ConformityStatus } from "@/lib/autocontrolData";
 import { formatDateFR } from "@/lib/utils";
 import { PATE_MANAGER_CONTROLS as CONTROLS, validatePateIngredients, validatePateManager } from "@/lib/pateValidation";
+import { autocontrolDlc } from "@/lib/autocontrolShelfLife";
 
 export const PATE_FICHES: Record<string, { article: string; ingredients: string[] }> = {
   "Pâte à crêpe": {
@@ -47,10 +48,12 @@ export function PateAutocontrolForm({
   ficheType,
   operatorOptions,
   onSaved,
+  shelfLifeDays = null,
 }: {
   ficheType: FicheType;
   operatorOptions: string[];
   onSaved: () => void;
+  shelfLifeDays?: number | null;
 }) {
   const def = PATE_FICHES[ficheType];
   const [date, setDate] = useState(today());
@@ -92,6 +95,10 @@ export function PateAutocontrolForm({
     autoFillLots();
   }, [ficheType]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    setDlc(autocontrolDlc(date, shelfLifeDays));
+  }, [date, shelfLifeDays, ficheType]);
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const errors: string[] = [];
@@ -132,7 +139,7 @@ export function PateAutocontrolForm({
       setIngs(def.ingredients.map((name) => ({ name, quantity: "", lot: "" })));
       setQty("");
       setLot(todayFr());
-    setDlc("");
+      setDlc(autocontrolDlc(date, shelfLifeDays));
       setControls({});
       setVisa("");
       setNotes("");
@@ -149,8 +156,8 @@ export function PateAutocontrolForm({
     <form onSubmit={submit} className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
-          <label className="text-xs font-medium text-muted-foreground">Date *</label>
-          <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <label htmlFor="pate-date" className="text-xs font-medium text-muted-foreground">Date *</label>
+          <Input id="pate-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </div>
         <div>
           <label className="text-xs font-medium text-muted-foreground">Agent de production *</label>
@@ -238,7 +245,7 @@ export function PateAutocontrolForm({
         </div>
         <div>
           <label htmlFor="pate-dlc" className="text-xs font-medium text-muted-foreground">DLC *</label>
-          <Input id="pate-dlc" type="date" value={dlc} onChange={(e) => setDlc(e.target.value)} />
+          <Input id="pate-dlc" type="date" value={dlc} readOnly={shelfLifeDays != null} onChange={(e) => setDlc(e.target.value)} />
         </div>
       </div>
 

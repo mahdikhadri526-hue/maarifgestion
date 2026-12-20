@@ -610,6 +610,20 @@
       "when": 1797422412031,
       "tag": "0086_keep_tarte_label_settings_independent",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1797749888065,
+      "tag": "0087_autocontrol_shelf_life_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1797749971179,
+      "tag": "0088_optimize_autocontrol_shelf_life_policies",
+      "breakpoints": true
     }
   ]
 }
