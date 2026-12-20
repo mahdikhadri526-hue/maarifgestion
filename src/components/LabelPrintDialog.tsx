@@ -35,6 +35,7 @@ type Props = {
   stockMap: Map<string, { name: string; category: string }>;
 };
 const emptyFields = (): LabelFields => ({ nom: "", production: format(new Date(), "yyyy-MM-dd"), dlc: "", lot: "", ingredients: "", allergenes: "", lignes: "" });
+const canChooseProductionDate = (name: string) => ["cake marbre", "cake citron", "pain de savoie"].includes(name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase().replace(/\s+/g, " "));
 
 export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockMap, embedded = false }: Props) {
   const { pdvId, user, hasAdminRole, can } = useAuth();
@@ -64,6 +65,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   const [entries, setEntries] = useState<AutocontrolEntry[]>([]);
   const [entryId, setEntryId] = useState("none");
   const [quantities, setQuantities] = useState<Record<string, string>>({});
+  const [productionDates, setProductionDates] = useState<Record<string, string>>({});
   const [printers, setPrinters] = useState<string[]>([]);
   const [printer, setPrinter] = useState("");
   const [connected, setConnected] = useState(isQzConnected);
@@ -97,6 +99,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
 
   useEffect(() => {
     generation.current += 1;
+    setProductionDates({});
     setShowSettings(false); setSettingsUnlocked(false); setAskSettingsCode(false); setSettingsCode(""); setSettingsCodeError("");
     setProductId(""); setProductDirty(false); setFields(emptyFields()); setEntries([]); setEntryId("none"); setQuantities({}); setLoadError(""); setLoading(false); setConfirmDelete(false); setCollaborator(""); setPrepTime(format(new Date(), "HH:mm")); setCategoryFilter("all"); setProductCategory("Tartes"); setNewCategoryName(""); setShelfLife(""); setPhoto(null);
     if (!open) return;
@@ -159,7 +162,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
     const current = ++generation.current;
     const saved = savedProducts.find(row => `label:${row.id}` === id);
     if (saved) {
-      setProductId(id); setProductDirty(false); setProductCategory(saved.category || "Tartes"); setShelfLife(saved.shelf_life_days == null ? "" : String(saved.shelf_life_days)); setPhoto(saved.photo ?? null); setFields(labelProductFieldsForPreparation(saved, format(new Date(), "yyyy-MM-dd"))); setEntryId("none"); setEntries([]); setLoadError(""); setLoading(false);
+      setProductId(id); setProductDirty(false); setProductCategory(saved.category || "Tartes"); setShelfLife(saved.shelf_life_days == null ? "" : String(saved.shelf_life_days)); setPhoto(saved.photo ?? null); setFields(labelProductFieldsForPreparation(saved, productionDates[saved.id] ?? format(new Date(), "yyyy-MM-dd"))); setEntryId("none"); setEntries([]); setLoadError(""); setLoading(false);
       return;
     }
     const product = products.find(row => row.id === id);
@@ -268,7 +271,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   const printItems = savedProducts.filter(product => Number(quantities[product.id] ?? "0") > 0).map(product => {
     const active = productId === `label:${product.id}`;
     const category = active ? productCategory : (product.category || "Tartes");
-    const base = active ? printableFields : labelProductFieldsForPreparation(product, preparationDate);
+    const base = active ? printableFields : labelProductFieldsForPreparation(product, productionDates[product.id] ?? preparationDate);
     const traced = active || !collaborator ? base : { ...base, tracabilite: labelTraceCode(collaborator) };
     const itemFields = active || !isMiseEnPlaceCategory(category) ? traced : { ...traced, preparation: true, collaborateur: collaborator, heure: prepTime };
     return { product, category, active, fields: itemFields, quantity: Number(quantities[product.id] ?? "0") };
@@ -332,6 +335,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   }
 
   const update = (key: keyof LabelFields, value: string) => {
+    if (key === "production" && activeSavedProduct && canChooseProductionDate(activeSavedProduct.name)) setProductionDates(previous => ({ ...previous, [activeSavedProduct.id]: value }));
     setProductDirty(true);
     setFields(previous => {
       const next = { ...previous, [key]: value };
@@ -378,6 +382,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
       {loadError && <p role="alert" className="text-sm text-destructive">{loadError}</p>}
       {catalogError && <p role="alert" className="text-sm text-destructive">{catalogError}</p>}
       {!layoutReady && open && <p role="status" className="text-sm text-muted-foreground">{layoutError ? `Réglages non chargés : ${layoutError}. Fermez puis rouvrez les étiquettes pour réessayer.` : "Chargement des réglages d’impression…"}</p>}
+      {activeSavedProduct && canChooseProductionDate(activeSavedProduct.name) && <div className="space-y-1 rounded-md border p-3"><Label htmlFor="label-print-production">Date de production — {activeSavedProduct.name}</Label><Input id="label-print-production" type="date" value={fields.production} onChange={event => update("production", event.target.value)} disabled={busy || loading} /><p className="text-xs text-muted-foreground">Date pour cette impression. La DLC suit la durée de conservation existante ; les paramètres restent inchangés.</p></div>}
       {!showSettings && productId && layoutReady && <LabelPreview layout={layout} fields={printableFields} template={htmlTemplate} />}
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" aria-expanded={showSettings} onClick={toggleSettings}>{settingsUnlocked ? <Settings className="h-4 w-4 mr-2" /> : <Lock className="h-4 w-4 mr-2" />}{showSettings ? "Masquer les paramètres" : "Paramètres"}</Button>

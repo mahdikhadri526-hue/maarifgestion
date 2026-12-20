@@ -35,6 +35,30 @@ function choose(label: string, option: string) {
   fireEvent.click(screen.getByRole("option", { name: option }));
 }
 describe("Formulaire étiquettes", () => {
+  it.each(["Cake marbré", "Cake citron", "Pain de Savoie"])("choisit la production de %s sans ouvrir ni enregistrer les paramètres", async (name) => {
+    const base = { pdv_id: "pdv-test", category: "MISE EN PLACE", production_date: "2026-12-17", dlc: "2026-12-24", lot: "M17", ingredients: "", allergens: "", custom_lines: "", shelf_life_days: 7 };
+    mocks.loadProducts.mockResolvedValue([{ ...base, id: "dated", name }, { ...base, id: "other", name: "Miel" }]);
+    render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />);
+    await pick(name);
+    fireEvent.change(screen.getByLabelText(`Date de production — ${name}`), { target: { value: "2026-12-18" } });
+    fireEvent.change(screen.getByLabelText(`Nombre d’étiquettes — ${name}`), { target: { value: "1" } });
+    await pick("Miel");
+    expect(screen.queryByLabelText(/Date de production —/)).toBeNull();
+    fireEvent.change(screen.getByLabelText("Nombre d’étiquettes — Miel"), { target: { value: "1" } });
+    await pick(name);
+    expect(screen.getByLabelText(`Date de production — ${name}`)).toHaveValue("2026-12-18");
+    await pick("Miel");
+    choose("Collaborateur du PDV", "ElMahdi Khadri");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Imprimer la sélection (2)" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Imprimer la sélection (2)" }));
+    await waitFor(() => expect(mocks.print).toHaveBeenCalledTimes(2));
+    expect(mocks.print.mock.calls.find(call => call[1].nom === name)?.[1]).toMatchObject({ production: "2026-12-18", dlc: "2026-12-25" });
+    expect(mocks.print.mock.calls.find(call => call[1].nom === "Miel")?.[1]).toMatchObject({ production: format(new Date(), "yyyy-MM-dd"), dlc: dlcFromShelfLife(format(new Date(), "yyyy-MM-dd"), 7) });
+    expect(mocks.saveProduct).not.toHaveBeenCalled();
+    expect(mocks.saveLayout).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText("Code des paramètres")).toBeNull();
+    mocks.loadProducts.mockResolvedValue([]);
+  });
   it("attend les réglages du produit après reconnexion et ne réutilise pas la mise en page précédente", async () => {
     const row = { id: "reconnect-tarte", pdv_id: "pdv-test", category: "Tartes", name: "Tarte reconnexion", production_date: "2026-12-01", dlc: "2026-12-03", lot: "T01", ingredients: "", allergens: "", custom_lines: "" };
     mocks.loadProducts.mockResolvedValue([row]);
