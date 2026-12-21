@@ -21,7 +21,7 @@ beforeAll(() => {
   HTMLElement.prototype.setPointerCapture = vi.fn();
   HTMLElement.prototype.releasePointerCapture = vi.fn();
 });
-afterEach(() => { cleanup(); vi.clearAllMocks(); mocks.android = false; mocks.connected = true; mocks.userId = "user-test"; });
+afterEach(() => { cleanup(); vi.clearAllMocks(); mocks.android = false; mocks.connected = true; mocks.userId = "user-test"; mocks.loadCategories.mockResolvedValue([{ id: "cat1", pdv_id: "pdv-test", name: "Tartes" }]); });
 async function openSettings() {
   fireEvent.click(screen.getByRole("button", { name: "Paramètres" }));
   fireEvent.change(screen.getByLabelText("Code des paramètres"), { target: { value: "4321" } });
@@ -39,6 +39,7 @@ describe("Formulaire étiquettes", () => {
     mocks.userId = "labels-account";
     const names = ["Cake citron", "Cake marbré", "Pain de Savoie"];
     const base = { pdv_id: "pdv-test", category: "MISE EN PLACE", production_date: "2026-12-17", dlc: "2026-12-24", lot: "M17", ingredients: "", allergens: "", custom_lines: "", shelf_life_days: 7 };
+    mocks.loadCategories.mockResolvedValue([{ id: "mep", pdv_id: "pdv-test", name: "MISE EN PLACE" }]);
     mocks.loadProducts.mockResolvedValue([...names.map((name, index) => ({ ...base, id: `date-${index}`, name })), { ...base, id: "miel", name: "Miel" }]);
     render(<LabelPrintDialog embedded open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />);
     for (const [index, name] of names.entries()) {
@@ -58,6 +59,7 @@ describe("Formulaire étiquettes", () => {
   });
   it.each(["Cake marbré", "Cake citron", "Pain de Savoie"])("choisit la production de %s sans ouvrir ni enregistrer les paramètres", async (name) => {
     const base = { pdv_id: "pdv-test", category: "MISE EN PLACE", production_date: "2026-12-17", dlc: "2026-12-24", lot: "M17", ingredients: "", allergens: "", custom_lines: "", shelf_life_days: 7 };
+    mocks.loadCategories.mockResolvedValue([{ id: "mep", pdv_id: "pdv-test", name: "MISE EN PLACE" }]);
     mocks.loadProducts.mockResolvedValue([{ ...base, id: "dated", name }, { ...base, id: "other", name: "Miel" }]);
     render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />);
     await pick(name);
@@ -211,6 +213,7 @@ describe("Formulaire étiquettes", () => {
     render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />);
     await openSettings();
     await waitFor(() => expect(mocks.loadProducts).toHaveBeenCalledWith("pdv-test"));
+    fireEvent.click(within(screen.getByRole("group", { name: "Catégorie des produits" })).getByRole("button", { name: "Tartes" }));
     await pick("Tarte test");
     expect(screen.getByLabelText("Écritures libres (facultatif)").parentElement).toHaveTextContent("Chaque Tarte conserve ses propres écritures : elles ne sont pas copiées aux autres produits.");
     fireEvent.click(await screen.findByRole("button", { name: "Enregistrer pour le PDV" }));
@@ -223,6 +226,7 @@ describe("Formulaire étiquettes", () => {
     await pick("Autre tarte");
     expect(screen.getByLabelText("Écritures libres (facultatif)")).toHaveValue("Ancien texte");
     expect(screen.getByLabelText("Ingrédients (facultatif)")).toHaveValue("Pommes");
+    fireEvent.click(within(screen.getByRole("group", { name: "Catégorie des produits" })).getByRole("button", { name: "Glaces" }));
     await pick("Glace test");
     expect(screen.getByLabelText("Écritures libres (facultatif)")).toHaveValue("Texte glace");
   });
@@ -463,9 +467,12 @@ describe("Classement des produits d’étiquette", () => {
     mocks.loadCategories.mockResolvedValue([{ id: "t", pdv_id: "pdv-test", name: "Tartes" }, { id: "g", pdv_id: "pdv-test", name: "Glaces" }]);
     mocks.addCategory.mockResolvedValue({ id: "m", pdv_id: "pdv-test", name: "Macarons" });
     render(<LabelPrintDialog open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />); await openSettings();
+    const categoryGroup = screen.getByRole("group", { name: "Catégorie des produits" });
+    expect(within(categoryGroup).queryByRole("button", { name: "Toutes" })).toBeNull();
+    expect(within(categoryGroup).getByRole("button", { name: "Glaces" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(categoryGroup).getByRole("button", { name: "Tartes" }));
     await pick("Citron");
     fireEvent.change(screen.getByLabelText("Nombre d’étiquettes — Citron"), { target: { value: "1" } });
-    fireEvent.click(within(screen.getByRole("group", { name: "Catégorie des produits" })).getByRole("button", { name: "Tartes" }));
     expect(productButtons()).toEqual(["Citron"]);
     expect(screen.getByLabelText("Catégorie du produit (non imprimée)")).toHaveTextContent("Tartes");
     expect(screen.getByTitle("Aperçu de l’étiquette").getAttribute("srcdoc")).not.toContain("Tartes");
@@ -477,7 +484,7 @@ describe("Classement des produits d’étiquette", () => {
     mocks.saveProduct.mockResolvedValue({ ...base, id: "tarte", name: "Citron", category: "Macarons" });
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer ce produit d’étiquette" }));
     await waitFor(() => expect(mocks.saveProduct).toHaveBeenCalledWith("pdv-test", expect.objectContaining({ nom: "Citron" }), "tarte", "Macarons", null, null));
-    await waitFor(() => expect(within(screen.getByRole("group", { name: "Catégorie des produits" })).getByRole("button", { name: "Toutes" })).toHaveAttribute("aria-pressed", "true"));
+    await waitFor(() => expect(within(categoryGroup).getByRole("button", { name: "Macarons" })).toHaveAttribute("aria-pressed", "true"));
     fireEvent.click(within(screen.getByRole("group", { name: "Catégorie des produits" })).getByRole("button", { name: "Glaces" }));
     expect(screen.getByLabelText("Nom")).toHaveValue("");
     await pick("Vanille");
