@@ -94,6 +94,9 @@ export function RecipeManager({ labelsOnly = false }: { labelsOnly?: boolean } =
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
+  // Les rechargements en arrière-plan (retour sur la fenêtre après la demande QZ Tray) ne doivent pas
+  // retirer la table Étiquettes de l'écran, sinon la sélection et les quantités en cours sont perdues.
+  const [loadedOnce, setLoadedOnce] = useState(false);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -142,6 +145,7 @@ export function RecipeManager({ labelsOnly = false }: { labelsOnly?: boolean } =
       toast.error("Erreur de chargement", { description: e.message });
     } finally {
       setLoading(false);
+      setLoadedOnce(true);
     }
   };
 
@@ -620,7 +624,7 @@ export function RecipeManager({ labelsOnly = false }: { labelsOnly?: boolean } =
   }
 
   if (labelsOnly) {
-    return loading ? <p className="p-4 text-sm text-muted-foreground">Chargement des étiquettes…</p> : (
+    return loading && !loadedOnce ? <p className="p-4 text-sm text-muted-foreground">Chargement des étiquettes…</p> : (
       <LabelPrintDialog embedded open onOpenChange={() => undefined} products={products} recipes={recipes} stockMap={stockMap} />
     );
   }
