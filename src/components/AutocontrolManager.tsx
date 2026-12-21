@@ -140,7 +140,7 @@ const PANACHE_FLAVOR_ARTICLE: Record<string, string> = {
 };
 
 // Mapping article Décoration → article du Mouvement tarte (weekly_tracking)
-const DECORATION_TARTE_ARTICLE: Record<string, string> = {
+export const DECORATION_TARTE_ARTICLE: Record<string, string> = {
   "Tarte 10": "Tarte 10",
   "Tarte 6": "Tarte 6",
   "Tarte 12": "Tarte 8",
@@ -153,7 +153,7 @@ const DECORATION_TARTE_ARTICLE: Record<string, string> = {
   "Tranche sorbet": "Tche Sor.",
   "Bûche normale": "Bûche",
   "Bûche spéciale": "Bûche Sp.",
-  "Cassate sicilienne": "Sicilienne vanille",
+  "Cassate sicilienne": "N.F",
 };
 
 export async function fetchFifoLotForProduct(productId: string): Promise<string | null> {
@@ -162,8 +162,8 @@ export async function fetchFifoLotForProduct(productId: string): Promise<string 
   return lot ?? null;
 }
 
-async function fetchLatestGlaceLot(article: string): Promise<string | null> {
-  const fifo = await fetchFifoLotChoices(article, 1);
+async function fetchLatestGlaceLot(article: string, fallbackToReferencePdv = false): Promise<string | null> {
+  const fifo = await fetchFifoLotChoices(article, 1, { fallbackToReferencePdv });
   return fifo[0] ?? null;
 }
 async function _unusedLatestGlaceLot(article: string): Promise<string | null> {
@@ -191,8 +191,8 @@ function uniqueLots(rows: { lot_number: string | null }[] | null, limit = 3): st
   return out;
 }
 
-async function fetchRecentGlaceLots(article: string): Promise<string[]> {
-  return fetchFifoLotChoices(article, 3);
+async function fetchRecentGlaceLots(article: string, fallbackToReferencePdv = false): Promise<string[]> {
+  return fetchFifoLotChoices(article, 3, { fallbackToReferencePdv });
 }
 async function _unusedRecentGlaceLots(article: string): Promise<string[]> {
   const { data } = await supabase
@@ -831,11 +831,11 @@ export function AutocontrolManager() {
         selected.map(async ([name]) => {
           const article = DECORATION_TARTE_ARTICLE[name];
           if (!article) return;
-          const lot = await fetchLatestGlaceLot(article);
+          const lot = await fetchLatestGlaceLot(article, true);
           if (lot) updates[name] = lot;
         }),
       );
-      const demiLot = needsDemi ? await fetchLatestGlaceLot("Demis") : null;
+      const demiLot = needsDemi ? await fetchLatestGlaceLot("Demis", true) : null;
       if (cancelled || (Object.keys(updates).length === 0 && !demiLot)) return;
       setDecoProducts((s) => {
         const next = { ...s };
@@ -892,7 +892,7 @@ export function AutocontrolManager() {
     if (missing.length === 0) return;
     let cancelled = false;
     Promise.all(
-      missing.map(async (k) => [k, k.startsWith("g:") ? await fetchRecentGlaceLots(k.slice(2)) : k.startsWith("a:") ? await fetchRecentAutocontrolLots(k.slice(2)) : await fetchRecentProductLots(k.slice(2))] as const),
+      missing.map(async (k) => [k, k.startsWith("g:") ? await fetchRecentGlaceLots(k.slice(2), isDecoration) : k.startsWith("a:") ? await fetchRecentAutocontrolLots(k.slice(2)) : await fetchRecentProductLots(k.slice(2))] as const),
     ).then((pairs) => {
       if (!cancelled) setLotChoices((s) => ({ ...s, ...Object.fromEntries(pairs) }));
     });

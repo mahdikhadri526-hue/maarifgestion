@@ -3532,6 +3532,19 @@ export type Database = {
         Args: { _deadline: string; _issue_id: string }
         Returns: undefined
       }
+      get_reference_weekly_lots: {
+        Args: { _article: string }
+        Returns: {
+          day_of_week: string
+          entrees: number
+          id: string
+          lot_number: string
+          row_index: number
+          sorties: number
+          stock_initial: number
+          week_start: string
+        }[]
+      }
       has_any_role: { Args: { _user_id: string }; Returns: boolean }
       has_pdv_permission: {
         Args: { _pdv_id: string; _permission_key: string; _user_id: string }

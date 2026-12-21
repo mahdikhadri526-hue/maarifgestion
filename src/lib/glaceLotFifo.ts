@@ -159,8 +159,12 @@ export async function fetchGlaceRecentLots(limit = 3): Promise<Record<string, st
  * Lots par article, classés FIFO (plus ancien encore en stock en premier),
  * complétés par les derniers lots saisis si besoin. Toute fiche « Mouvement glaces & tartes ».
  */
-export async function fetchFifoLotChoices(article: string, limit = 3): Promise<string[]> {
-  let rows: any[];
+export async function fetchFifoLotChoices(
+  article: string,
+  limit = 3,
+  options?: { fallbackToReferencePdv?: boolean },
+): Promise<string[]> {
+  let rows: any[] = [];
   try {
     rows = await fetchAllRows<any>(() =>
       supabase
@@ -170,15 +174,26 @@ export async function fetchFifoLotChoices(article: string, limit = 3): Promise<s
         .eq("article", article),
     );
   } catch {
-    return [];
+    rows = [];
   }
+  const splitLots = (v: unknown) =>
+    (v ?? "").toString().split(/[\n;]+/).map((s) => s.trim()).filter((s) => s && s.toLowerCase() !== "null");
+  const hasAnyLot = (list: any[]) => list.some((r) => splitLots(r.lot_number).length > 0);
+  if (!hasAnyLot(rows) && options?.fallbackToReferencePdv) {
+    try {
+      rows = await fetchAllRows<any>(() =>
+        (supabase as any).rpc("get_reference_weekly_lots", { _article: article }),
+      );
+    } catch {
+      return [];
+    }
+  }
+  if (rows.length === 0) return [];
   const cmp = (a: any, b: any) =>
     `${a.week_start}`.localeCompare(`${b.week_start}`) ||
     DAYS.indexOf(a.day_of_week) - DAYS.indexOf(b.day_of_week) ||
     (a.row_index ?? 0) - (b.row_index ?? 0);
   rows.sort(cmp);
-  const splitLots = (v: unknown) =>
-    (v ?? "").toString().split(/[\n;]+/).map((s) => s.trim()).filter((s) => s && s.toLowerCase() !== "null");
 
   let batches: { lot: string; remaining: number }[] = [];
   const keys = Array.from(new Set(rows.map((r) => `${r.week_start}|${r.day_of_week}`)));
