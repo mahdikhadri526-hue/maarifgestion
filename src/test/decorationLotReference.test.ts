@@ -26,10 +26,10 @@ vi.mock("@/lib/db", () => ({
   },
 }));
 
-import { DECORATION_TARTE_ARTICLE } from "@/components/AutocontrolManager";
+import { DECORATION_TARTE_ARTICLE, isDecorationLotAllowed } from "@/components/AutocontrolManager";
 import { fetchFifoLotChoices } from "@/lib/glaceLotFifo";
 
-describe("Lots de référence Décoration (Cassate sicilienne → N.F, Maarif référence)", () => {
+describe("Lots propres au PDV en Décoration (Cassate sicilienne → N.F)", () => {
   beforeEach(() => {
     mocks.pdvRows = [];
     mocks.referenceRows = [];
@@ -40,16 +40,16 @@ describe("Lots de référence Décoration (Cassate sicilienne → N.F, Maarif r�
     expect(DECORATION_TARTE_ARTICLE["Cassate sicilienne"]).toBe("N.F");
   });
 
-  it("reprend les lots de référence de Maarif quand le PDV n'a aucune saisie dans son suivi", async () => {
+  it("ne reprend aucun lot de Maarif quand le PDV n'a aucune saisie", async () => {
     mocks.referenceRows = [
       { id: "1", week_start: "2026-10-05", day_of_week: "Lundi", row_index: 0, stock_initial: 0, entrees: 10, sorties: 0, lot_number: "200926" },
       { id: "2", week_start: "2026-10-05", day_of_week: "Mardi", row_index: 0, stock_initial: null, entrees: 5, sorties: 0, lot_number: "250926" },
     ];
 
-    const lots = await fetchFifoLotChoices("N.F", 3, { fallbackToReferencePdv: true });
+    const lots = await fetchFifoLotChoices("N.F", 3);
 
-    expect(lots).toEqual(["200926", "250926"]);
-    expect(mocks.rpcCalls).toEqual([{ fn: "get_reference_weekly_lots", args: { _article: "N.F" } }]);
+    expect(lots).toEqual([]);
+    expect(mocks.rpcCalls).toEqual([]);
   });
 
   it("conserve les lots propres au PDV lorsqu'il en possède déjà", async () => {
@@ -60,7 +60,7 @@ describe("Lots de référence Décoration (Cassate sicilienne → N.F, Maarif r�
       { id: "2", week_start: "2026-10-05", day_of_week: "Lundi", row_index: 0, stock_initial: 0, entrees: 10, sorties: 0, lot_number: "LOT-MAARIF" },
     ];
 
-    const lots = await fetchFifoLotChoices("N.F", 3, { fallbackToReferencePdv: true });
+    const lots = await fetchFifoLotChoices("N.F", 3);
 
     expect(lots).toEqual(["LOT-LOCAL"]);
     expect(mocks.rpcCalls).toEqual([]);
@@ -75,5 +75,15 @@ describe("Lots de référence Décoration (Cassate sicilienne → N.F, Maarif r�
 
     expect(lots).toEqual([]);
     expect(mocks.rpcCalls).toEqual([]);
+  });
+
+  it("bloque la validation sans lot propre au PDV", () => {
+    expect(isDecorationLotAllowed("", [])).toBe(false);
+    expect(isDecorationLotAllowed("LOT-MAARIF", [])).toBe(false);
+    expect(isDecorationLotAllowed("LOT-MAARIF", ["LOT-LOCAL"])).toBe(false);
+  });
+
+  it("autorise un lot présent dans les choix du PDV", () => {
+    expect(isDecorationLotAllowed("LOT-LOCAL", ["LOT-LOCAL"])).toBe(true);
   });
 });

@@ -162,7 +162,6 @@ export async function fetchGlaceRecentLots(limit = 3): Promise<Record<string, st
 export async function fetchFifoLotChoices(
   article: string,
   limit = 3,
-  options?: { fallbackToReferencePdv?: boolean },
 ): Promise<string[]> {
   let rows: any[] = [];
   try {
@@ -178,16 +177,6 @@ export async function fetchFifoLotChoices(
   }
   const splitLots = (v: unknown) =>
     (v ?? "").toString().split(/[\n;]+/).map((s) => s.trim()).filter((s) => s && s.toLowerCase() !== "null");
-  const hasAnyLot = (list: any[]) => list.some((r) => splitLots(r.lot_number).length > 0);
-  if (!hasAnyLot(rows) && options?.fallbackToReferencePdv) {
-    try {
-      rows = await fetchAllRows<any>(() =>
-        (supabase as any).rpc("get_reference_weekly_lots", { _article: article }),
-      );
-    } catch {
-      return [];
-    }
-  }
   if (rows.length === 0) return [];
   const cmp = (a: any, b: any) =>
     `${a.week_start}`.localeCompare(`${b.week_start}`) ||

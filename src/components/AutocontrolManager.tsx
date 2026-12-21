@@ -162,8 +162,8 @@ export async function fetchFifoLotForProduct(productId: string): Promise<string 
   return lot ?? null;
 }
 
-async function fetchLatestGlaceLot(article: string, fallbackToReferencePdv = false): Promise<string | null> {
-  const fifo = await fetchFifoLotChoices(article, 1, { fallbackToReferencePdv });
+async function fetchLatestGlaceLot(article: string): Promise<string | null> {
+  const fifo = await fetchFifoLotChoices(article, 1);
   return fifo[0] ?? null;
 }
 async function _unusedLatestGlaceLot(article: string): Promise<string | null> {
@@ -191,8 +191,12 @@ function uniqueLots(rows: { lot_number: string | null }[] | null, limit = 3): st
   return out;
 }
 
-async function fetchRecentGlaceLots(article: string, fallbackToReferencePdv = false): Promise<string[]> {
-  return fetchFifoLotChoices(article, 3, { fallbackToReferencePdv });
+async function fetchRecentGlaceLots(article: string): Promise<string[]> {
+  return fetchFifoLotChoices(article, 3);
+}
+
+export function isDecorationLotAllowed(lot: string, choices: string[]): boolean {
+  return !!lot.trim() && choices.includes(lot.trim());
 }
 async function _unusedRecentGlaceLots(article: string): Promise<string[]> {
   const { data } = await supabase
@@ -831,11 +835,11 @@ export function AutocontrolManager() {
         selected.map(async ([name]) => {
           const article = DECORATION_TARTE_ARTICLE[name];
           if (!article) return;
-          const lot = await fetchLatestGlaceLot(article, true);
+          const lot = await fetchLatestGlaceLot(article);
           if (lot) updates[name] = lot;
         }),
       );
-      const demiLot = needsDemi ? await fetchLatestGlaceLot("Demis", true) : null;
+      const demiLot = needsDemi ? await fetchLatestGlaceLot("Demis") : null;
       if (cancelled || (Object.keys(updates).length === 0 && !demiLot)) return;
       setDecoProducts((s) => {
         const next = { ...s };
@@ -892,7 +896,7 @@ export function AutocontrolManager() {
     if (missing.length === 0) return;
     let cancelled = false;
     Promise.all(
-      missing.map(async (k) => [k, k.startsWith("g:") ? await fetchRecentGlaceLots(k.slice(2), isDecoration) : k.startsWith("a:") ? await fetchRecentAutocontrolLots(k.slice(2)) : await fetchRecentProductLots(k.slice(2))] as const),
+      missing.map(async (k) => [k, k.startsWith("g:") ? await fetchRecentGlaceLots(k.slice(2)) : k.startsWith("a:") ? await fetchRecentAutocontrolLots(k.slice(2)) : await fetchRecentProductLots(k.slice(2))] as const),
     ).then((pairs) => {
       if (!cancelled) setLotChoices((s) => ({ ...s, ...Object.fromEntries(pairs) }));
     });
@@ -990,6 +994,13 @@ export function AutocontrolManager() {
         const qty = Number(row.quantity);
         if (!Number.isFinite(qty) || qty <= 0) errors.push(`${name} : quantité obligatoire`);
         if (!row.lotNumber.trim()) errors.push(`${name} : N° de lot obligatoire`);
+        else if (!isDecorationLotAllowed(row.lotNumber, lotChoices[`g:${DECORATION_TARTE_ARTICLE[name]}`] ?? [])) {
+          errors.push(`${name} : choisir un lot du suivi hebdomadaire de ce PDV`);
+        }
+        if (name === "Tarte 12" && row.lotNumberDemi?.trim() &&
+          !isDecorationLotAllowed(row.lotNumberDemi, lotChoices["g:Demis"] ?? [])) {
+          errors.push(`${name} : choisir un lot Demi de ce PDV`);
+        }
       });
     }
 
