@@ -22,9 +22,10 @@ const TechModule = lazy(() => import("@/components/tech/TechModule").then((m) =>
 const AttendanceModule = lazy(() => import("@/components/attendance/AttendanceModule").then((m) => ({ default: m.AttendanceModule })));
 const HrModule = lazy(() => import("@/components/hr/HrModule").then((m) => ({ default: m.HrModule })));
 const PlanningModule = lazy(() => import("@/components/hr/PlanningModule").then((m) => ({ default: m.PlanningModule })));
+const ClaimsReturns = lazy(() => import("@/components/ClaimsReturns").then((m) => ({ default: m.ClaimsReturns })));
 const UserManagement = lazy(() => import("@/components/auth/UserManagement").then((m) => ({ default: m.UserManagement })));
 const AnomalyCenter = lazy(() => import("@/components/anomalies/AnomalyCenter").then((m) => ({ default: m.AnomalyCenter })));
-import { LayoutDashboard, History, PlusCircle, Database, FileText, BarChart3, ClipboardList, Boxes, ClipboardCheck, CalendarDays, ArrowRight, Thermometer, ChefHat, Sparkles, Snowflake, Scale, CalendarClock, Wrench, ScanFace, Users, Printer } from "lucide-react";
+import { LayoutDashboard, History, PlusCircle, Database, FileText, BarChart3, ClipboardList, Boxes, ClipboardCheck, CalendarDays, ArrowRight, Thermometer, ChefHat, Sparkles, Snowflake, Scale, CalendarClock, Wrench, ScanFace, Users, Printer, MessageSquareWarning } from "lucide-react";
 import { PepTodayCard } from "@/components/pep/PepTodayCard";
 import { PdvHandoverCard } from "@/components/PdvHandoverCard";
 import { TechAlertsCard } from "@/components/tech/TechAlertsCard";
@@ -39,7 +40,7 @@ import { VoiceGuideManager } from "@/components/VoiceGuideManager";
 import { PageTitle } from "@/components/PageTitle";
 import { useSharedCatalogRevision } from "@/hooks/useSharedCatalogRevision";
 
-type Tab = "dashboard" | "rh" | "planning" | "stock-initial" | "mouvements" | "historique" | "produit" | "requisition" | "lots" | "autocontrole" | "stuffs-glace" | "hebdo" | "temperatures" | "recettes" | "etiquettes" | "nettoyage" | "ecarts" | "ecarts-matieres" | "pep" | "tech" | "pointage";
+type Tab = "dashboard" | "rh" | "planning" | "stock-initial" | "mouvements" | "historique" | "produit" | "requisition" | "lots" | "autocontrole" | "stuffs-glace" | "hebdo" | "temperatures" | "recettes" | "etiquettes" | "reclamations" | "nettoyage" | "ecarts" | "ecarts-matieres" | "pep" | "tech" | "pointage";
 
 const Index = () => {
   const [tab, setTab] = useState<Tab>("dashboard");
@@ -97,6 +98,7 @@ const Index = () => {
     { id: "temperatures" as Tab, label: "Températures frigos", icon: Thermometer, perm: "view_temperatures" },
     { id: "recettes" as Tab, label: "Recettes des produits finis", icon: ChefHat, perm: "view_recipes" },
     { id: "etiquettes" as Tab, label: "Étiquettes", icon: Printer, perm: "view_labels" },
+    { id: "reclamations" as Tab, label: "Réclamations & Retours", icon: MessageSquareWarning, perm: "view_claims", alt: "view_autocontrol" },
     { id: "nettoyage" as Tab, label: "Nettoyage", icon: Sparkles, perm: "view_cleaning" },
     { id: "ecarts" as Tab, label: "Calcul des écarts", icon: Scale, perm: "view_ecarts" },
     { id: "ecarts-matieres" as Tab, label: "Analyse des écarts matières", icon: BarChart3, perm: "view_ecarts" },
@@ -123,6 +125,7 @@ const Index = () => {
     temperatures: "Températures frigos",
     recettes: "Recettes des produits finis",
     etiquettes: "Étiquettes",
+    reclamations: "Réclamations & Retours",
     nettoyage: "Suivi de nettoyage quotidien",
     ecarts: "Calcul des écarts",
     "ecarts-matieres": "Analyse des écarts matières",
@@ -340,6 +343,7 @@ const Index = () => {
             {tab === "temperatures" && <FridgeTemperatureManager />}
             {tab === "recettes" && can("view_recipes") && <RecipeManager />}
             {tab === "etiquettes" && can("view_labels") && <RecipeManager labelsOnly />}
+            {tab === "reclamations" && (can("view_claims") || can("view_autocontrol")) && <ClaimsReturns />}
             {tab === "ecarts-matieres" && <MaterialVarianceModule />}
             {tab === "nettoyage" && <CleaningManager />}
             {tab === "ecarts" && <EcartHub glace={<EcartModule />} />}
