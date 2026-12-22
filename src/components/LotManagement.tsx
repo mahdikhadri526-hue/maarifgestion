@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { updateLotEntry, deleteLotEntry, LotEntry } from "@/lib/lotData";
 import { formatQuantityForProduct, getProducts, getMinStocks, isProductActive, visibleProductRows } from "@/lib/stockData";
 import { useExpiringLots, useProductLots, useProductUnitConfigs, useStockLevels } from "@/hooks/useStockData";
@@ -435,6 +436,9 @@ export function ExpiryAlerts() {
 
 export function LotManager() {
   const stockCategories = useStockCategories();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const productSearch = searchParams.get("lotProductSearch") || "";
+  const normalizeSearch = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr").trim();
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const [editingLot, setEditingLot] = useState<string | null>(null);
   const [editLotNumber, setEditLotNumber] = useState("");
@@ -442,8 +446,9 @@ export function LotManager() {
   const { can } = useAuth();
 
   const products = getProducts("alimentaire").filter(p => isProductActive(p.id) && stockCategories.matches(p.id, p.category));
+  const matchingProducts = products.filter(p => normalizeSearch(p.name).includes(normalizeSearch(productSearch)));
   const { data: allLots, loading } = useProductLots(selectedProductId);
-  const lots = allLots ? visibleProductRows(allLots) : null;
+  const lots = allLots ? visibleProductRows(allLots).filter(lot => !productSearch.trim() || matchingProducts.some(p => p.id === lot.productId)) : null;
   const { data: configs } = useProductUnitConfigs();
 
   const startEdit = (lot: LotEntry) => {
@@ -481,18 +486,33 @@ export function LotManager() {
   return (
     <div className="bg-card rounded-lg border animate-fade-in">
       <div className="p-4 border-b">
-        <label className="text-xs font-medium text-muted-foreground mb-1 block">Sélectionner un produit</label>
+        <Input
+          type="search"
+          aria-label="Rechercher un produit dans Lots et DLC"
+          placeholder="Rechercher un produit…"
+          value={productSearch}
+          onChange={(e) => setSearchParams(previous => {
+            const next = new URLSearchParams(previous);
+            if (e.target.value) next.set("lotProductSearch", e.target.value);
+            else next.delete("lotProductSearch");
+            return next;
+          }, { replace: true })}
+          className="mb-3"
+        />
+        <label htmlFor="lot-product" className="text-xs font-medium text-muted-foreground mb-1 block">Sélectionner un produit</label>
         <select
+          id="lot-product"
           value={selectedProductId || ""}
           onChange={(e) => setSelectedProductId(e.target.value || null)}
           className="w-full rounded-md border bg-background px-3 py-2 text-sm"
         >
           <option value="">-- Choisir un produit --</option>
           <option value="__all__">Tous les produits</option>
-          {products.map((p) => (
+          {matchingProducts.map((p) => (
             <option key={p.id} value={p.id}>{p.name}</option>
           ))}
         </select>
+        {matchingProducts.length === 0 && <p className="mt-2 text-sm text-muted-foreground">Aucun produit trouvé</p>}
       </div>
 
       {selectedProductId && (
