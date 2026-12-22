@@ -28,11 +28,11 @@ describe("Table séparée Réclamations & Retours", () => {
     render(<Index />);
     expect(await screen.findByText("Table réclamations et retours")).toBeVisible();
   });
-  it("reste accessible aux comptes qui la voyaient via Autocontrôle", async () => {
+  it("reste masquée avec le seul droit Autocontrôle", async () => {
     auth.permissions = ["view_autocontrol"];
     render(<Index />);
     expect(await screen.findByText("Autocontrôles")).toBeVisible();
-    expect(screen.getAllByText("Réclamations & Retours").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Réclamations & Retours")).toBeNull();
   });
   it("n’apparaît pas sans droit", () => {
     auth.permissions = ["view_movements"];

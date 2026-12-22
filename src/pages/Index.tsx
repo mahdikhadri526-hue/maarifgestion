@@ -98,7 +98,7 @@ const Index = () => {
     { id: "temperatures" as Tab, label: "Températures frigos", icon: Thermometer, perm: "view_temperatures" },
     { id: "recettes" as Tab, label: "Recettes des produits finis", icon: ChefHat, perm: "view_recipes" },
     { id: "etiquettes" as Tab, label: "Étiquettes", icon: Printer, perm: "view_labels" },
-    { id: "reclamations" as Tab, label: "Réclamations & Retours", icon: MessageSquareWarning, perm: "view_claims", alt: "view_autocontrol" },
+    { id: "reclamations" as Tab, label: "Réclamations & Retours", icon: MessageSquareWarning, perm: "view_claims" },
     { id: "nettoyage" as Tab, label: "Nettoyage", icon: Sparkles, perm: "view_cleaning" },
     { id: "ecarts" as Tab, label: "Calcul des écarts", icon: Scale, perm: "view_ecarts" },
     { id: "ecarts-matieres" as Tab, label: "Analyse des écarts matières", icon: BarChart3, perm: "view_ecarts" },
@@ -343,7 +343,7 @@ const Index = () => {
             {tab === "temperatures" && <FridgeTemperatureManager />}
             {tab === "recettes" && can("view_recipes") && <RecipeManager />}
             {tab === "etiquettes" && can("view_labels") && <RecipeManager labelsOnly />}
-            {tab === "reclamations" && (can("view_claims") || can("view_autocontrol")) && <ClaimsReturns />}
+            {tab === "reclamations" && can("view_claims") && <ClaimsReturns />}
             {tab === "ecarts-matieres" && <MaterialVarianceModule />}
             {tab === "nettoyage" && <CleaningManager />}
             {tab === "ecarts" && <EcartHub glace={<EcartModule />} />}
