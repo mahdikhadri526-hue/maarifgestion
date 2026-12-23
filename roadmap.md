@@ -185,3 +185,4 @@
 - [x] Autocontrôles : durées par type de fiche et PDV, prochaines DLC calculées sans recalcul historique ; 20 tests réussis et réglages vérifiés dans l’aperçu avec un compte temporaire et réponses simulées ; enregistrement réel sur les appareils non vérifié, non publié.
 
 - [x] Étiquettes : deuxième imprimante iDPRT (Wi-Fi) par la fenêtre d’impression de la tablette, mêmes étiquettes et mises en page, Datamax inchangée ; 39 contrôles réussis, essai réel sur tablette à faire, non publié.
+- iDPRT iE4P (58 × 40 mm, 192.168.110.95) : impression via le PC Windows — en attente du « OK » de l’utilisateur.
