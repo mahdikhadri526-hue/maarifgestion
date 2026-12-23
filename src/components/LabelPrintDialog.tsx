@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { format } from "date-fns";
 import { LabelLayoutPanel, LabelPreview } from "@/components/LabelLayoutPanel";
 import { defaultLabelLayout, loadLabelLayout, type LabelLayout } from "@/lib/labelLayout";
-import { Cable, Image as ImageIcon, Loader2, Lock, Plus, Printer, Save, Settings, Trash2, Unplug } from "lucide-react";
+import { Cable, Image as ImageIcon, Wifi, Loader2, Lock, Plus, Printer, Save, Settings, Trash2, Unplug } from "lucide-react";
 import { supabase } from "@/lib/db";
 import { fetchAllRows } from "@/lib/supabasePaginate";
 import { getAutocontrols, type AutocontrolEntry } from "@/lib/autocontrolData";
@@ -10,6 +10,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { canDisplayAdminTable } from "@/lib/adminTableVisibility";
 import { addLabelCategory, loadLabelCategories, type LabelCategory, deleteLabelProduct, loadLabelProducts, saveLabelProduct, labelProductFields, labelProductFieldsForPreparation, type LabelProduct, isMiseEnPlaceCategory, isTartesCategory, labelLayoutProductKey, dlcFromShelfLife, labelProductPhoto } from "@/lib/labelProducts";
 import { connectQz, disconnectQz, isAndroidDevice, isQzConnected, printQzLabel, qzConnectionError, QZ_PC_HOST, QZ_SECURE_PORT } from "@/lib/qzPrinting";
+import { clearAndroidLabelPrint, printLabelsWithAndroid } from "@/lib/androidLabelPrinting";
 import { declaredAllergens, defaultLabelTemplate, labelProduction, labelTraceCode, validateLabel, type LabelFields, type LabelMode } from "@/lib/labelPrinting";
 import { labelButtonPhoto } from "@/lib/labelButtonPhotos";
 import { checkKioskPin } from "@/lib/kioskPin";
@@ -104,7 +105,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
     setProductId(""); setProductDirty(false); setFields(emptyFields()); setEntries([]); setEntryId("none"); setQuantities({}); setLoadError(""); setLoading(false); setConfirmDelete(false); setCollaborator(""); setPrepTime(format(new Date(), "HH:mm")); setCategoryFilter(""); setProductCategory("Tartes"); setNewCategoryName(""); setShelfLife(""); setPhoto(null);
     if (!open) return;
     const timer = window.setInterval(() => setConnected(isQzConnected()), 1000);
-    return () => window.clearInterval(timer);
+    return () => { window.clearInterval(timer); clearAndroidLabelPrint(); };
   }, [open, pdvId, user?.id]);
 
   useEffect(() => {
@@ -308,23 +309,43 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   }
   const printError = (error: unknown) => !isQzConnected() && android ? qzConnectionError(error) : error instanceof Error ? error.message : String(error);
 
+  // Each selected product prints with its own saved layout, whichever printer receives it.
+  async function prepareItems() {
+    const loadedLayouts = new Map<string, LabelLayout>();
+    const preparedItems: { item: typeof printItems[number]; itemLayout: LabelLayout }[] = [];
+    for (const item of printItems) {
+      let itemLayout = layout;
+      if (!item.active && pdvId) {
+        const itemKey = labelLayoutProductKey(item.product, item.category);
+        const cacheKey = `${item.category}|${itemKey ?? ""}`;
+        if (!loadedLayouts.has(cacheKey)) loadedLayouts.set(cacheKey, await loadLabelLayout(pdvId, item.category, itemKey));
+        itemLayout = loadedLayouts.get(cacheKey)!;
+      }
+      preparedItems.push({ item, itemLayout });
+    }
+    return preparedItems;
+  }
+
+  // Second printer (iDPRT in Wi-Fi): same labels through the tablet's print window, without QZ Tray.
+  async function printWithTablet() {
+    if (!layoutReady || !pdvId) { toast.error("Attendez le chargement des réglages avant d’imprimer."); return; }
+    if (!hasCollaborator) { toast.error("Impression refusée", { description: collaboratorRequiredMessage }); return; }
+    setBusy(true);
+    try {
+      const preparedItems = await prepareItems();
+      const pages = printLabelsWithAndroid(preparedItems.map(({ item, itemLayout }) => ({ fields: item.fields, quantity: item.quantity, layout: itemLayout })), htmlTemplate);
+      toast.success("Fenêtre d’impression ouverte", { description: `${pages} étiquette${pages > 1 ? "s" : ""} — choisissez l’imprimante iDPRT, puis videz les quantités une fois l’impression sortie.` });
+    } catch (error) {
+      toast.error("Impression iDPRT non ouverte", { description: error instanceof Error ? error.message : String(error) });
+    } finally { setBusy(false); }
+  }
+
   async function print() {
     if (!layoutReady || !pdvId) { toast.error("Attendez le chargement des réglages avant d’imprimer."); return; }
     if (!hasCollaborator) { toast.error("Impression refusée", { description: collaboratorRequiredMessage }); return; }
     setBusy(true);
     try {
-      const loadedLayouts = new Map<string, LabelLayout>();
-      const preparedItems: { item: typeof printItems[number]; itemLayout: LabelLayout }[] = [];
-      for (const item of printItems) {
-        let itemLayout = layout;
-        if (!item.active && pdvId) {
-          const itemKey = labelLayoutProductKey(item.product, item.category);
-          const cacheKey = `${item.category}|${itemKey ?? ""}`;
-          if (!loadedLayouts.has(cacheKey)) loadedLayouts.set(cacheKey, await loadLabelLayout(pdvId, item.category, itemKey));
-          itemLayout = loadedLayouts.get(cacheKey)!;
-        }
-        preparedItems.push({ item, itemLayout });
-      }
+      const preparedItems = await prepareItems();
       const target = await ensurePrinter();
       for (const { item, itemLayout } of preparedItems) {
         await printQzLabel(target, item.fields, item.quantity, mode === "html" ? htmlTemplate : dplTemplate, mode, itemLayout);
@@ -467,6 +488,10 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
       </div>}
       {selectionError ? <p role="status" className="text-sm text-muted-foreground">{selectionError}</p> : productId && invalid && <p role="status" className="text-sm text-muted-foreground">{invalid}</p>}
       <Button onClick={print} disabled={!layoutReady || !hasCollaborator || busy || loading || !!loadError || connecting || !printItems.length || !!selectionError || !template.trim()}><Printer className="h-4 w-4 mr-2" />{busy ? "Veuillez patienter…" : printItems.length > 1 ? `Imprimer la sélection (${selectedQuantityTotal})` : "Imprimer les étiquettes"}</Button>
+      <div className="space-y-1">
+        <Button type="button" variant="outline" onClick={printWithTablet} disabled={!layoutReady || !hasCollaborator || busy || loading || !!loadError || !printItems.length || !!selectionError || !htmlTemplate.trim()}><Wifi className="h-4 w-4 mr-2" />Imprimer sur iDPRT (tablette)</Button>
+        <p className="text-xs text-muted-foreground">Deuxième imprimante en Wi-Fi : ouvre la fenêtre d’impression de la tablette, sans passer par le PC ni modifier la Datamax.</p>
+      </div>
     </>;
   return embedded ? <section aria-label="Table des étiquettes" className="mx-auto max-w-3xl rounded-lg border bg-card p-4 space-y-4">{content}</section> : <Dialog open={open} onOpenChange={busy ? undefined : onOpenChange}>
     <DialogContent aria-describedby={undefined} className="max-w-3xl max-h-[90dvh] overflow-y-auto">{content}</DialogContent>

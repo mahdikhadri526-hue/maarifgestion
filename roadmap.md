@@ -183,3 +183,5 @@
 - [x] Table Étiquettes séparée des recettes, paramètres et impressions réutilisés sans modification ; 51 tests réussis et navigation vérifiée avec compte temporaire et données simulées, aucune sauvegarde ; impression physique non vérifiée, non publié.
 
 - [x] Autocontrôles : durées par type de fiche et PDV, prochaines DLC calculées sans recalcul historique ; 20 tests réussis et réglages vérifiés dans l’aperçu avec un compte temporaire et réponses simulées ; enregistrement réel sur les appareils non vérifié, non publié.
+
+- [x] Étiquettes : deuxième imprimante iDPRT (Wi-Fi) par la fenêtre d’impression de la tablette, mêmes étiquettes et mises en page, Datamax inchangée ; 39 contrôles réussis, essai réel sur tablette à faire, non publié.

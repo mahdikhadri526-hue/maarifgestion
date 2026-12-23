@@ -248,6 +248,24 @@ describe("Formulaire étiquettes", () => {
     fireEvent.click(screen.getByRole("button", { name: "Imprimer les étiquettes" }));
     await waitFor(() => expect(mocks.print).toHaveBeenCalledWith("Datamax-O'Neil I-4208", { nom: "Crêpe", production: "2026-11-30", dlc: "2026-12-01", lot: "LOT30", ingredients: "Farine", allergenes: "Gluten", lignes: "", tracabilite: labelTraceCode("ElMahdi Khadri") }, 2, expect.any(String), "html", expect.objectContaining({ width: expect.any(Number) })));
   });
+  it("ouvre l’impression de la tablette pour l’iDPRT sans rien envoyer à la Datamax et garde les quantités", async () => {
+    const tabletPrint = vi.spyOn(window, "print").mockImplementation(() => undefined);
+    mocks.loadProducts.mockResolvedValue([{ id: "saved2", pdv_id: "pdv-test", name: "Crêpe", production_date: "2026-11-30", dlc: "2026-12-01", lot: "LOT30", ingredients: "Farine", allergens: "Gluten", custom_lines: "" }]);
+    render(<LabelPrintDialog embedded open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />);
+    fireEvent.change(await screen.findByLabelText("Nombre d’étiquettes — Crêpe"), { target: { value: "2" } });
+    expect(screen.getByRole("button", { name: "Imprimer sur iDPRT (tablette)" })).toBeDisabled();
+    choose("Collaborateur du PDV", "ElMahdi Khadri");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Imprimer sur iDPRT (tablette)" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Imprimer sur iDPRT (tablette)" }));
+    await waitFor(() => expect(tabletPrint).toHaveBeenCalledTimes(1));
+    expect(document.querySelectorAll("#android-label-print-root .lbl-frame-0")).toHaveLength(2);
+    expect(document.getElementById("android-label-print-root")).toHaveTextContent("LOT30");
+    expect(mocks.print).not.toHaveBeenCalled();
+    expect(mocks.saveProduct).not.toHaveBeenCalled();
+    expect(mocks.saveLayout).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Nombre d’étiquettes — Crêpe")).toHaveValue(2);
+    tabletPrint.mockRestore();
+  });
   it("connecte QZ Tray à l’ouverture et imprime plusieurs produits avec leur propre quantité", async () => {
     const base = { pdv_id: "pdv-test", production_date: "2026-12-13", dlc: "2026-12-15", ingredients: "", allergens: "", custom_lines: "" };
     mocks.loadProducts.mockResolvedValue([{ ...base, id: "multi-crepe", name: "Crêpe", lot: "C13" }, { ...base, id: "multi-gaufre", name: "Gaufre", lot: "G13" }]);
