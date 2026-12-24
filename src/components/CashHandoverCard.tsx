@@ -27,7 +27,7 @@ export function CashHandoverCard() {
   const canSave = Boolean(user) && ["admin", "regional_admin", "manager"].includes(role ?? "");
   const query = useQuery({ queryKey: ["cash-handovers", pdvId, page], queryFn: () => loadCashHandovers(pdvId!, page), enabled: !!pdvId });
   const input: CashHandoverInput = { incoming_manager: incoming, occurred_at: at,
-    denominations: { ...emptyCashCounts(), ...Object.fromEntries(Object.entries(counts).map(([k,v]) => [k, cashAmount(v)])) },
+    denominations_in_dirhams: true, denominations: { ...emptyCashCounts(), ...Object.fromEntries(Object.entries(counts).map(([k,v]) => [k, cashAmount(v)])) },
     large_notes_amount: cashAmount(large), credits: credits.map((c) => ({ designation: c.designation, amount: cashAmount(c.amount) })) };
   const totals = cashHandoverTotals(input);
   const reset = () => { setOpen(false); setIncoming(""); setAt(localHandoverDateTime()); setCounts({}); setLarge(""); setCredits([]); setError(null); };
@@ -50,7 +50,7 @@ export function CashHandoverCard() {
           </div>
           <datalist id="cash-managers">{managers.map((n) => <option key={n} value={n} />)}</datalist>
           <h3 className="font-semibold">Pièces et billets</h3><p className="text-sm text-muted-foreground">Indiquez le nombre de pièces ou de billets pour chaque coupure.</p>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{CASH_DENOMINATIONS.map((n) => <div key={n} className="space-y-1"><Label htmlFor={`cash-${n}`}>{n <= 10 ? "Pièces" : "Billets"} de {n} DH</Label><Input id={`cash-${n}`} inputMode="numeric" placeholder="0" value={counts[n] ?? ""} onChange={(e) => setCounts({ ...counts, [n]: e.target.value })} /><p className="text-xs text-muted-foreground">{money(n * cashAmount(counts[n] ?? ""))}</p></div>)}</div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{CASH_DENOMINATIONS.map((n) => <div key={n} className="space-y-1"><Label htmlFor={`cash-${n}`}>Montant (DH) — {n <= 10 ? "pièces" : "billets"} de {n} DH</Label><Input id={`cash-${n}`} inputMode="decimal" placeholder="0,00" value={counts[n] ?? ""} onChange={(e) => setCounts({ ...counts, [n]: e.target.value })} /><p className="text-xs text-muted-foreground">{money(cashAmount(counts[n] ?? ""))}</p></div>)}</div>
           <div className="space-y-1"><Label htmlFor="cash-large">Grands billets — montant total (DH)</Label><Input id="cash-large" inputMode="decimal" placeholder="0" value={large} onChange={(e) => setLarge(e.target.value)} /></div>
           <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Crédits</h3><Button variant="outline" onClick={() => setCredits([...credits, { designation: "", amount: "" }])}><Plus />Ajouter un crédit</Button></div>
           {credits.length === 0 && <p className="text-sm text-muted-foreground">Aucun crédit.</p>}
@@ -67,8 +67,9 @@ export function CashHandoverCard() {
       <h3 className="font-semibold">Historique du coffre</h3>
       {query.isPending ? <p>Chargement du coffre…</p> : query.isError ? <div role="alert"><p>Impossible de charger les passations du coffre.</p><Button variant="outline" onClick={() => void query.refetch()}>Réessayer le coffre</Button></div> : query.data.length === 0 ? <p className="text-sm text-muted-foreground">Aucune passation du coffre sur cette page.</p> : query.data.map((row) => {
         const total = cashHandoverTotals(row);
+        const inDirhams = row.denominations_in_dirhams;
         return <article key={row.id} className="space-y-2 rounded-lg border p-3"><div className="flex flex-wrap justify-between gap-2"><strong>{row.outgoing_manager?.trim() ? `${row.outgoing_manager} → ${row.incoming_manager}` : `Manager : ${row.incoming_manager}`}</strong><time className="text-sm text-muted-foreground">{dateFormat.format(new Date(row.occurred_at))}</time></div>
-          <details><summary className="cursor-pointer text-sm">Voir le comptage et les crédits</summary><div className="mt-2 space-y-1 text-sm">{CASH_DENOMINATIONS.map((n) => <p key={n}>{n <= 10 ? "Pièces" : "Billets"} de {n} DH : {row.denominations[n]} — {money(n * row.denominations[n])}</p>)}<p>Grands billets : {money(row.large_notes_amount)}</p>{row.credits.map((c,i) => <p key={i}>Crédit — {c.designation} : {money(c.amount)}</p>)}{row.credits.length === 0 && <p>Aucun crédit.</p>}</div></details>
+          <details><summary className="cursor-pointer text-sm">Voir le comptage et les crédits</summary><div className="mt-2 space-y-1 text-sm">{CASH_DENOMINATIONS.map((n) => <p key={n}>{n <= 10 ? "Pièces" : "Billets"} de {n} DH : {inDirhams ? money(row.denominations[n]) : `${row.denominations[n]} — ${money(n * row.denominations[n])}`}</p>)}<p>Grands billets : {money(row.large_notes_amount)}</p>{row.credits.map((c,i) => <p key={i}>Crédit — {c.designation} : {money(c.amount)}</p>)}{row.credits.length === 0 && <p>Aucun crédit.</p>}</div></details>
           <div className="flex flex-wrap gap-4 text-sm font-semibold"><p>Total espèces : {money(total.cash)}</p><p>Total crédits : {money(total.credits)}</p></div></article>;
       })}
       {(page > 0 || query.data?.length === 20) && <div className="flex justify-end gap-2"><Button variant="outline" disabled={page === 0 || query.isFetching} onClick={() => setPage(page - 1)}>Coffre précédent</Button><Button variant="outline" disabled={query.data?.length !== 20 || query.isFetching} onClick={() => setPage(page + 1)}>Coffre suivant</Button></div>}

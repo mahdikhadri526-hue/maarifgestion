@@ -666,6 +666,13 @@
       "when": 1798154910840,
       "tag": "0094_single_receiving_manager_for_cash_handovers",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1798155053447,
+      "tag": "0095_cash_denominations_as_dirham_amounts",
+      "breakpoints": true
     }
   ]
 }

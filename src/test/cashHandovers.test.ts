@@ -1,10 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 import { cashHandoverTotals, emptyCashCounts, validateCashHandover, type CashHandoverInput } from "@/lib/cashHandovers";
-const input = (): CashHandoverInput => ({ incoming_manager: "Manager B", occurred_at: "2026-12-24T22:00", denominations: emptyCashCounts(), large_notes_amount: 0, credits: [] });
+const input = (): CashHandoverInput => ({ incoming_manager: "Manager B", occurred_at: "2026-12-24T22:00", denominations: emptyCashCounts(), denominations_in_dirhams: true, large_notes_amount: 0, credits: [] });
 describe("Passation du coffre", () => {
-  it("compte les pièces de 1, 2, 5, 10 et les billets de 20 et 50", () => {
-    const row = input(); row.denominations = { 1: 3, 2: 4, 5: 2, 10: 5, 20: 2, 50: 3 }; row.large_notes_amount = 200;
+  it("considère 100 dans les pièces de 2 comme 100 DH", () => {
+    const row = input(); row.denominations[2] = 100;
+    expect(cashHandoverTotals(row).cash).toBe(100);
+  });
+  it("conserve le calcul des anciennes passations enregistrées en quantités", () => {
+    const row = input(); row.denominations_in_dirhams = false;
+    row.denominations = { 1: 3, 2: 4, 5: 2, 10: 5, 20: 2, 50: 3 }; row.large_notes_amount = 200;
     expect(cashHandoverTotals(row).cash).toBe(461);
   });
   it("garde les crédits séparés des espèces avec précision au centime", () => {
@@ -21,8 +26,8 @@ describe("Passation du coffre", () => {
   it("exige uniquement le manager qui prend le coffre", () => {
     const row = input(); row.incoming_manager = ""; expect(validateCashHandover(row)).toBe("Renseignez le manager qui prend le coffre.");
   });
-  it("refuse les quantités négatives et fractionnaires", () => {
-    for (const value of [-1, 0.5, NaN]) { const row = input(); row.denominations[1] = value; expect(validateCashHandover(row)).toContain("nombres entiers"); }
+  it("refuse les montants négatifs ou avec plus de deux décimales", () => {
+    for (const value of [-1, 0.001, NaN]) { const row = input(); row.denominations[1] = value; expect(validateCashHandover(row)).toContain("montants des pièces et billets"); }
   });
   it("refuse les grands billets négatifs ou imprécis", () => {
     for (const value of [-1, 0.001, NaN]) { const row = input(); row.large_notes_amount = value; expect(validateCashHandover(row)).toContain("grands billets invalide"); }

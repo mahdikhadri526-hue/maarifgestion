@@ -288,6 +288,7 @@ export type Database = {
           created_by: string
           credits: NonNullable<Json>
           denominations: NonNullable<Json>
+          denominations_in_dirhams: boolean
           id: string
           incoming_manager: string
           large_notes_amount: number
@@ -301,6 +302,7 @@ export type Database = {
           created_by: string
           credits?: NonNullable<Json>
           denominations?: NonNullable<Json>
+          denominations_in_dirhams?: boolean
           id?: string
           incoming_manager: string
           large_notes_amount?: number
@@ -313,6 +315,7 @@ export type Database = {
           created_by?: string
           credits?: NonNullable<Json>
           denominations?: NonNullable<Json>
+          denominations_in_dirhams?: boolean
           id?: string
           incoming_manager?: string
           large_notes_amount?: number
