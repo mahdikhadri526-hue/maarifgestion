@@ -58,14 +58,20 @@ describe("Impression iDPRT par la tablette", () => {
     expect(html.match(/class="lbl-page-0"/g)).toHaveLength(2);
   });
 
-  it("centre et agrandit le texte réel de l’étiquette sans couper le nom du produit", () => {
-    // Text printed in a 30x20mm area starting at 25mm/15mm of a 62x38mm Datamax layout
+  it("centre le texte réel à la même grandeur que Mise en place et réduit seulement s’il dépasse", () => {
+    // Narrower label (30x20mm at 25mm/15mm) keeps scale(1) instead of zooming larger than Mise en place;
+    // oversized label (72x36mm) shrinks to fit 54mm (54/72 = 0.75) so nothing is cut.
     const { css } = buildAndroidLabelPrint(
-      [{ fields: fields("Bigarreaux"), quantity: 1, layout: { ...defaultLabelLayout, width: 62, height: 38 } }],
-      defaultLabelTemplate, undefined, [{ x: 25, y: 15, w: 30, h: 20 }],
+      [
+        { fields: fields("Bigarreaux"), quantity: 1, layout: { ...defaultLabelLayout, width: 62, height: 38 } },
+        { fields: fields("Tarte très large"), quantity: 1, layout: { ...defaultLabelLayout, width: 62, height: 38 } },
+      ],
+      defaultLabelTemplate, undefined, [{ x: 25, y: 15, w: 30, h: 20 }, { x: 0, y: 0, w: 72, h: 36 }],
     );
-    // 2mm margins: min(54/30, 36/20) = 1.8 ; centred: (58-54)/2 - 25*1.8 = -43 ; (40-36)/2 - 15*1.8 = -25
-    expect(css).toContain("transform:translate(-43mm,-25mm) scale(1.8)");
+    // Centred at scale(1): (58-30)/2 - 25 = -11 ; (40-20)/2 - 15 = -5
+    expect(css).toContain("transform:translate(-11mm,-5mm) scale(1)");
+    // Oversized label shrinks to 54/72 = 0.75
+    expect(css).toContain("transform:translate(2mm,6.5mm) scale(0.75)");
     expect(css).toContain(".lbl-page-0 .lbl-frame-0{position:absolute;top:0;left:0;overflow:visible");
   });
 

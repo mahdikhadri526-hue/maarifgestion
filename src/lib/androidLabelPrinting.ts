@@ -111,7 +111,9 @@ export function buildAndroidLabelPrint(
     const box = measured ?? { x: 0, y: 0, w: layout.width, h: layout.height };
     const margin = measured ? CONTENT_MARGIN_MM : 0;
     const fit = Math.min((IDPRT_LABEL_WIDTH_MM - 2 * margin) / box.w, (IDPRT_LABEL_HEIGHT_MM - 2 * margin) / box.h);
-    const factor = roundFactor(Math.min(fit, Math.min(3, fit) * (idprt.scale / 100)));
+    // Keep measured labels at their native text size (100% = same size across Mise en place and Tartes),
+    // shrinking only when a label would otherwise overflow the 58x40mm roll.
+    const factor = roundFactor(measured ? Math.min(fit, idprt.scale / 100) : Math.min(fit, fit * (idprt.scale / 100)));
     const tx = roundMm((IDPRT_LABEL_WIDTH_MM - box.w * factor) / 2 - box.x * factor);
     const ty = roundMm((IDPRT_LABEL_HEIGHT_MM - box.h * factor) / 2 - box.y * factor);
     css += style.replace(/@page\{[^}]*\}/, `@page lbl${index}{size:${pageW}mm ${pageH}mm;margin:0}`)
