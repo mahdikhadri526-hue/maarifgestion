@@ -18,7 +18,6 @@ export function CashHandoverCard() {
   const client = useQueryClient();
   const [page, setPage] = useState(0);
   const [open, setOpen] = useState(false);
-  const [outgoing, setOutgoing] = useState("");
   const [incoming, setIncoming] = useState("");
   const [at, setAt] = useState(localHandoverDateTime);
   const [counts, setCounts] = useState<Record<string, string>>({});
@@ -27,11 +26,11 @@ export function CashHandoverCard() {
   const [error, setError] = useState<string | null>(null);
   const canSave = Boolean(user) && ["admin", "regional_admin", "manager"].includes(role ?? "");
   const query = useQuery({ queryKey: ["cash-handovers", pdvId, page], queryFn: () => loadCashHandovers(pdvId!, page), enabled: !!pdvId });
-  const input: CashHandoverInput = { outgoing_manager: outgoing, incoming_manager: incoming, occurred_at: at,
+  const input: CashHandoverInput = { incoming_manager: incoming, occurred_at: at,
     denominations: { ...emptyCashCounts(), ...Object.fromEntries(Object.entries(counts).map(([k,v]) => [k, cashAmount(v)])) },
     large_notes_amount: cashAmount(large), credits: credits.map((c) => ({ designation: c.designation, amount: cashAmount(c.amount) })) };
   const totals = cashHandoverTotals(input);
-  const reset = () => { setOpen(false); setOutgoing(""); setIncoming(""); setAt(localHandoverDateTime()); setCounts({}); setLarge(""); setCredits([]); setError(null); };
+  const reset = () => { setOpen(false); setIncoming(""); setAt(localHandoverDateTime()); setCounts({}); setLarge(""); setCredits([]); setError(null); };
   const save = useMutation({ mutationFn: () => saveCashHandover(pdvId!, user!.id, input), onSuccess: async () => {
     reset(); setPage(0); await client.invalidateQueries({ queryKey: ["cash-handovers", pdvId] }); toast.success("Passation du coffre enregistrée.");
   }, onError: () => setError("La passation du coffre n’a pas pu être enregistrée. Réessayez.") });
@@ -40,14 +39,13 @@ export function CashHandoverCard() {
     <CardHeader className="space-y-3 bg-primary/5 p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3"><CardTitle className="flex items-center gap-2 text-lg"><Vault className="h-5 w-5 text-primary" />Passation fond de roulement</CardTitle>
         {canSave && !open && <Button onClick={() => setOpen(true)}><Plus />Nouvelle passation du coffre</Button>}</div>
-      <CardDescription>Comptage du coffre entre les managers du PDV. Les espèces et les crédits sont détaillés séparément.</CardDescription>
+      <CardDescription>Comptage du coffre remis au manager du PDV. Les espèces et les crédits sont détaillés séparément.</CardDescription>
     </CardHeader>
     <CardContent className="space-y-4 p-4 sm:p-5">
       {open && <div className="space-y-4 rounded-lg border bg-background p-4">
         <fieldset disabled={save.isPending} className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="space-y-1"><Label htmlFor="cash-outgoing">Manager sortant *</Label><Input id="cash-outgoing" list="cash-managers" value={outgoing} onChange={(e) => setOutgoing(e.target.value)} /></div>
-            <div className="space-y-1"><Label htmlFor="cash-incoming">Manager entrant *</Label><Input id="cash-incoming" list="cash-managers" value={incoming} onChange={(e) => setIncoming(e.target.value)} /></div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1"><Label htmlFor="cash-incoming">Manager qui prend le coffre *</Label><Input id="cash-incoming" list="cash-managers" value={incoming} onChange={(e) => setIncoming(e.target.value)} /></div>
             <div className="space-y-1"><Label htmlFor="cash-at">Date et heure du coffre *</Label><Input id="cash-at" type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} /></div>
           </div>
           <datalist id="cash-managers">{managers.map((n) => <option key={n} value={n} />)}</datalist>
@@ -69,7 +67,7 @@ export function CashHandoverCard() {
       <h3 className="font-semibold">Historique du coffre</h3>
       {query.isPending ? <p>Chargement du coffre…</p> : query.isError ? <div role="alert"><p>Impossible de charger les passations du coffre.</p><Button variant="outline" onClick={() => void query.refetch()}>Réessayer le coffre</Button></div> : query.data.length === 0 ? <p className="text-sm text-muted-foreground">Aucune passation du coffre sur cette page.</p> : query.data.map((row) => {
         const total = cashHandoverTotals(row);
-        return <article key={row.id} className="space-y-2 rounded-lg border p-3"><div className="flex flex-wrap justify-between gap-2"><strong>{row.outgoing_manager} → {row.incoming_manager}</strong><time className="text-sm text-muted-foreground">{dateFormat.format(new Date(row.occurred_at))}</time></div>
+        return <article key={row.id} className="space-y-2 rounded-lg border p-3"><div className="flex flex-wrap justify-between gap-2"><strong>{row.outgoing_manager?.trim() ? `${row.outgoing_manager} → ${row.incoming_manager}` : `Manager : ${row.incoming_manager}`}</strong><time className="text-sm text-muted-foreground">{dateFormat.format(new Date(row.occurred_at))}</time></div>
           <details><summary className="cursor-pointer text-sm">Voir le comptage et les crédits</summary><div className="mt-2 space-y-1 text-sm">{CASH_DENOMINATIONS.map((n) => <p key={n}>{n <= 10 ? "Pièces" : "Billets"} de {n} DH : {row.denominations[n]} — {money(n * row.denominations[n])}</p>)}<p>Grands billets : {money(row.large_notes_amount)}</p>{row.credits.map((c,i) => <p key={i}>Crédit — {c.designation} : {money(c.amount)}</p>)}{row.credits.length === 0 && <p>Aucun crédit.</p>}</div></details>
           <div className="flex flex-wrap gap-4 text-sm font-semibold"><p>Total espèces : {money(total.cash)}</p><p>Total crédits : {money(total.credits)}</p></div></article>;
       })}

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 import { cashHandoverTotals, emptyCashCounts, validateCashHandover, type CashHandoverInput } from "@/lib/cashHandovers";
-const input = (): CashHandoverInput => ({ outgoing_manager: "Manager A", incoming_manager: "Manager B", occurred_at: "2026-12-24T22:00", denominations: emptyCashCounts(), large_notes_amount: 0, credits: [] });
+const input = (): CashHandoverInput => ({ incoming_manager: "Manager B", occurred_at: "2026-12-24T22:00", denominations: emptyCashCounts(), large_notes_amount: 0, credits: [] });
 describe("Passation du coffre", () => {
   it("compte les pièces de 1, 2, 5, 10 et les billets de 20 et 50", () => {
     const row = input(); row.denominations = { 1: 3, 2: 4, 5: 2, 10: 5, 20: 2, 50: 3 }; row.large_notes_amount = 200;
@@ -18,8 +18,8 @@ describe("Passation du coffre", () => {
   it("refuse un crédit sans montant positif", () => {
     const row = input(); row.credits = [{ designation: "Client", amount: 0 }]; expect(validateCashHandover(row)).toContain("montant positif");
   });
-  it("exige les deux managers", () => {
-    const row = input(); row.incoming_manager = ""; expect(validateCashHandover(row)).toBe("Renseignez les deux managers.");
+  it("exige uniquement le manager qui prend le coffre", () => {
+    const row = input(); row.incoming_manager = ""; expect(validateCashHandover(row)).toBe("Renseignez le manager qui prend le coffre.");
   });
   it("refuse les quantités négatives et fractionnaires", () => {
     for (const value of [-1, 0.5, NaN]) { const row = input(); row.denominations[1] = value; expect(validateCashHandover(row)).toContain("nombres entiers"); }
