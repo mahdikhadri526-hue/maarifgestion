@@ -62,7 +62,7 @@ function roundFactor(value: number): number {
 }
 
 /** Printed area of a label inside its own layout, in mm (text and logo only). */
-export type LabelContentBox = { x: number; y: number; w: number; h: number };
+export type LabelContentBox = { x: number; y: number; w: number; h: number; nameShift?: number };
 const CONTENT_MARGIN_MM = 2;
 
 function renderJob(job: AndroidLabelJob, template: string, tag: string) {
@@ -72,7 +72,8 @@ function renderJob(job: AndroidLabelJob, template: string, tag: string) {
   const body = document.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? "";
   const scope = (value: string) => value.replace(/lbl-(frame|content)/g, `lbl-$1-${tag}`);
   // The label size belongs to each page, never to the whole application document.
-  return { layout, style: scope(style).replace(/html,body\{[^}]*\}/, ""), body: scope(body) };
+  const nameStyle = `.lbl-content-${tag} [data-label-line="nom"]{left:0!important;text-align:center!important;overflow-wrap:anywhere;white-space:normal}`;
+  return { layout, style: scope(style).replace(/html,body\{[^}]*\}/, "") + nameStyle, body: scope(body) };
 }
 
 /**
@@ -112,7 +113,8 @@ export function buildAndroidLabelPrint(
     css += style.replace(/@page\{[^}]*\}/, `@page lbl${index}{size:${pageW}mm ${pageH}mm;margin:0}`)
       + `.lbl-page-${index}{position:relative;width:${pageW}mm;height:${pageH}mm;overflow:hidden;page:lbl${index};break-after:page;page-break-after:always;background:#fff;color:#000}`
       + `.lbl-rot-${index}{position:absolute;top:0;left:0;width:${IDPRT_LABEL_WIDTH_MM}mm;height:${IDPRT_LABEL_HEIGHT_MM}mm;transform-origin:top left;${rot}}`
-      + `.lbl-page-${index} .lbl-frame-${index}{position:absolute;top:0;left:0;overflow:visible;transform:translate(${tx}mm,${ty}mm) scale(${factor});transform-origin:top left;color:#000}`;
+      + `.lbl-page-${index} .lbl-frame-${index}{position:absolute;top:0;left:0;overflow:visible;transform:translate(${tx}mm,${ty}mm) scale(${factor});transform-origin:top left;color:#000}`
+      + `.lbl-page-${index} [data-label-line="nom"]{transform:translateX(${roundMm(measured?.nameShift ?? 0)}mm)}`;
     html += `<div class="lbl-page-${index}"><div class="lbl-rot-${index}">${body}</div></div>`.repeat(job.quantity);
     pages += job.quantity;
   });
@@ -154,7 +156,16 @@ function measureContentBoxes(jobs: AndroidLabelJob[], template: string): (LabelC
         const w = (right - left) / pxPerMm;
         const h = (bottom - top) / pxPerMm;
         if (!(w >= 1) || !(h >= 1)) return null;
-        return { x: (left - frameRect.left) / pxPerMm, y: (top - frameRect.top) / pxPerMm, w, h };
+        const name = content.querySelector('[data-label-line="nom"]');
+        const nameRange = document.createRange();
+        if (name) nameRange.selectNodeContents(name);
+        const nameRect = name ? nameRange.getBoundingClientRect() : null;
+        // Centre each name on the actual printed area, not on the Datamax frame.
+        // Short and wrapped names share the label centre; vertical positions stay unchanged.
+        const nameShift = nameRect?.width
+          ? ((left + right) / 2 - (nameRect.left + nameRect.right) / 2) / pxPerMm / (layout.scale / 100)
+          : 0;
+        return { x: (left - frameRect.left) / pxPerMm, y: (top - frameRect.top) / pxPerMm, w, h, nameShift };
       } catch {
         return null;
       }
