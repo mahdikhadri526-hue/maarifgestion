@@ -284,7 +284,8 @@ describe("Formulaire étiquettes", () => {
     fireEvent.click(screen.getByRole("button", { name: "Imprimer sur iDPRT (tablette)" }));
     await waitFor(() => expect(tabletPrint).toHaveBeenCalledTimes(1));
     const style = document.getElementById("android-label-print-style")?.textContent ?? "";
-    expect(style).toContain("transform:rotate(270deg) scale(0.5)");
+    expect(style).toContain("@page lbl0{size:40mm 58mm;margin:0}");
+    expect(style).toContain("transform:rotate(270deg) scale(0.29)");
     expect(mocks.print).not.toHaveBeenCalled();
     expect(mocks.saveLayout).not.toHaveBeenCalled();
     tabletPrint.mockRestore();

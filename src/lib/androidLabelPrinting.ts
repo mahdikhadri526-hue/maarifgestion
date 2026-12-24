@@ -9,6 +9,8 @@ export type IdprtRotation = 0 | 90 | 180 | 270;
 export type IdprtPrintSettings = { rotation: IdprtRotation; scale: number };
 export const IDPRT_ROTATIONS: readonly IdprtRotation[] = [0, 90, 180, 270];
 export const defaultIdprtPrintSettings: IdprtPrintSettings = { rotation: 0, scale: 100 };
+export const IDPRT_LABEL_WIDTH_MM = 58;
+export const IDPRT_LABEL_HEIGHT_MM = 40;
 
 const ROOT_ID = "android-label-print-root";
 const STYLE_ID = "android-label-print-style";
@@ -51,10 +53,15 @@ function roundMm(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
+function roundFactor(value: number): number {
+  return Math.round(value * 10000) / 10000;
+}
+
 /**
- * Builds the print-only markup: every label keeps its own saved layout (the classes are
- * suffixed per product), with optional iDPRT-only rotation and scale, and each copy sits
- * on its own page.
+ * Builds the print-only markup for the iDPRT 58x40mm roll: every product's saved layout
+ * is automatically fitted proportionally onto the fixed 58x40mm page (so different Datamax
+ * product sizes print at the same consistent size), then adjusted by the PDV's iDPRT-only
+ * rotation and scale without changing the page size.
  */
 export function buildAndroidLabelPrint(
   jobs: AndroidLabelJob[],
@@ -63,7 +70,9 @@ export function buildAndroidLabelPrint(
 ): { css: string; html: string; pages: number } {
   if (!jobs.length) throw new Error("Renseignez au moins une quantité à imprimer.");
   const idprt = normalizeIdprtPrintSettings(options);
-  const hasAdjust = idprt.rotation !== 0 || idprt.scale !== 100;
+  const swapped = idprt.rotation === 90 || idprt.rotation === 270;
+  const pageW = swapped ? IDPRT_LABEL_HEIGHT_MM : IDPRT_LABEL_WIDTH_MM;
+  const pageH = swapped ? IDPRT_LABEL_WIDTH_MM : IDPRT_LABEL_HEIGHT_MM;
   let css = `@media screen{#${ROOT_ID}{display:none}}@media print{html,body{margin:0!important;padding:0!important;background:#fff!important}body>*:not(#${ROOT_ID}){display:none!important}}`;
   let html = "";
   let pages = 0;
@@ -78,25 +87,23 @@ export function buildAndroidLabelPrint(
     const scopedStyle = scope(style)
       // The label size belongs to each page, never to the whole application document.
       .replace(/html,body\{[^}]*\}/, "");
-    if (!hasAdjust) {
-      css += scopedStyle.replace(/@page\{/, `@page lbl${index}{`)
-        + `.lbl-frame-${index}{page:lbl${index};break-after:page;page-break-after:always;background:#fff;color:#000}`;
-      html += scope(body).repeat(job.quantity);
-    } else {
-      const factor = idprt.scale / 100;
-      const swapped = idprt.rotation === 90 || idprt.rotation === 270;
-      const pageW = roundMm((swapped ? normalizedLayout.height : normalizedLayout.width) * factor);
-      const pageH = roundMm((swapped ? normalizedLayout.width : normalizedLayout.height) * factor);
-      const pos = idprt.rotation === 90 ? `top:0;left:${pageW}mm;`
-        : idprt.rotation === 180 ? `top:${pageH}mm;left:${pageW}mm;`
-        : idprt.rotation === 270 ? `top:${pageH}mm;left:0;`
-        : "top:0;left:0;";
-      const transform = idprt.rotation ? `rotate(${idprt.rotation}deg) scale(${factor})` : `scale(${factor})`;
-      css += scopedStyle.replace(/@page\{[^}]*\}/, `@page lbl${index}{size:${pageW}mm ${pageH}mm;margin:0}`)
-        + `.lbl-page-${index}{position:relative;width:${pageW}mm;height:${pageH}mm;overflow:hidden;page:lbl${index};break-after:page;page-break-after:always;background:#fff;color:#000}`
-        + `.lbl-page-${index} .lbl-frame-${index}{position:absolute;${pos}transform:${transform};transform-origin:top left;background:#fff;color:#000}`;
-      html += `<div class="lbl-page-${index}">${scope(body)}</div>`.repeat(job.quantity);
-    }
+    const fit = Math.min(IDPRT_LABEL_WIDTH_MM / normalizedLayout.width, IDPRT_LABEL_HEIGHT_MM / normalizedLayout.height);
+    const factor = roundFactor(fit * (idprt.scale / 100));
+    const scaledW = normalizedLayout.width * factor;
+    const scaledH = normalizedLayout.height * factor;
+    const visW = swapped ? scaledH : scaledW;
+    const visH = swapped ? scaledW : scaledH;
+    const offX = roundMm((pageW - visW) / 2);
+    const offY = roundMm((pageH - visH) / 2);
+    const pos = idprt.rotation === 90 ? `top:${offY}mm;left:${roundMm(offX + visW)}mm;`
+      : idprt.rotation === 180 ? `top:${roundMm(offY + visH)}mm;left:${roundMm(offX + visW)}mm;`
+      : idprt.rotation === 270 ? `top:${roundMm(offY + visH)}mm;left:${offX}mm;`
+      : `top:${offY}mm;left:${offX}mm;`;
+    const transform = idprt.rotation ? `rotate(${idprt.rotation}deg) scale(${factor})` : `scale(${factor})`;
+    css += scopedStyle.replace(/@page\{[^}]*\}/, `@page lbl${index}{size:${pageW}mm ${pageH}mm;margin:0}`)
+      + `.lbl-page-${index}{position:relative;width:${pageW}mm;height:${pageH}mm;overflow:hidden;page:lbl${index};break-after:page;page-break-after:always;background:#fff;color:#000}`
+      + `.lbl-page-${index} .lbl-frame-${index}{position:absolute;${pos}transform:${transform};transform-origin:top left;background:#fff;color:#000}`;
+    html += `<div class="lbl-page-${index}">${scope(body)}</div>`.repeat(job.quantity);
     pages += job.quantity;
   });
   return { css, html, pages };

@@ -7,18 +7,22 @@ const fields = (nom: string) => ({ nom, production: "2026-12-23", dlc: "2026-12-
 afterEach(() => { clearAndroidLabelPrint(); vi.restoreAllMocks(); });
 
 describe("Impression iDPRT par la tablette", () => {
-  it("met une étiquette par page, à la quantité et à la taille propres à chaque produit", () => {
+  it("adapte automatiquement chaque produit au rouleau iDPRT 58×40 mm, une étiquette par page", () => {
     const { css, html, pages } = buildAndroidLabelPrint([
       { fields: fields("Tarte citron"), quantity: 2, layout: defaultLabelLayout },
       { fields: fields("Miel"), quantity: 3, layout: { ...defaultLabelLayout, width: 50, height: 30 } },
     ], defaultLabelTemplate);
     expect(pages).toBe(5);
-    expect(html.match(/class="lbl-frame-0"/g)).toHaveLength(2);
-    expect(html.match(/class="lbl-frame-1"/g)).toHaveLength(3);
+    expect(html.match(/class="lbl-page-0"/g)).toHaveLength(2);
+    expect(html.match(/class="lbl-page-1"/g)).toHaveLength(3);
     expect(html).toContain("Tarte citron");
-    expect(css).toContain("@page lbl0{size:100mm 60mm;margin:0}");
-    expect(css).toContain("@page lbl1{size:50mm 30mm;margin:0}");
-    expect(css).toContain(".lbl-frame-1{page:lbl1;break-after:page");
+    // Fixed 58x40mm iDPRT roll for every product regardless of its Datamax dimensions
+    expect(css).toContain("@page lbl0{size:58mm 40mm;margin:0}");
+    expect(css).toContain("@page lbl1{size:58mm 40mm;margin:0}");
+    // 100x60mm fits at 58/100 = 0.58; 50x30mm fits at 58/50 = 1.16
+    expect(css).toContain("transform:scale(0.58)");
+    expect(css).toContain("transform:scale(1.16)");
+    expect(css).toContain(".lbl-page-1{position:relative;width:58mm;height:40mm;overflow:hidden;page:lbl1;break-after:page");
     // Label dimensions must never resize the application itself.
     expect(css).not.toMatch(/html,body\{[^}]*width/);
   });
@@ -47,10 +51,9 @@ describe("Impression iDPRT par la tablette", () => {
       { rotation: 90, scale: 50 },
     );
     expect(pages).toBe(2);
-    // 100x60mm rotated 90° and scaled to 50% becomes a 30x50mm page
-    expect(css).toContain("@page lbl0{size:30mm 50mm;margin:0}");
-    expect(css).toContain("transform:rotate(90deg) scale(0.5)");
-    expect(css).toContain("left:30mm");
+    // Fixed 40x58mm rotated iDPRT page; 100x60mm auto-fits at 0.58 then x50% = 0.29
+    expect(css).toContain("@page lbl0{size:40mm 58mm;margin:0}");
+    expect(css).toContain("transform:rotate(90deg) scale(0.29)");
     expect(html.match(/class="lbl-page-0"/g)).toHaveLength(2);
   });
 
