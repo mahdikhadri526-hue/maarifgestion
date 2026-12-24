@@ -27,6 +27,7 @@ export interface IngredientLine {
   name: string;
   lot: string;
   quantity: string;
+  unit?: string;
 }
 
 export type ConformityStatus = "conforme" | "non_conforme" | null;

@@ -160,6 +160,25 @@ export type Database = {
           },
         ]
       }
+      autocontrol_ingredient_units: {
+        Row: {
+          fiche_type: string
+          ingredient_name: string
+          unit: string
+        }
+        ComputedFields: never
+        Insert: {
+          fiche_type: string
+          ingredient_name: string
+          unit: string
+        }
+        Update: {
+          fiche_type?: string
+          ingredient_name?: string
+          unit?: string
+        }
+        Relationships: []
+      }
       autocontrol_shared_shelf_life_settings: {
         Row: {
           control_key: string

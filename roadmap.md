@@ -186,3 +186,5 @@
 
 - [x] Étiquettes : deuxième imprimante iDPRT (Wi-Fi) par la fenêtre d’impression de la tablette, mêmes étiquettes et mises en page, Datamax inchangée ; 39 contrôles réussis, essai réel sur tablette à faire, non publié.
 - iDPRT iE4P (58 × 40 mm, 192.168.110.95) : impression via le PC Windows — en attente du « OK » de l’utilisateur.
+
+- [x] Autocontrôles pâtes et Cornet/Tulipe/Gaufrette : unités par ingrédient administrables et communes à tous les PDV ; unité conservée dans les nouvelles fiches et leur historique/PDF, anciens lots et quantités inchangés ; politiques administrateur vérifiées, 27 tests ciblés réussis ; parcours réel entre tablettes non vérifié, non publié.

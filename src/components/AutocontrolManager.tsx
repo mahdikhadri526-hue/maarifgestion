@@ -66,6 +66,8 @@ import { getCtgProductionLot } from "@/lib/ctgProductionLot";
 import { useQuery } from "@tanstack/react-query";
 import { autocontrolDlc, autocontrolShelfLife, loadAutocontrolShelfLife } from "@/lib/autocontrolShelfLife";
 import { AutocontrolShelfLifeSettings } from "@/components/AutocontrolShelfLifeSettings";
+import { AutocontrolIngredientUnitSettings } from "@/components/AutocontrolIngredientUnitSettings";
+import { INGREDIENT_CONTROLS, ingredientUnit, ingredientQuantity, loadAutocontrolIngredientUnits, withIngredientUnits } from "@/lib/autocontrolIngredientUnits";
 
 const CLAIMS_FICHE = "Réclamations & Retours";
 
@@ -100,14 +102,7 @@ const ARTICLE_OPTIONS_BY_FICHE: Partial<Record<FicheType, string[]>> = {
   ],
 };
 
-const DEFAULT_CTG_INGREDIENTS = [
-  "Farine",
-  "Huile",
-  "Sucre semoule",
-  "Poudre vanille",
-  "Sel",
-  "Beurre",
-];
+const DEFAULT_CTG_INGREDIENTS = INGREDIENT_CONTROLS["Cornet/Tulipe/Gaufrette"];
 
 const PANACHE_MATIERES = [
   "Vanille",
@@ -498,6 +493,7 @@ export function AutocontrolManager() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const { can, user, pdvId, hasAdminRole: isAdmin } = useAuth();
   const shelfLifeQuery = useQuery({ queryKey: ["autocontrol-shelf-life"], queryFn: loadAutocontrolShelfLife, enabled: !!pdvId, staleTime: 0 });
+  const ingredientUnitsQuery = useQuery({ queryKey: ["autocontrol-ingredient-units"], queryFn: loadAutocontrolIngredientUnits, enabled: !!pdvId, staleTime: 0, refetchInterval: 30000 });
   const shelfLifeDays = autocontrolShelfLife(form.ficheType, form.article, shelfLifeQuery.data);
   const operatorOptions = useOperators();
   const managerOptions = useManagers();
@@ -560,7 +556,7 @@ export function AutocontrolManager() {
           { header: "Quantité", dataKey: "quantity", width: 45, halign: "center" },
           { header: "Lot", dataKey: "lot", width: 120, tone: "lot" },
         ],
-        rows: entry.extraData.ingredients.map((i) => ({ name: i.name, quantity: i.quantity || "—", lot: i.lot || "—" })),
+        rows: entry.extraData.ingredients.map((i) => ({ name: i.name, quantity: ingredientQuantity(i), lot: i.lot || "—" })),
       });
     }
     if (entry.extraData?.matieresPremieres?.length) {
@@ -957,7 +953,11 @@ export function AutocontrolManager() {
       baseResult.error.issues.forEach((i) => errors.push(i.message));
     }
 
-    const extraData = isCtg ? form.extraData : null;
+    if ((isCtg || isPateFiche(form.ficheType)) && !ingredientUnitsQuery.isSuccess) {
+      toast.error("Attendez le chargement des unités des ingrédients");
+      return;
+    }
+    const extraData = isCtg && form.extraData ? { ...form.extraData, ingredients: withIngredientUnits(form.extraData.ingredients ?? [], form.ficheType, ingredientUnitsQuery.data ?? {}) } : null;
     if (isCtg) {
       const extraResult = ctgIngredientsSchema.safeParse(extraData);
       if (!extraResult.success) {
@@ -1211,6 +1211,11 @@ export function AutocontrolManager() {
           : shelfLifeQuery.isPending
             ? <p className="mb-3 text-sm text-muted-foreground">Chargement des durées de conservation…</p>
             : isAdmin && <AutocontrolShelfLifeSettings settings={shelfLifeQuery.data ?? {}} canEdit={isAdmin} />)}
+        {!showClaims && INGREDIENT_CONTROLS[form.ficheType] && (ingredientUnitsQuery.isError
+          ? <p role="alert" className="mb-3 text-sm text-destructive">Impossible de charger les unités des ingrédients. <Button variant="outline" onClick={() => ingredientUnitsQuery.refetch()}>Réessayer</Button></p>
+          : ingredientUnitsQuery.isPending
+            ? <p className="mb-3 text-sm text-muted-foreground">Chargement des unités des ingrédients…</p>
+            : <AutocontrolIngredientUnitSettings key={form.ficheType} fiche={form.ficheType} settings={ingredientUnitsQuery.data ?? {}} canEdit={isAdmin} />)}
         <div className="mb-3">
           <label htmlFor="autocontrol-type" className="text-xs font-medium text-muted-foreground">Type de fiche *</label>
           <Select
@@ -1247,7 +1252,7 @@ export function AutocontrolManager() {
           </Select>
         </div>
         {!showClaims && isPateFiche(form.ficheType) && (
-          <PateAutocontrolForm ficheType={form.ficheType} operatorOptions={operatorOptions} onSaved={refresh} shelfLifeDays={shelfLifeDays} />
+          <PateAutocontrolForm ficheType={form.ficheType} operatorOptions={operatorOptions} onSaved={refresh} shelfLifeDays={shelfLifeDays} ingredientUnits={ingredientUnitsQuery.data ?? {}} unitsReady={ingredientUnitsQuery.isSuccess} />
         )}
         {!showClaims && !isPateFiche(form.ficheType) && (
         <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1531,10 +1536,12 @@ export function AutocontrolManager() {
                   <div key={idx} className="grid grid-cols-12 gap-2 items-center">
                     <div className="col-span-5 text-sm font-medium px-2 py-2 bg-muted/40 rounded">
                       {ing.name}
+                      <span className="ml-1 text-xs text-muted-foreground">({ingredientUnit(ingredientUnitsQuery.data ?? {}, form.ficheType, ing.name)})</span>
                     </div>
                     <Input
                       className="col-span-3"
-                      placeholder="Quantité"
+                      placeholder={`Quantité (${ingredientUnit(ingredientUnitsQuery.data ?? {}, form.ficheType, ing.name)})`}
+                      aria-label={`Quantité de ${ing.name} (${ingredientUnit(ingredientUnitsQuery.data ?? {}, form.ficheType, ing.name)})`}
                       value={ing.quantity}
                       maxLength={80}
                       // validated by Zod
@@ -1968,7 +1975,7 @@ export function AutocontrolManager() {
                                 <ul className="mt-1 ml-3 list-disc space-y-0.5">
                                   {e.extraData.ingredients.map((i, k) => (
                                     <li key={k}>
-                                      {i.name} — {i.quantity} (lot {i.lot || "—"})
+                                      {i.name} — {ingredientQuantity(i)} (lot {i.lot || "—"})
                                     </li>
                                   ))}
                                 </ul>
@@ -2462,7 +2469,7 @@ export function AutocontrolManager() {
                       {viewEntry.extraData.ingredients.map((i, k) => (
                         <tr key={k}>
                           <td className="p-1.5 border">{i.name}</td>
-                          <td className="p-1.5 border">{i.quantity || "—"}</td>
+                          <td className="p-1.5 border">{ingredientQuantity(i)}</td>
                           <td className="p-1.5 border">{i.lot || "—"}</td>
                         </tr>
                       ))}

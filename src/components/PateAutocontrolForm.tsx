@@ -10,15 +10,16 @@ import { addAutocontrol, type FicheType, type ConformityStatus } from "@/lib/aut
 import { formatDateFR } from "@/lib/utils";
 import { PATE_MANAGER_CONTROLS as CONTROLS, validatePateIngredients, validatePateManager } from "@/lib/pateValidation";
 import { autocontrolDlc } from "@/lib/autocontrolShelfLife";
+import { INGREDIENT_CONTROLS, ingredientUnit, withIngredientUnits, type IngredientUnitSettings } from "@/lib/autocontrolIngredientUnits";
 
 export const PATE_FICHES: Record<string, { article: string; ingredients: string[] }> = {
   "Pâte à crêpe": {
     article: "Pâte à crêpe",
-    ingredients: ["Œuf", "Sucre granulé", "Beurre", "Lait", "Farine"],
+    ingredients: INGREDIENT_CONTROLS["Pâte à crêpe"],
   },
   "Pâte à gaufre": {
     article: "Pâte à gaufre",
-    ingredients: ["Œuf", "Sucre granulé", "Beurre", "Lait", "Farine", "Levure déshydratée", "Sel"],
+    ingredients: INGREDIENT_CONTROLS["Pâte à gaufre"],
   },
 };
 
@@ -49,11 +50,15 @@ export function PateAutocontrolForm({
   operatorOptions,
   onSaved,
   shelfLifeDays = null,
+  ingredientUnits = {},
+  unitsReady = true,
 }: {
   ficheType: FicheType;
   operatorOptions: string[];
   onSaved: () => void;
   shelfLifeDays?: number | null;
+  ingredientUnits?: IngredientUnitSettings;
+  unitsReady?: boolean;
 }) {
   const def = PATE_FICHES[ficheType];
   const [date, setDate] = useState(today());
@@ -101,10 +106,11 @@ export function PateAutocontrolForm({
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!unitsReady) { toast.error("Attendez le chargement des unités des ingrédients"); return; }
     const errors: string[] = [];
     if (!date) errors.push("Date obligatoire");
     if (!agent) errors.push("Agent de production obligatoire");
-    errors.push(...validatePateIngredients(ings));
+    errors.push(...validatePateIngredients(withIngredientUnits(ings, ficheType, ingredientUnits)));
     if (!(Number(qty) > 0)) errors.push("Quantité produite obligatoire");
     if (!lot.trim()) errors.push("N° lot / date de production obligatoire");
     if (!dlc) errors.push("DLC obligatoire");
@@ -127,11 +133,11 @@ export function PateAutocontrolForm({
         dlc,
         visaManager: visa.trim() || null,
         notes:
-          [ings.map((i) => `${i.name} ${i.quantity} g${i.lot ? ` (lot ${i.lot})` : ""}`).join(" ; "), notes.trim()]
+          [ings.map((i) => `${i.name} ${i.quantity} ${ingredientUnit(ingredientUnits, ficheType, i.name)}${i.lot ? ` (lot ${i.lot})` : ""}`).join(" ; "), notes.trim()]
             .filter(Boolean)
             .join(" — ") || null,
         extraData: {
-          ingredients: ings.map((i) => ({ ...i, quantity: String(i.quantity) })),
+          ingredients: withIngredientUnits(ings, ficheType, ingredientUnits),
           managerControl: { ...controls } as any,
         },
       });
@@ -177,7 +183,7 @@ export function PateAutocontrolForm({
           <thead className="bg-muted">
             <tr>
               <th className="p-2 text-left">Ingrédient</th>
-              <th className="p-2 text-left">Quantité (g) *</th>
+              <th className="p-2 text-left">Quantité *</th>
               <th className="p-2 text-left">N° de lot *</th>
             </tr>
           </thead>
@@ -187,6 +193,7 @@ export function PateAutocontrolForm({
                 <td className="p-2 font-medium whitespace-nowrap">{i.name}</td>
                 <td className="p-1">
                   <Input
+                    aria-label={`Quantité de ${i.name} (${ingredientUnit(ingredientUnits, ficheType, i.name)})`}
                     type="number"
                     inputMode="decimal"
                     className="h-8 min-w-[90px]"
@@ -195,6 +202,7 @@ export function PateAutocontrolForm({
                       setIngs((s) => s.map((x, j) => (j === idx ? { ...x, quantity: e.target.value } : x)))
                     }
                   />
+                  <span className="text-xs text-muted-foreground">{ingredientUnit(ingredientUnits, ficheType, i.name)}</span>
                 </td>
                 <td className="p-1">
                   {i.name === "Œuf" ? (
@@ -288,7 +296,7 @@ export function PateAutocontrolForm({
         <Input value={notes} onChange={(e) => setNotes(e.target.value)} />
       </div>
 
-      <Button type="submit" disabled={saving} className="w-full sm:w-auto">
+      <Button type="submit" disabled={saving || !unitsReady} className="w-full sm:w-auto">
         {saving ? "Enregistrement…" : "Enregistrer la fiche"}
       </Button>
     </form>

@@ -3,6 +3,9 @@ import { validatePateIngredients, validatePateManager } from "@/lib/pateValidati
 test("œuf sans lot", () => {
   expect(validatePateIngredients([{ name: "Œuf", quantity: "100", lot: "" }])).toEqual([]);
 });
+test("quantité obligatoire dans l’unité choisie par l’administrateur", () => {
+  expect(validatePateIngredients([{ name: "Lait", quantity: "", lot: "LOT", unit: "L" }])).toEqual(["Lait : quantité (L) obligatoire"]);
+});
 test("autres ingrédients avec lot", () => {
   expect(validatePateIngredients([{ name: "Lait", quantity: "100", lot: "" }])).toEqual(["Lait : N° de lot obligatoire"]);
 });

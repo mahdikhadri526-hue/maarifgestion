@@ -7,7 +7,7 @@ export const PATE_MANAGER_CONTROLS = [
 export function validatePateIngredients(ingredients: IngredientLine[]): string[] {
   return ingredients.flatMap((i) => {
     const errors: string[] = [];
-    if (!(Number(i.quantity) > 0)) errors.push(`${i.name} : quantité (g) obligatoire`);
+    if (!(Number(i.quantity) > 0)) errors.push(`${i.name} : quantité${i.unit ? ` (${i.unit})` : " (g)"} obligatoire`);
     if (i.name !== "Œuf" && !i.lot.trim()) errors.push(`${i.name} : N° de lot obligatoire`);
     return errors;
   });
