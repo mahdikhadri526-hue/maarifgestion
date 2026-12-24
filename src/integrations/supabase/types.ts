@@ -1531,6 +1531,33 @@ export type Database = {
           },
         ]
       }
+      material_hidden_ingredients: {
+        Row: {
+          created_at: string
+          ingredient_id: string
+          pdv_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          ingredient_id: string
+          pdv_id: string
+        }
+        Update: {
+          created_at?: string
+          ingredient_id?: string
+          pdv_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "material_hidden_ingredients_pdv_id_fkey"
+            columns: ["pdv_id"]
+            isOneToOne: false
+            referencedRelation: "pdvs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       mise_en_place_stocks: {
         Row: {
           created_at: string

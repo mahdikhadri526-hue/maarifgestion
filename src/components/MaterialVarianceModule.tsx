@@ -19,6 +19,8 @@ import { MaterialActualDetails } from "@/components/MaterialActualDetails";
 import { useSharedCatalogRevision } from "@/hooks/useSharedCatalogRevision";
 import { useWeeklyArticleSettings } from "@/hooks/useWeeklyArticleSettings";
 import { isWeeklyArticleVisible } from "@/lib/weeklyArticleSettings";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { loadMaterialHiddenIngredients, setMaterialIngredientHidden } from "@/lib/materialHiddenIngredients";
 import { moveMaterialSale, orderMaterialSales, readMaterialSalesOrder } from "@/lib/materialSalesOrder";
 
 const categoryLabels: Record<string, string> = { surplace: "Sur place", emporter: "Emporter", tartes: "Tartes", autres: "Autres", alimentaire: "Alimentaire", emballage: "Emballage" };
@@ -49,13 +51,26 @@ export function MaterialVarianceModule() {
   const canEdit = can("edit_ecarts");
   const [displayUnits, setDisplayUnits] = useState<Record<string, string>>(() => { try { return JSON.parse(localStorage.getItem("material-display-units") ?? "{}"); } catch { return {}; } });
   const setDisplayUnit = (id: string, unit: string) => setDisplayUnits(previous => { const next = { ...previous, [id]: unit }; localStorage.setItem("material-display-units", JSON.stringify(next)); return next; });
-  const [hiddenIds, setHiddenIds] = useState<string[]>(() => { try { const value = JSON.parse(localStorage.getItem("material-hidden-ingredients") ?? "[]"); return Array.isArray(value) ? value.filter(item => typeof item === "string") : []; } catch { return []; } });
+  const queryClient = useQueryClient();
+  const hiddenKey = ["material-hidden-ingredients", pdvId];
+  const hiddenQuery = useQuery({ queryKey: hiddenKey, enabled: !!pdvId, queryFn: () => loadMaterialHiddenIngredients(pdvId!), refetchOnWindowFocus: "always" });
+  const hiddenIds = hiddenQuery.data ?? [];
   const [manageHidden, setManageHidden] = useState(false);
   const [pinOpen, setPinOpen] = useState(false);
   const [pin, setPin] = useState("");
-  const setHidden = (ids: string[]) => { setHiddenIds(ids); localStorage.setItem("material-hidden-ingredients", JSON.stringify(ids)); };
-  const hideRow = (id: string) => setHidden([...new Set([...hiddenIds, id])]);
-  const showRow = (id: string) => setHidden(hiddenIds.filter(item => item !== id));
+  // Saved in the database per PDV so every device shows the same list; the screen rolls back if the save fails.
+  const setRowHidden = async (id: string, hidden: boolean) => {
+    if (!pdvId) return;
+    const previous = queryClient.getQueryData<string[]>(hiddenKey) ?? [];
+    queryClient.setQueryData<string[]>(hiddenKey, hidden ? [...new Set([...previous, id])] : previous.filter(item => item !== id));
+    try { await setMaterialIngredientHidden(pdvId, id, hidden); }
+    catch (cause) {
+      queryClient.setQueryData<string[]>(hiddenKey, previous);
+      toast.error("Masquage non enregistré", { description: cause instanceof Error ? cause.message : "Vérifiez la connexion puis réessayez." });
+    }
+  };
+  const hideRow = (id: string) => void setRowHidden(id, true);
+  const showRow = (id: string) => void setRowHidden(id, false);
   const submitPin = async () => {
     if (!(await checkKioskPin(pin))) { toast.error("Code incorrect"); setPin(""); return; }
     setPin(""); setPinOpen(false); setManageHidden(true);
