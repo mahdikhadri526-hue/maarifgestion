@@ -194,3 +194,5 @@
 - [x] Passation du fond de roulement : comptage 1/2/5/10/20/50, grands billets en montant total (choix utilisateur encore ouvert), deux managers, crédits avec désignation obligatoire, historique par PDV et écriture manager/admin protégée ; 29 tests réussis, sauvegarde réelle et relecture après actualisation avec compte temporaire vérifiées, affichage mobile vérifié ; données de test et accès temporaires retirés, passations existantes conservées, non publié.
 
 - [x] Coffre : arrivée et sortie distinctes chaque jour, un comptage de chaque par PDV ; anciennes passations conservées, 16 tests réussis, structure et protection des doublons vérifiées en base ; parcours tablette réel non vérifié, non publié.
+
+- [x] Coffre : première saisie entrée, deuxième sortie automatiques sans choix manuel ; bleu/vert et totaux contrastés, 20 tests réussis, ordinateur/téléphone vérifiés avec compte temporaire et données simulées ; aucun comptage réel créé, non publié.

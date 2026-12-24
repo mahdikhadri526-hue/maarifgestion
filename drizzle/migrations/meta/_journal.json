@@ -680,6 +680,13 @@
       "when": 1798155158809,
       "tag": "0096_daily_arrival_departure_cash_counts",
       "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1798155499527,
+      "tag": "0097_automatic_cash_count_order",
+      "breakpoints": true
     }
   ]
 }

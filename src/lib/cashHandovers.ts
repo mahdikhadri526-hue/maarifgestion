@@ -4,7 +4,9 @@ export const CASH_DENOMINATIONS = [1, 2, 5, 10, 20, 50] as const;
 export type CashCounts = Record<string, number>;
 export type CashCredit = { designation: string; amount: number };
 export type CashCountType = "arrival" | "departure";
-export const cashCountLabel = (type?: CashCountType | null) => type === "arrival" ? "Arrivée" : type === "departure" ? "Sortie" : "Ancienne passation";
+export const cashCountLabel = (type?: CashCountType | null) => type === "arrival" ? "Entrée" : type === "departure" ? "Sortie" : "Ancienne passation";
+export const nextCashCountType = (saved: readonly CashCountType[]): CashCountType | null =>
+  !saved.includes("arrival") ? "arrival" : !saved.includes("departure") ? "departure" : null;
 export type CashHandoverInput = {
   count_type: CashCountType;
   incoming_manager: string; occurred_at: string;
@@ -59,7 +61,7 @@ export async function saveCashHandover(pdvId: string, userId: string, input: Cas
     occurred_at: new Date(input.occurred_at).toISOString(),
     credits: input.credits.map((c) => ({ ...c, designation: c.designation.trim() })),
   }).select("*").single();
-  if (error?.code === "23505") throw new Error("Ce comptage est déjà enregistré pour ce jour. L’autre comptage reste disponible.");
+  if (error?.code === "23505") throw new Error("Les deux comptages du coffre sont déjà enregistrés pour ce jour.");
   if (error) throw error;
   return data as unknown as CashHandover;
 }

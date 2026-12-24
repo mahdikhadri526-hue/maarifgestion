@@ -24,15 +24,25 @@ it("bloque un crédit sans désignation puis enregistre le manager et le comptag
   await waitFor(() => expect(state.save).toHaveBeenCalledWith("pdv-a", "user-a", expect.objectContaining({ count_type: "arrival", incoming_manager: "Manager B", denominations_in_dirhams: true, denominations: expect.objectContaining({ 2: 100 }), credits: [{ designation: "Client A", amount: 25.5 }] })));
   await screen.findByRole("button", { name: "Nouvelle passation du coffre" });
 });
-it("permet la sortie du même jour sans doubler l’arrivée", async () => {
+it("attribue automatiquement la sortie au deuxième comptage sans choix manuel", async () => {
   state.daily = ["arrival"]; state.save.mockResolvedValue({}); mount();
   fireEvent.click(screen.getByRole("button", { name: "Nouvelle passation du coffre" }));
-  await screen.findByText("Arrivée : Enregistré");
-  expect(screen.getByRole("button", { name: "Enregistrer le coffre" })).toBeDisabled();
-  fireEvent.click(screen.getByRole("radio", { name: /^Sortie$/ }));
+  await screen.findByText("Comptage automatique : Sortie");
+  expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Enregistrer le coffre" })).toBeEnabled();
   fireEvent.change(screen.getByLabelText("Manager qui prend le coffre *"), { target: { value: "Manager B" } });
   fireEvent.click(screen.getByRole("button", { name: "Enregistrer le coffre" }));
   await waitFor(() => expect(state.save).toHaveBeenCalledWith("pdv-a", "user-a", expect.objectContaining({ count_type: "departure" })));
+});
+it("bloque le troisième comptage et recommence par l’entrée pour un autre jour", async () => {
+  state.daily = ["arrival", "departure"]; mount();
+  fireEvent.click(screen.getByRole("button", { name: "Nouvelle passation du coffre" }));
+  await screen.findByText("Les deux comptages du jour sont enregistrés.");
+  expect(screen.getByRole("button", { name: "Enregistrer le coffre" })).toBeDisabled();
+  state.daily = [];
+  fireEvent.change(screen.getByLabelText("Date et heure du coffre *"), { target: { value: "2026-12-01T10:00" } });
+  await screen.findByText("Comptage automatique : Entrée");
+  expect(screen.getByRole("button", { name: "Enregistrer le coffre" })).toBeEnabled();
 });
 it("ne propose pas la saisie aux lecteurs", async () => {
   state.role = "viewer"; mount(); await screen.findByText("Aucune passation du coffre sur cette page.");
