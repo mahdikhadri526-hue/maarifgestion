@@ -40,7 +40,7 @@ export function CashHandoverCard() {
   }, onError: (cause) => setError(cause instanceof Error ? cause.message : "La passation du coffre n’a pas pu être enregistrée. Réessayez.") });
   const submit = () => { const invalid = alreadySaved ? "Les deux comptages du coffre sont déjà enregistrés pour ce jour." : validateCashHandover(input); setError(invalid); if (!invalid && !daily.isFetching && !daily.isError && canSave && pdvId && user) save.mutate(); };
   return <Card className="overflow-hidden border-primary/20">
-    <CardHeader className="space-y-3 p-4 sm:p-5">
+    <CardHeader className="space-y-3 bg-primary/5 p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3"><CardTitle className="flex items-center gap-2 text-lg"><Vault className="h-5 w-5" />Passation fond de roulement</CardTitle>
         {canSave && !open && <Button variant="secondary" onClick={() => setOpen(true)}><Plus />Nouvelle passation du coffre</Button>}</div>
       <CardDescription>Premier comptage : entrée. Deuxième comptage : sortie. Le classement est automatique.</CardDescription>
