@@ -10,7 +10,9 @@ const mount = () => render(<QueryClientProvider client={new QueryClient({ defaul
 afterEach(() => { state.role = "manager"; state.daily = []; vi.clearAllMocks(); });
 it("bloque un crédit sans désignation puis enregistre le manager et le comptage du PDV", async () => {
   state.save.mockResolvedValue({}); mount();
-  fireEvent.click(screen.getByRole("button", { name: "Nouvelle passation du coffre" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Entrée" })).toBeEnabled());
+  expect(screen.getByRole("button", { name: "Sortie" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Entrée" }));
   await waitFor(() => expect(screen.getByRole("button", { name: "Enregistrer le coffre" })).toBeEnabled());
   expect(screen.queryByLabelText("Manager sortant *")).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Manager qui prend le coffre *"), { target: { value: "Manager B" } });
@@ -22,11 +24,13 @@ it("bloque un crédit sans désignation puis enregistre le manager et le comptag
   fireEvent.change(screen.getByLabelText("Désignation du crédit 1 *"), { target: { value: "Client A" } });
   fireEvent.click(screen.getByRole("button", { name: "Enregistrer le coffre" }));
   await waitFor(() => expect(state.save).toHaveBeenCalledWith("pdv-a", "user-a", expect.objectContaining({ count_type: "arrival", incoming_manager: "Manager B", denominations_in_dirhams: true, denominations: expect.objectContaining({ 2: 100 }), credits: [{ designation: "Client A", amount: 25.5 }] })));
-  await screen.findByRole("button", { name: "Nouvelle passation du coffre" });
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Enregistrer le coffre" })).not.toBeInTheDocument());
 });
 it("attribue automatiquement la sortie au deuxième comptage sans choix manuel", async () => {
   state.daily = ["arrival"]; state.save.mockResolvedValue({}); mount();
-  fireEvent.click(screen.getByRole("button", { name: "Nouvelle passation du coffre" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Sortie" })).toBeEnabled());
+  expect(screen.getByRole("button", { name: "Entrée" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Sortie" }));
   await screen.findByText("Comptage automatique : Sortie");
   expect(screen.queryByRole("radio")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Enregistrer le coffre" })).toBeEnabled();
@@ -35,10 +39,15 @@ it("attribue automatiquement la sortie au deuxième comptage sans choix manuel",
   await waitFor(() => expect(state.save).toHaveBeenCalledWith("pdv-a", "user-a", expect.objectContaining({ count_type: "departure" })));
 });
 it("bloque le troisième comptage et recommence par l’entrée pour un autre jour", async () => {
-  state.daily = ["arrival", "departure"]; mount();
-  fireEvent.click(screen.getByRole("button", { name: "Nouvelle passation du coffre" }));
+  mount();
+  await waitFor(() => expect(screen.getByRole("button", { name: "Entrée" })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "Entrée" }));
+  state.daily = ["arrival", "departure"];
+  fireEvent.change(screen.getByLabelText("Date et heure du coffre *"), { target: { value: "2026-12-02T10:00" } });
   await screen.findByText("Les deux comptages du jour sont enregistrés.");
   expect(screen.getByRole("button", { name: "Enregistrer le coffre" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Entrée" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Sortie" })).toBeDisabled();
   state.daily = [];
   fireEvent.change(screen.getByLabelText("Date et heure du coffre *"), { target: { value: "2026-12-01T10:00" } });
   await screen.findByText("Comptage automatique : Entrée");
@@ -46,5 +55,6 @@ it("bloque le troisième comptage et recommence par l’entrée pour un autre jo
 });
 it("ne propose pas la saisie aux lecteurs", async () => {
   state.role = "viewer"; mount(); await screen.findByText("Aucune passation du coffre sur cette page.");
-  expect(screen.queryByRole("button", { name: "Nouvelle passation du coffre" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Entrée" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Sortie" })).not.toBeInTheDocument();
 });

@@ -42,7 +42,10 @@ export function CashHandoverCard() {
   return <Card className="overflow-hidden border-primary/20">
     <CardHeader className="space-y-3 bg-primary/5 p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3"><CardTitle className="flex items-center gap-2 text-lg"><Vault className="h-5 w-5" />Passation fond de roulement</CardTitle>
-        {canSave && !open && <Button variant="secondary" onClick={() => setOpen(true)}><Plus />Nouvelle passation du coffre</Button>}</div>
+        {canSave && <div className="flex gap-2">
+          <Button variant="outline" className="border-primary/30 bg-primary/10 text-primary" disabled={!pdvId || daily.isFetching || daily.isPending || daily.isError || countType !== "arrival"} onClick={() => setOpen(true)}>Entrée</Button>
+          <Button variant="outline" className="border-success/30 bg-success/10 text-foreground" disabled={!pdvId || daily.isFetching || daily.isPending || daily.isError || countType !== "departure"} onClick={() => setOpen(true)}>Sortie</Button>
+        </div>}</div>
       <CardDescription>Premier comptage : entrée. Deuxième comptage : sortie. Le classement est automatique.</CardDescription>
     </CardHeader>
     <CardContent className="space-y-4 p-4 sm:p-5">
