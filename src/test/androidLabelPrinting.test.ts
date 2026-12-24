@@ -69,6 +69,14 @@ describe("Impression iDPRT par la tablette", () => {
     expect(css).toContain(".lbl-page-0 .lbl-frame-0{position:absolute;top:0;left:0;overflow:visible");
   });
 
+  it("empêche un agrandissement iDPRT de couper les lignes au bord du rouleau", () => {
+    const { css } = buildAndroidLabelPrint(
+      [{ fields: fields("Amande caramélisée"), quantity: 1, layout: defaultLabelLayout }],
+      defaultLabelTemplate, { scale: 200 }, [{ x: 0, y: 0, w: 54, h: 36 }],
+    );
+    expect(css).toContain("transform:translate(2mm,2mm) scale(1)");
+  });
+
   it("normalise les valeurs iDPRT et préserve les réglages Datamax et iDPRT séparément", () => {
     expect(normalizeIdprtPrintSettings({ rotation: 45, scale: 10 })).toEqual({ rotation: 0, scale: 20 });
     expect(normalizeIdprtPrintSettings({ rotation: 270, scale: 250 })).toEqual({ rotation: 270, scale: 200 });
