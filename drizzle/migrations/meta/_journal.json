@@ -673,6 +673,13 @@
       "when": 1798155053447,
       "tag": "0095_cash_denominations_as_dirham_amounts",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1798155158809,
+      "tag": "0096_daily_arrival_departure_cash_counts",
+      "breakpoints": true
     }
   ]
 }

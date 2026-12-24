@@ -3,15 +3,19 @@ import { supabase } from "@/integrations/supabase/client";
 export const CASH_DENOMINATIONS = [1, 2, 5, 10, 20, 50] as const;
 export type CashCounts = Record<string, number>;
 export type CashCredit = { designation: string; amount: number };
+export type CashCountType = "arrival" | "departure";
+export const cashCountLabel = (type?: CashCountType | null) => type === "arrival" ? "Arrivée" : type === "departure" ? "Sortie" : "Ancienne passation";
 export type CashHandoverInput = {
+  count_type: CashCountType;
   incoming_manager: string; occurred_at: string;
   denominations: CashCounts; denominations_in_dirhams: boolean; large_notes_amount: number; credits: CashCredit[];
 };
-export type CashHandover = CashHandoverInput & { id: string; pdv_id: string; created_by: string; created_at: string; outgoing_manager?: string | null };
+export type CashHandover = Omit<CashHandoverInput, "count_type"> & { count_type: CashCountType | null; count_day: string; id: string; pdv_id: string; created_by: string; created_at: string; outgoing_manager?: string | null };
 export const emptyCashCounts = (): CashCounts => Object.fromEntries(CASH_DENOMINATIONS.map((n) => [String(n), 0]));
 export const cashAmount = (value: string): number => value.trim() === "" ? 0 : Number(value.replace(",", "."));
 const validAmount = (n: number) => Number.isFinite(n) && n >= 0 && n <= 9999999999.99 && Math.abs(n * 100 - Math.round(n * 100)) < 0.0001;
 export function validateCashHandover(input: CashHandoverInput): string | null {
+  if (!["arrival", "departure"].includes(input.count_type)) return "Choisissez le comptage d’arrivée ou de sortie.";
   if (!input.incoming_manager.trim()) return "Renseignez le manager qui prend le coffre.";
   if (!input.occurred_at || Number.isNaN(new Date(input.occurred_at).getTime())) return "Renseignez la date et l’heure.";
   if (CASH_DENOMINATIONS.some((n) => input.denominations_in_dirhams
@@ -40,6 +44,12 @@ export async function loadCashHandovers(pdvId: string, page: number) {
   if (error) throw error;
   return (data ?? []) as unknown as CashHandover[];
 }
+export async function loadDailyCashHandovers(pdvId: string, day: string) {
+  const { data, error } = await supabase.from("cash_handovers").select("count_type")
+    .eq("pdv_id", pdvId).eq("count_day", day).not("count_type", "is", null).order("id");
+  if (error) throw error;
+  return (data ?? []).map((row) => row.count_type as CashCountType);
+}
 export async function saveCashHandover(pdvId: string, userId: string, input: CashHandoverInput) {
   const invalid = validateCashHandover(input);
   if (invalid) throw new Error(invalid);
@@ -49,6 +59,7 @@ export async function saveCashHandover(pdvId: string, userId: string, input: Cas
     occurred_at: new Date(input.occurred_at).toISOString(),
     credits: input.credits.map((c) => ({ ...c, designation: c.designation.trim() })),
   }).select("*").single();
+  if (error?.code === "23505") throw new Error("Ce comptage est déjà enregistré pour ce jour. L’autre comptage reste disponible.");
   if (error) throw error;
   return data as unknown as CashHandover;
 }

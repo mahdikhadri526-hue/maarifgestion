@@ -284,6 +284,8 @@ export type Database = {
       }
       cash_handovers: {
         Row: {
+          count_day: string | null
+          count_type: string | null
           created_at: string
           created_by: string
           credits: NonNullable<Json>
@@ -298,6 +300,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          count_day?: never
+          count_type?: string | null
           created_at?: string
           created_by: string
           credits?: NonNullable<Json>
@@ -311,6 +315,8 @@ export type Database = {
           pdv_id: string
         }
         Update: {
+          count_day?: never
+          count_type?: string | null
           created_at?: string
           created_by?: string
           credits?: NonNullable<Json>

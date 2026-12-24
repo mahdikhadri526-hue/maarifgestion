@@ -192,3 +192,5 @@
 - [x] Volet existant déplacé dans la table Passation, retiré du tableau de bord ; données, fonctions et accès PDV conservés, 19 tests réussis (navigation, absence de doublon, écrit/vocal et historique), compilation valide ; parcours sur tablette réelle non vérifié, non publié.
 
 - [x] Passation du fond de roulement : comptage 1/2/5/10/20/50, grands billets en montant total (choix utilisateur encore ouvert), deux managers, crédits avec désignation obligatoire, historique par PDV et écriture manager/admin protégée ; 29 tests réussis, sauvegarde réelle et relecture après actualisation avec compte temporaire vérifiées, affichage mobile vérifié ; données de test et accès temporaires retirés, passations existantes conservées, non publié.
+
+- [x] Coffre : arrivée et sortie distinctes chaque jour, un comptage de chaque par PDV ; anciennes passations conservées, 16 tests réussis, structure et protection des doublons vérifiées en base ; parcours tablette réel non vérifié, non publié.
