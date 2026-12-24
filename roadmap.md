@@ -190,3 +190,5 @@
 - [x] Autocontrôles pâtes et Cornet/Tulipe/Gaufrette : unités par ingrédient administrables et communes à tous les PDV ; unité conservée dans les nouvelles fiches et leur historique/PDF, anciens lots et quantités inchangés ; politiques administrateur vérifiées, 27 tests ciblés réussis ; parcours réel entre tablettes non vérifié, non publié.
 
 - [x] Volet existant déplacé dans la table Passation, retiré du tableau de bord ; données, fonctions et accès PDV conservés, 19 tests réussis (navigation, absence de doublon, écrit/vocal et historique), compilation valide ; parcours sur tablette réelle non vérifié, non publié.
+
+- [x] Passation du fond de roulement : comptage 1/2/5/10/20/50, grands billets en montant total (choix utilisateur encore ouvert), deux managers, crédits avec désignation obligatoire, historique par PDV et écriture manager/admin protégée ; 29 tests réussis, sauvegarde réelle et relecture après actualisation avec compte temporaire vérifiées, affichage mobile vérifié ; données de test et accès temporaires retirés, passations existantes conservées, non publié.

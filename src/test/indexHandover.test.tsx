@@ -10,6 +10,7 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({
 vi.mock("@/lib/productCatalog", () => ({ loadProductCatalog: async () => [] }));
 vi.mock("@/hooks/useSharedCatalogRevision", () => ({ useSharedCatalogRevision: () => 0 }));
 vi.mock("@/components/PdvHandoverCard", () => ({ PdvHandoverCard: () => <button>Nouvelle passation</button> }));
+vi.mock("@/components/CashHandoverCard", () => ({ CashHandoverCard: () => <div>Passation fond de roulement</div> }));
 vi.mock("@/components/MovementHistory", () => ({ MovementHistory: () => <div>Historique autorisé</div> }));
 vi.mock("@/components/LotManagement", () => ({ ExpiryAlerts: () => null, StockOutAlerts: () => null, LowStockAlerts: () => null, PendingAutocontrolAlerts: () => null }));
 vi.mock("@/components/pep/PepTodayCard", () => ({ PepTodayCard: () => null }));

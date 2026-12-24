@@ -282,6 +282,54 @@ export type Database = {
           },
         ]
       }
+      cash_handovers: {
+        Row: {
+          created_at: string
+          created_by: string
+          credits: NonNullable<Json>
+          denominations: NonNullable<Json>
+          id: string
+          incoming_manager: string
+          large_notes_amount: number
+          occurred_at: string
+          outgoing_manager: string
+          pdv_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          credits?: NonNullable<Json>
+          denominations?: NonNullable<Json>
+          id?: string
+          incoming_manager: string
+          large_notes_amount?: number
+          occurred_at: string
+          outgoing_manager: string
+          pdv_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          credits?: NonNullable<Json>
+          denominations?: NonNullable<Json>
+          id?: string
+          incoming_manager?: string
+          large_notes_amount?: number
+          occurred_at?: string
+          outgoing_manager?: string
+          pdv_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cash_handovers_pdv_id_fkey"
+            columns: ["pdv_id"]
+            isOneToOne: false
+            referencedRelation: "pdvs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       claims_returns: {
         Row: {
           action_corrective: string | null

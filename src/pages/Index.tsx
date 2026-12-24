@@ -28,6 +28,7 @@ const AnomalyCenter = lazy(() => import("@/components/anomalies/AnomalyCenter").
 import { LayoutDashboard, History, PlusCircle, Database, FileText, BarChart3, ClipboardList, Boxes, ClipboardCheck, CalendarDays, ArrowRight, ArrowLeftRight, Thermometer, ChefHat, Sparkles, Snowflake, Scale, CalendarClock, Wrench, ScanFace, Users, Printer, MessageSquareWarning } from "lucide-react";
 import { PepTodayCard } from "@/components/pep/PepTodayCard";
 import { PdvHandoverCard } from "@/components/PdvHandoverCard";
+import { CashHandoverCard } from "@/components/CashHandoverCard";
 import { TechAlertsCard } from "@/components/tech/TechAlertsCard";
 import { ManagerVerifyAlert } from "@/components/tech/ManagerVerifyAlert";
 import { isTechEnabled, isPreviewHost, TECH_ACCOUNT_EMAILS } from "@/lib/techFeature";
@@ -324,7 +325,7 @@ const Index = () => {
           ) : null}
           <div className="page-module-content">
           <Suspense fallback={<TabFallback />}>
-            {tab === "passation" && !isTechAccount && !!pdvId && <PdvHandoverCard />}
+            {tab === "passation" && !isTechAccount && !!pdvId && <div className="space-y-5"><PdvHandoverCard /><CashHandoverCard key={pdvId} /></div>}
             {tab === "stock-initial" && <InitialStockForm key={refreshKey} onUpdated={refresh} />}
             {tab === "mouvements" && (
               <div key={refreshKey} className="max-w-xl mx-auto">

@@ -1,0 +1,45 @@
+import { supabase } from "@/integrations/supabase/client";
+
+export const CASH_DENOMINATIONS = [1, 2, 5, 10, 20, 50] as const;
+export type CashCounts = Record<string, number>;
+export type CashCredit = { designation: string; amount: number };
+export type CashHandoverInput = {
+  outgoing_manager: string; incoming_manager: string; occurred_at: string;
+  denominations: CashCounts; large_notes_amount: number; credits: CashCredit[];
+};
+export type CashHandover = CashHandoverInput & { id: string; pdv_id: string; created_by: string; created_at: string };
+export const emptyCashCounts = (): CashCounts => Object.fromEntries(CASH_DENOMINATIONS.map((n) => [String(n), 0]));
+export const cashAmount = (value: string): number => value.trim() === "" ? 0 : Number(value.replace(",", "."));
+const validAmount = (n: number) => Number.isFinite(n) && n >= 0 && n <= 9999999999.99 && Math.abs(n * 100 - Math.round(n * 100)) < 0.0001;
+export function validateCashHandover(input: CashHandoverInput): string | null {
+  if (!input.outgoing_manager.trim() || !input.incoming_manager.trim()) return "Renseignez les deux managers.";
+  if (!input.occurred_at || Number.isNaN(new Date(input.occurred_at).getTime())) return "Renseignez la date et l’heure.";
+  if (CASH_DENOMINATIONS.some((n) => !Number.isInteger(input.denominations[n]) || input.denominations[n] < 0 || input.denominations[n] > 1000000)) return "Les quantités doivent être des nombres entiers positifs ou zéro.";
+  if (!validAmount(input.large_notes_amount)) return "Montant des grands billets invalide (deux décimales maximum).";
+  if (input.credits.some((c) => !c.designation.trim())) return "Chaque crédit doit avoir une désignation.";
+  if (input.credits.some((c) => !validAmount(c.amount) || c.amount <= 0)) return "Chaque crédit doit avoir un montant positif (deux décimales maximum).";
+  return null;
+}
+export function cashHandoverTotals(input: Pick<CashHandoverInput, "denominations" | "large_notes_amount" | "credits">) {
+  const cash = (CASH_DENOMINATIONS.reduce((sum, n) => sum + n * (input.denominations[n] || 0) * 100, 0) + Math.round(input.large_notes_amount * 100)) / 100;
+  const credits = input.credits.reduce((sum, c) => sum + Math.round(c.amount * 100), 0) / 100;
+  return { cash, credits };
+}
+export async function loadCashHandovers(pdvId: string, page: number) {
+  const { data, error } = await supabase.from("cash_handovers").select("*").eq("pdv_id", pdvId)
+    .order("created_at", { ascending: false }).order("id", { ascending: false }).range(page * 20, page * 20 + 19);
+  if (error) throw error;
+  return (data ?? []) as unknown as CashHandover[];
+}
+export async function saveCashHandover(pdvId: string, userId: string, input: CashHandoverInput) {
+  const invalid = validateCashHandover(input);
+  if (invalid) throw new Error(invalid);
+  const { data, error } = await supabase.from("cash_handovers").insert({
+    pdv_id: pdvId, created_by: userId, ...input,
+    outgoing_manager: input.outgoing_manager.trim(), incoming_manager: input.incoming_manager.trim(),
+    occurred_at: new Date(input.occurred_at).toISOString(),
+    credits: input.credits.map((c) => ({ ...c, designation: c.designation.trim() })),
+  }).select("*").single();
+  if (error) throw error;
+  return data as unknown as CashHandover;
+}
