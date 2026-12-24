@@ -285,7 +285,8 @@ describe("Formulaire étiquettes", () => {
     await waitFor(() => expect(tabletPrint).toHaveBeenCalledTimes(1));
     const style = document.getElementById("android-label-print-style")?.textContent ?? "";
     expect(style).toContain("@page lbl0{size:40mm 58mm;margin:0}");
-    expect(style).toContain("transform:rotate(270deg) scale(0.29)");
+    expect(style).toContain("transform:translate(0mm,58mm) rotate(270deg);");
+    expect(style).toContain("scale(0.29)");
     expect(mocks.print).not.toHaveBeenCalled();
     expect(mocks.saveLayout).not.toHaveBeenCalled();
     tabletPrint.mockRestore();

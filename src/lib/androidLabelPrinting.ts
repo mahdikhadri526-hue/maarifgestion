@@ -11,6 +11,7 @@ export const IDPRT_ROTATIONS: readonly IdprtRotation[] = [0, 90, 180, 270];
 export const defaultIdprtPrintSettings: IdprtPrintSettings = { rotation: 0, scale: 100 };
 export const IDPRT_LABEL_WIDTH_MM = 58;
 export const IDPRT_LABEL_HEIGHT_MM = 40;
+const IDPRT_FIT = "contenu";
 
 const ROOT_ID = "android-label-print-root";
 const STYLE_ID = "android-label-print-style";
@@ -30,7 +31,10 @@ export async function loadIdprtPrintSettings(pdvId: string): Promise<IdprtPrintS
   if (error) throw error;
   const stored = data?.settings && typeof data.settings === "object" && !Array.isArray(data.settings)
     ? (data.settings as Record<string, unknown>) : {};
-  return normalizeIdprtPrintSettings(stored.idprt);
+  const saved = normalizeIdprtPrintSettings(stored.idprt);
+  // Sizes saved before the automatic fit compensated a different rendering: restart from 100 %.
+  const fitted = (stored.idprt as Record<string, unknown> | undefined)?.fit === IDPRT_FIT;
+  return fitted ? saved : { ...saved, scale: 100 };
 }
 
 /** Saves only the iDPRT adjustment for this PDV, preserving all Datamax settings as-is. */
@@ -42,7 +46,7 @@ export async function saveIdprtPrintSettings(pdvId: string, next: IdprtPrintSett
     ? (data.settings as Record<string, unknown>) : {};
   const { error } = await supabase.from("label_pdv_print_settings").upsert({
     pdv_id: pdvId,
-    settings: { ...existing, idprt: normalized } as never,
+    settings: { ...existing, idprt: { ...normalized, fit: IDPRT_FIT } } as never,
     updated_at: new Date().toISOString(),
   });
   if (error) throw error;
@@ -57,56 +61,107 @@ function roundFactor(value: number): number {
   return Math.round(value * 10000) / 10000;
 }
 
+/** Printed area of a label inside its own layout, in mm (text and logo only). */
+export type LabelContentBox = { x: number; y: number; w: number; h: number };
+const CONTENT_MARGIN_MM = 2;
+
+function renderJob(job: AndroidLabelJob, template: string, tag: string) {
+  const layout = normalizeLabelLayout(job.layout);
+  const document = applyLabelLayout(renderLabelTemplate(template, job.fields, "html", true), layout);
+  const style = document.match(/<style>([\s\S]*?)<\/style>/i)?.[1] ?? "";
+  const body = document.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? "";
+  const scope = (value: string) => value.replace(/lbl-(frame|content)/g, `lbl-$1-${tag}`);
+  // The label size belongs to each page, never to the whole application document.
+  return { layout, style: scope(style).replace(/html,body\{[^}]*\}/, ""), body: scope(body) };
+}
+
 /**
- * Builds the print-only markup for the iDPRT 58x40mm roll: every product's saved layout
- * is automatically fitted proportionally onto the fixed 58x40mm page (so different Datamax
- * product sizes print at the same consistent size), then adjusted by the PDV's iDPRT-only
- * rotation and scale without changing the page size.
+ * Builds the print-only markup for the iDPRT 58x40mm roll. When the printed area of a label
+ * is known (contentBoxes), its text and logo are centred and fitted to the roll whatever the
+ * Datamax offsets are, so nothing is cut; otherwise the whole saved layout is fitted.
  */
 export function buildAndroidLabelPrint(
   jobs: AndroidLabelJob[],
   template: string,
   options?: Partial<IdprtPrintSettings>,
+  contentBoxes?: (LabelContentBox | null)[],
 ): { css: string; html: string; pages: number } {
   if (!jobs.length) throw new Error("Renseignez au moins une quantité à imprimer.");
   const idprt = normalizeIdprtPrintSettings(options);
   const swapped = idprt.rotation === 90 || idprt.rotation === 270;
   const pageW = swapped ? IDPRT_LABEL_HEIGHT_MM : IDPRT_LABEL_WIDTH_MM;
   const pageH = swapped ? IDPRT_LABEL_WIDTH_MM : IDPRT_LABEL_HEIGHT_MM;
+  const rot = idprt.rotation === 90 ? `transform:translate(${IDPRT_LABEL_HEIGHT_MM}mm,0mm) rotate(90deg);`
+    : idprt.rotation === 180 ? `transform:translate(${IDPRT_LABEL_WIDTH_MM}mm,${IDPRT_LABEL_HEIGHT_MM}mm) rotate(180deg);`
+    : idprt.rotation === 270 ? `transform:translate(0mm,${IDPRT_LABEL_WIDTH_MM}mm) rotate(270deg);`
+    : "";
   let css = `@media screen{#${ROOT_ID}{display:none}}@media print{html,body{margin:0!important;padding:0!important;background:#fff!important}body>*:not(#${ROOT_ID}){display:none!important}}`;
   let html = "";
   let pages = 0;
   jobs.forEach((job, index) => {
     const error = validateLabel(job.fields, job.quantity);
     if (error) throw new Error(`${job.fields.nom || "Étiquette"} : ${error}`);
-    const normalizedLayout = normalizeLabelLayout(job.layout);
-    const document = applyLabelLayout(renderLabelTemplate(template, job.fields, "html", true), normalizedLayout);
-    const style = document.match(/<style>([\s\S]*?)<\/style>/i)?.[1] ?? "";
-    const body = document.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? "";
-    const scope = (value: string) => value.replace(/lbl-(frame|content)/g, `lbl-$1-${index}`);
-    const scopedStyle = scope(style)
-      // The label size belongs to each page, never to the whole application document.
-      .replace(/html,body\{[^}]*\}/, "");
-    const fit = Math.min(IDPRT_LABEL_WIDTH_MM / normalizedLayout.width, IDPRT_LABEL_HEIGHT_MM / normalizedLayout.height);
-    const factor = roundFactor(fit * (idprt.scale / 100));
-    const scaledW = normalizedLayout.width * factor;
-    const scaledH = normalizedLayout.height * factor;
-    const visW = swapped ? scaledH : scaledW;
-    const visH = swapped ? scaledW : scaledH;
-    const offX = roundMm((pageW - visW) / 2);
-    const offY = roundMm((pageH - visH) / 2);
-    const pos = idprt.rotation === 90 ? `top:${offY}mm;left:${roundMm(offX + visW)}mm;`
-      : idprt.rotation === 180 ? `top:${roundMm(offY + visH)}mm;left:${roundMm(offX + visW)}mm;`
-      : idprt.rotation === 270 ? `top:${roundMm(offY + visH)}mm;left:${offX}mm;`
-      : `top:${offY}mm;left:${offX}mm;`;
-    const transform = idprt.rotation ? `rotate(${idprt.rotation}deg) scale(${factor})` : `scale(${factor})`;
-    css += scopedStyle.replace(/@page\{[^}]*\}/, `@page lbl${index}{size:${pageW}mm ${pageH}mm;margin:0}`)
+    const { layout, style, body } = renderJob(job, template, String(index));
+    const measured = contentBoxes?.[index] ?? null;
+    const box = measured ?? { x: 0, y: 0, w: layout.width, h: layout.height };
+    const margin = measured ? CONTENT_MARGIN_MM : 0;
+    const fit = Math.min((IDPRT_LABEL_WIDTH_MM - 2 * margin) / box.w, (IDPRT_LABEL_HEIGHT_MM - 2 * margin) / box.h);
+    const factor = roundFactor(Math.min(3, Math.max(0.2, fit)) * (idprt.scale / 100));
+    const tx = roundMm((IDPRT_LABEL_WIDTH_MM - box.w * factor) / 2 - box.x * factor);
+    const ty = roundMm((IDPRT_LABEL_HEIGHT_MM - box.h * factor) / 2 - box.y * factor);
+    css += style.replace(/@page\{[^}]*\}/, `@page lbl${index}{size:${pageW}mm ${pageH}mm;margin:0}`)
       + `.lbl-page-${index}{position:relative;width:${pageW}mm;height:${pageH}mm;overflow:hidden;page:lbl${index};break-after:page;page-break-after:always;background:#fff;color:#000}`
-      + `.lbl-page-${index} .lbl-frame-${index}{position:absolute;${pos}transform:${transform};transform-origin:top left;background:#fff;color:#000}`;
-    html += `<div class="lbl-page-${index}">${scope(body)}</div>`.repeat(job.quantity);
+      + `.lbl-rot-${index}{position:absolute;top:0;left:0;width:${IDPRT_LABEL_WIDTH_MM}mm;height:${IDPRT_LABEL_HEIGHT_MM}mm;transform-origin:top left;${rot}}`
+      + `.lbl-page-${index} .lbl-frame-${index}{position:absolute;top:0;left:0;overflow:visible;transform:translate(${tx}mm,${ty}mm) scale(${factor});transform-origin:top left;color:#000}`;
+    html += `<div class="lbl-page-${index}"><div class="lbl-rot-${index}">${body}</div></div>`.repeat(job.quantity);
     pages += job.quantity;
   });
   return { css, html, pages };
+}
+
+/** Measures where the text and logo of each label really sit, so the print can centre and fit them. */
+function measureContentBoxes(jobs: AndroidLabelJob[], template: string): (LabelContentBox | null)[] {
+  const host = document.createElement("div");
+  host.setAttribute("aria-hidden", "true");
+  host.style.cssText = "position:fixed;left:-10000px;top:0;visibility:hidden;pointer-events:none";
+  document.body.appendChild(host);
+  try {
+    return jobs.map((job, index) => {
+      try {
+        const tag = `m${index}`;
+        const { layout, style, body } = renderJob(job, template, tag);
+        host.innerHTML = `<style>${style.replace(/@page\{[^}]*\}/, "")}</style>${body}`;
+        const frame = host.querySelector(`.lbl-frame-${tag}`);
+        const content = host.querySelector(`.lbl-content-${tag}`);
+        if (!frame || !content) return null;
+        const frameRect = frame.getBoundingClientRect();
+        const pxPerMm = frameRect.width / layout.width;
+        if (!(pxPerMm > 0)) return null;
+        let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+        const add = (rect: DOMRect) => {
+          if (!rect || rect.width <= 0 || rect.height <= 0) return;
+          left = Math.min(left, rect.left); top = Math.min(top, rect.top);
+          right = Math.max(right, rect.right); bottom = Math.max(bottom, rect.bottom);
+        };
+        const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          if (!node.textContent?.trim()) continue;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          add(range.getBoundingClientRect());
+        }
+        content.querySelectorAll("img").forEach(img => add(img.getBoundingClientRect()));
+        const w = (right - left) / pxPerMm;
+        const h = (bottom - top) / pxPerMm;
+        if (!(w >= 1) || !(h >= 1)) return null;
+        return { x: (left - frameRect.left) / pxPerMm, y: (top - frameRect.top) / pxPerMm, w, h };
+      } catch {
+        return null;
+      }
+    });
+  } finally {
+    host.remove();
+  }
 }
 
 export function clearAndroidLabelPrint(): void {
@@ -120,8 +175,10 @@ export function printLabelsWithAndroid(
   template: string,
   options?: Partial<IdprtPrintSettings>,
 ): number {
-  const { css, html, pages } = buildAndroidLabelPrint(jobs, template, options);
+  // Validates first, so an incomplete label never reaches the measuring step.
+  buildAndroidLabelPrint(jobs, template, options);
   if (typeof window.print !== "function") throw new Error("Cet appareil ne propose pas de fenêtre d’impression.");
+  const { css, html, pages } = buildAndroidLabelPrint(jobs, template, options, measureContentBoxes(jobs, template));
   clearAndroidLabelPrint();
   const style = document.createElement("style");
   style.id = STYLE_ID;
