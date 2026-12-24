@@ -687,6 +687,13 @@
       "when": 1798155499527,
       "tag": "0097_automatic_cash_count_order",
       "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1798156531168,
+      "tag": "0098_cash_count_explicit_choice",
+      "breakpoints": true
     }
   ]
 }

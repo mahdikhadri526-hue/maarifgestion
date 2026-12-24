@@ -11,9 +11,9 @@ afterEach(() => { state.role = "manager"; state.daily = []; vi.clearAllMocks(); 
 it("bloque un crédit sans désignation puis enregistre le manager et le comptage du PDV", async () => {
   state.save.mockResolvedValue({}); mount();
   await waitFor(() => expect(screen.getByRole("button", { name: "Entrée" })).toBeEnabled());
-  expect(screen.getByRole("button", { name: "Sortie" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Sortie" })).toBeEnabled();
   fireEvent.click(screen.getByRole("button", { name: "Entrée" }));
-  await waitFor(() => expect(screen.getByRole("button", { name: "Enregistrer le coffre" })).toBeEnabled());
+  expect(screen.getByRole("button", { name: "Enregistrer le coffre" })).toBeDisabled();
   expect(screen.queryByLabelText("Manager sortant *")).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Manager qui prend le coffre *"), { target: { value: "Manager B" } });
   fireEvent.change(screen.getByLabelText("Montant (DH) — pièces de 2 DH"), { target: { value: "100" } });
@@ -26,14 +26,14 @@ it("bloque un crédit sans désignation puis enregistre le manager et le comptag
   await waitFor(() => expect(state.save).toHaveBeenCalledWith("pdv-a", "user-a", expect.objectContaining({ count_type: "arrival", incoming_manager: "Manager B", denominations_in_dirhams: true, denominations: expect.objectContaining({ 2: 100 }), credits: [{ designation: "Client A", amount: 25.5 }] })));
   await waitFor(() => expect(screen.queryByRole("button", { name: "Enregistrer le coffre" })).not.toBeInTheDocument());
 });
-it("attribue automatiquement la sortie au deuxième comptage sans choix manuel", async () => {
-  state.daily = ["arrival"]; state.save.mockResolvedValue({}); mount();
+it("permet de choisir la sortie avant l’entrée", async () => {
+  state.daily = []; state.save.mockResolvedValue({}); mount();
   await waitFor(() => expect(screen.getByRole("button", { name: "Sortie" })).toBeEnabled());
-  expect(screen.getByRole("button", { name: "Entrée" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Entrée" })).toBeEnabled();
   fireEvent.click(screen.getByRole("button", { name: "Sortie" }));
-  await screen.findByText("Comptage automatique : Sortie");
+  await screen.findByText("Comptage : Sortie");
   expect(screen.queryByRole("radio")).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Enregistrer le coffre" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Enregistrer le coffre" })).toBeDisabled();
   fireEvent.change(screen.getByLabelText("Manager qui prend le coffre *"), { target: { value: "Manager B" } });
   fireEvent.click(screen.getByRole("button", { name: "Enregistrer le coffre" }));
   await waitFor(() => expect(state.save).toHaveBeenCalledWith("pdv-a", "user-a", expect.objectContaining({ count_type: "departure" })));
@@ -44,13 +44,14 @@ it("bloque le troisième comptage et recommence par l’entrée pour un autre jo
   fireEvent.click(screen.getByRole("button", { name: "Entrée" }));
   state.daily = ["arrival", "departure"];
   fireEvent.change(screen.getByLabelText("Date et heure du coffre *"), { target: { value: "2026-12-02T10:00" } });
-  await screen.findByText("Les deux comptages du jour sont enregistrés.");
+  await screen.findByText("Ce comptage du coffre est déjà enregistré pour ce jour.");
   expect(screen.getByRole("button", { name: "Enregistrer le coffre" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Entrée" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Sortie" })).toBeDisabled();
   state.daily = [];
   fireEvent.change(screen.getByLabelText("Date et heure du coffre *"), { target: { value: "2026-12-01T10:00" } });
-  await screen.findByText("Comptage automatique : Entrée");
+  await screen.findByText("Comptage : Entrée");
+  fireEvent.change(screen.getByLabelText("Manager qui prend le coffre *"), { target: { value: "Manager B" } });
   expect(screen.getByRole("button", { name: "Enregistrer le coffre" })).toBeEnabled();
 });
 it("ne propose pas la saisie aux lecteurs", async () => {

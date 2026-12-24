@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useManagers } from "@/lib/roster";
 import { localHandoverDateTime } from "@/lib/pdvHandovers";
-import { CASH_DENOMINATIONS, cashAmount, cashCountLabel, cashHandoverTotals, emptyCashCounts, loadCashHandovers, loadDailyCashHandovers, nextCashCountType, saveCashHandover, validateCashHandover, type CashHandoverInput } from "@/lib/cashHandovers";
+import { CASH_DENOMINATIONS, cashAmount, cashCountLabel, cashHandoverTotals, emptyCashCounts, loadCashHandovers, loadDailyCashHandovers, saveCashHandover, validateCashHandover, type CashCountType, type CashHandoverInput } from "@/lib/cashHandovers";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -18,6 +18,7 @@ export function CashHandoverCard() {
   const client = useQueryClient();
   const [page, setPage] = useState(0);
   const [open, setOpen] = useState(false);
+  const [countType, setCountType] = useState<CashCountType | null>(null);
   const [incoming, setIncoming] = useState("");
   const [at, setAt] = useState(localHandoverDateTime);
   const [counts, setCounts] = useState<Record<string, string>>({});
@@ -28,25 +29,24 @@ export function CashHandoverCard() {
   const query = useQuery({ queryKey: ["cash-handovers", pdvId, page], queryFn: () => loadCashHandovers(pdvId!, page), enabled: !!pdvId });
   const day = at.slice(0, 10);
   const daily = useQuery({ queryKey: ["cash-handovers", pdvId, "daily", day], queryFn: () => loadDailyCashHandovers(pdvId!, day), enabled: !!pdvId });
-  const countType = nextCashCountType(daily.data ?? []);
-  const alreadySaved = countType === null;
-  const input: CashHandoverInput = { count_type: countType ?? "arrival", incoming_manager: incoming, occurred_at: at,
+  const alreadySaved = countType !== null && (daily.data ?? []).includes(countType);
+  const input: CashHandoverInput = { count_type: countType, incoming_manager: incoming, occurred_at: at,
     denominations_in_dirhams: true, denominations: { ...emptyCashCounts(), ...Object.fromEntries(Object.entries(counts).map(([k,v]) => [k, cashAmount(v)])) },
     large_notes_amount: cashAmount(large), credits: credits.map((c) => ({ designation: c.designation, amount: cashAmount(c.amount) })) };
   const totals = cashHandoverTotals(input);
-  const reset = () => { setOpen(false); setIncoming(""); setAt(localHandoverDateTime()); setCounts({}); setLarge(""); setCredits([]); setError(null); };
+  const reset = () => { setOpen(false); setCountType(null); setIncoming(""); setAt(localHandoverDateTime()); setCounts({}); setLarge(""); setCredits([]); setError(null); };
   const save = useMutation({ mutationFn: () => saveCashHandover(pdvId!, user!.id, input), onSuccess: async () => {
     reset(); setPage(0); await client.invalidateQueries({ queryKey: ["cash-handovers", pdvId] }); toast.success("Passation du coffre enregistrée.");
   }, onError: (cause) => setError(cause instanceof Error ? cause.message : "La passation du coffre n’a pas pu être enregistrée. Réessayez.") });
-  const submit = () => { const invalid = alreadySaved ? "Les deux comptages du coffre sont déjà enregistrés pour ce jour." : validateCashHandover(input); setError(invalid); if (!invalid && !daily.isFetching && !daily.isError && canSave && pdvId && user) save.mutate(); };
+  const submit = () => { const invalid = alreadySaved ? "Ce comptage du coffre est déjà enregistré pour ce jour." : validateCashHandover(input); setError(invalid); if (!invalid && !daily.isFetching && !daily.isError && canSave && pdvId && user) save.mutate(); };
   return <Card className="overflow-hidden border-primary/20">
     <CardHeader className="space-y-3 bg-primary/5 p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3"><CardTitle className="flex items-center gap-2 text-lg"><Vault className="h-5 w-5" />Passation fond de roulement</CardTitle>
         {canSave && <div className="flex gap-2">
-          <Button variant="outline" className="border-primary/30 bg-primary/10 text-primary" disabled={!pdvId || daily.isFetching || daily.isPending || daily.isError || countType !== "arrival"} onClick={() => setOpen(true)}>Entrée</Button>
-          <Button variant="outline" className="border-success/30 bg-success/10 text-foreground" disabled={!pdvId || daily.isFetching || daily.isPending || daily.isError || countType !== "departure"} onClick={() => setOpen(true)}>Sortie</Button>
+          <Button variant="outline" aria-pressed={countType === "arrival"} className="border-primary/30 bg-primary/10 text-primary" disabled={!pdvId || save.isPending || daily.isFetching || daily.isPending || daily.isError || daily.data?.includes("arrival")} onClick={() => { setCountType("arrival"); setError(null); setOpen(true); }}>Entrée</Button>
+          <Button variant="outline" aria-pressed={countType === "departure"} className="border-success/30 bg-success/10 text-foreground" disabled={!pdvId || save.isPending || daily.isFetching || daily.isPending || daily.isError || daily.data?.includes("departure")} onClick={() => { setCountType("departure"); setError(null); setOpen(true); }}>Sortie</Button>
         </div>}</div>
-      <CardDescription>Premier comptage : entrée. Deuxième comptage : sortie. Le classement est automatique.</CardDescription>
+      <CardDescription>Choisissez Entrée ou Sortie et renseignez le nom du manager pour enregistrer le coffre.</CardDescription>
     </CardHeader>
     <CardContent className="space-y-4 p-4 sm:p-5">
       {open && <div className="space-y-4 rounded-lg border bg-background p-4">
@@ -56,7 +56,7 @@ export function CashHandoverCard() {
             <div className="space-y-1"><Label htmlFor="cash-at">Date et heure du coffre *</Label><Input id="cash-at" type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} /></div>
           </div>
           {daily.isPending ? <p>Vérification des comptages du jour…</p> : daily.isError ? <div role="alert"><p>Impossible de vérifier les comptages du jour.</p><Button variant="outline" onClick={() => void daily.refetch()}>Réessayer les comptages</Button></div> : <div className="space-y-3">
-            <p role="status" className={`rounded-lg border-l-4 p-3 font-semibold ${countType === "arrival" ? "border-primary bg-primary/10 text-primary" : countType === "departure" ? "border-success bg-success/10 text-foreground" : "border-success bg-success/10 text-foreground"}`}>{countType ? `Comptage automatique : ${cashCountLabel(countType)}` : "Les deux comptages du jour sont enregistrés."}</p>
+            <p role="status" className={`rounded-lg border-l-4 p-3 font-semibold ${countType === "arrival" ? "border-primary bg-primary/10 text-primary" : "border-success bg-success/10 text-foreground"}`}>{alreadySaved ? "Ce comptage du coffre est déjà enregistré pour ce jour." : countType ? `Comptage : ${cashCountLabel(countType)}` : "Choisissez Entrée ou Sortie."}</p>
           </div>}
           <datalist id="cash-managers">{managers.map((n) => <option key={n} value={n} />)}</datalist>
           <h3 className="font-semibold">Pièces et billets</h3><p className="text-sm text-muted-foreground">Indiquez le montant en dirhams pour chaque coupure.</p>
@@ -71,7 +71,7 @@ export function CashHandoverCard() {
           </div>)}
           <div className="grid gap-3 sm:grid-cols-2 font-semibold"><p className="rounded-lg bg-primary p-4 text-primary-foreground">Total espèces : {money(totals.cash)}</p><p className="rounded-lg border border-warning/40 bg-warning/15 p-4 text-foreground">Total crédits : {money(totals.credits)}</p></div>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          <div className="flex flex-wrap justify-end gap-2"><Button disabled={daily.isFetching || daily.isPending || daily.isError || alreadySaved} onClick={submit}>{save.isPending ? "Enregistrement…" : "Enregistrer le coffre"}</Button></div>
+          <div className="flex flex-wrap justify-end gap-2"><Button disabled={daily.isFetching || daily.isPending || daily.isError || alreadySaved || !countType || !incoming.trim()} onClick={submit}>{save.isPending ? "Enregistrement…" : "Enregistrer le coffre"}</Button></div>
         </fieldset>
       </div>}
       <h3 className="font-semibold">Historique du coffre</h3>

@@ -11,8 +11,9 @@ describe("Passation du coffre", () => {
       const row = input(); row.count_type = type; expect(validateCashHandover(row)).toBeNull();
     }
     const row = input(); row.count_type = "other" as never;
-    expect(validateCashHandover(row)).toBe("Choisissez le comptage d’arrivée ou de sortie.");
+    expect(validateCashHandover(row)).toBe("Choisissez Entrée ou Sortie.");
   });
+  it("refuse un comptage sans choix explicite", () => { const row = input(); row.count_type = null; expect(validateCashHandover(row)).toBe("Choisissez Entrée ou Sortie."); });
   it("attribue le premier comptage à l’entrée", () => { expect(nextCashCountType([])).toBe("arrival"); });
   it("attribue le deuxième comptage à la sortie", () => { expect(nextCashCountType(["arrival"])).toBe("departure"); });
   it("ne propose pas un troisième comptage du jour", () => { expect(nextCashCountType(["departure", "arrival"])).toBeNull(); });

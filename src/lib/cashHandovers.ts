@@ -8,7 +8,7 @@ export const cashCountLabel = (type?: CashCountType | null) => type === "arrival
 export const nextCashCountType = (saved: readonly CashCountType[]): CashCountType | null =>
   !saved.includes("arrival") ? "arrival" : !saved.includes("departure") ? "departure" : null;
 export type CashHandoverInput = {
-  count_type: CashCountType;
+  count_type: CashCountType | null;
   incoming_manager: string; occurred_at: string;
   denominations: CashCounts; denominations_in_dirhams: boolean; large_notes_amount: number; credits: CashCredit[];
 };
@@ -17,7 +17,7 @@ export const emptyCashCounts = (): CashCounts => Object.fromEntries(CASH_DENOMIN
 export const cashAmount = (value: string): number => value.trim() === "" ? 0 : Number(value.replace(",", "."));
 const validAmount = (n: number) => Number.isFinite(n) && n >= 0 && n <= 9999999999.99 && Math.abs(n * 100 - Math.round(n * 100)) < 0.0001;
 export function validateCashHandover(input: CashHandoverInput): string | null {
-  if (!["arrival", "departure"].includes(input.count_type)) return "Choisissez le comptage d’arrivée ou de sortie.";
+  if (!input.count_type || !["arrival", "departure"].includes(input.count_type)) return "Choisissez Entrée ou Sortie.";
   if (!input.incoming_manager.trim()) return "Renseignez le manager qui prend le coffre.";
   if (!input.occurred_at || Number.isNaN(new Date(input.occurred_at).getTime())) return "Renseignez la date et l’heure.";
   if (CASH_DENOMINATIONS.some((n) => input.denominations_in_dirhams
@@ -61,7 +61,7 @@ export async function saveCashHandover(pdvId: string, userId: string, input: Cas
     occurred_at: new Date(input.occurred_at).toISOString(),
     credits: input.credits.map((c) => ({ ...c, designation: c.designation.trim() })),
   }).select("*").single();
-  if (error?.code === "23505") throw new Error("Les deux comptages du coffre sont déjà enregistrés pour ce jour.");
+  if (error?.code === "23505") throw new Error("Ce comptage du coffre est déjà enregistré pour ce jour.");
   if (error) throw error;
   return data as unknown as CashHandover;
 }
