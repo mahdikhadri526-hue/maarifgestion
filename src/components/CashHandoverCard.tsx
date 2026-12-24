@@ -40,10 +40,10 @@ export function CashHandoverCard() {
   }, onError: (cause) => setError(cause instanceof Error ? cause.message : "La passation du coffre n’a pas pu être enregistrée. Réessayez.") });
   const submit = () => { const invalid = alreadySaved ? "Les deux comptages du coffre sont déjà enregistrés pour ce jour." : validateCashHandover(input); setError(invalid); if (!invalid && !daily.isFetching && !daily.isError && canSave && pdvId && user) save.mutate(); };
   return <Card className="overflow-hidden border-primary/20">
-    <CardHeader className="space-y-3 bg-primary text-primary-foreground p-4 sm:p-5">
+    <CardHeader className="space-y-3 p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3"><CardTitle className="flex items-center gap-2 text-lg"><Vault className="h-5 w-5" />Passation fond de roulement</CardTitle>
         {canSave && !open && <Button variant="secondary" onClick={() => setOpen(true)}><Plus />Nouvelle passation du coffre</Button>}</div>
-      <CardDescription className="text-primary-foreground/90">Premier comptage : entrée. Deuxième comptage : sortie. Le classement est automatique.</CardDescription>
+      <CardDescription>Premier comptage : entrée. Deuxième comptage : sortie. Le classement est automatique.</CardDescription>
     </CardHeader>
     <CardContent className="space-y-4 p-4 sm:p-5">
       {open && <div className="space-y-4 rounded-lg border bg-background p-4">
@@ -54,7 +54,6 @@ export function CashHandoverCard() {
           </div>
           {daily.isPending ? <p>Vérification des comptages du jour…</p> : daily.isError ? <div role="alert"><p>Impossible de vérifier les comptages du jour.</p><Button variant="outline" onClick={() => void daily.refetch()}>Réessayer les comptages</Button></div> : <div className="space-y-3">
             <p role="status" className={`rounded-lg border-l-4 p-3 font-semibold ${countType === "arrival" ? "border-primary bg-primary/10 text-primary" : countType === "departure" ? "border-success bg-success/10 text-foreground" : "border-success bg-success/10 text-foreground"}`}>{countType ? `Comptage automatique : ${cashCountLabel(countType)}` : "Les deux comptages du jour sont enregistrés."}</p>
-            <div className="grid grid-cols-2 gap-3 text-sm">{(["arrival", "departure"] as const).map((type) => <p key={type} className={`rounded-lg border p-3 font-medium ${type === "arrival" ? "border-primary/30 bg-primary/10" : "border-success/30 bg-success/10"}`}>{cashCountLabel(type)} : {daily.data.includes(type) ? "Enregistré" : "À saisir"}</p>)}</div>
           </div>}
           <datalist id="cash-managers">{managers.map((n) => <option key={n} value={n} />)}</datalist>
           <h3 className="font-semibold">Pièces et billets</h3><p className="text-sm text-muted-foreground">Indiquez le montant en dirhams pour chaque coupure.</p>
@@ -69,7 +68,7 @@ export function CashHandoverCard() {
           </div>)}
           <div className="grid gap-3 sm:grid-cols-2 font-semibold"><p className="rounded-lg bg-primary p-4 text-primary-foreground">Total espèces : {money(totals.cash)}</p><p className="rounded-lg border border-warning/40 bg-warning/15 p-4 text-foreground">Total crédits : {money(totals.credits)}</p></div>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          <div className="flex flex-wrap justify-end gap-2"><Button variant="outline" onClick={reset}>Annuler le coffre</Button><Button disabled={daily.isFetching || daily.isPending || daily.isError || alreadySaved} onClick={submit}>{save.isPending ? "Enregistrement…" : "Enregistrer le coffre"}</Button></div>
+          <div className="flex flex-wrap justify-end gap-2"><Button disabled={daily.isFetching || daily.isPending || daily.isError || alreadySaved} onClick={submit}>{save.isPending ? "Enregistrement…" : "Enregistrer le coffre"}</Button></div>
         </fieldset>
       </div>}
       <h3 className="font-semibold">Historique du coffre</h3>
