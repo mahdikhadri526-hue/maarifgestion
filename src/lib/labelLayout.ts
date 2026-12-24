@@ -131,7 +131,7 @@ export function mergeCategoryLayout(settings: unknown, layout: LabelLayout, cate
   const stored = asStored(settings);
   const normalized = normalizeLabelLayout(layout) as unknown as Record<string, unknown>;
   if (productKey) return { ...stored, byProduct: { ...(stored.byProduct ?? {}), [productKey]: normalized } };
-  if (!category) return { ...normalized, ...(stored.byCategory ? { byCategory: stored.byCategory } : {}), ...(stored.byProduct ? { byProduct: stored.byProduct } : {}) };
+  if (!category) return { ...normalized, ...(stored.byCategory ? { byCategory: stored.byCategory } : {}), ...(stored.byProduct ? { byProduct: stored.byProduct } : {}), ...(stored.idprt ? { idprt: stored.idprt } : {}) };
   return { ...stored, byCategory: { ...(stored.byCategory ?? {}), [category]: normalized } };
 }
 

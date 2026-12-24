@@ -10,7 +10,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { canDisplayAdminTable } from "@/lib/adminTableVisibility";
 import { addLabelCategory, loadLabelCategories, type LabelCategory, deleteLabelProduct, loadLabelProducts, saveLabelProduct, labelProductFields, labelProductFieldsForPreparation, type LabelProduct, isMiseEnPlaceCategory, isTartesCategory, labelLayoutProductKey, dlcFromShelfLife, labelProductPhoto } from "@/lib/labelProducts";
 import { connectQz, disconnectQz, isAndroidDevice, isQzConnected, printQzLabel, qzConnectionError, QZ_PC_HOST, QZ_SECURE_PORT } from "@/lib/qzPrinting";
-import { clearAndroidLabelPrint, printLabelsWithAndroid } from "@/lib/androidLabelPrinting";
+import { clearAndroidLabelPrint, defaultIdprtPrintSettings, IDPRT_ROTATIONS, loadIdprtPrintSettings, normalizeIdprtPrintSettings, printLabelsWithAndroid, saveIdprtPrintSettings, type IdprtPrintSettings } from "@/lib/androidLabelPrinting";
 import { declaredAllergens, defaultLabelTemplate, labelProduction, labelTraceCode, validateLabel, type LabelFields, type LabelMode } from "@/lib/labelPrinting";
 import { labelButtonPhoto } from "@/lib/labelButtonPhotos";
 import { checkKioskPin } from "@/lib/kioskPin";
@@ -89,6 +89,8 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   const hasCollaborator = !!collaborator.trim();
   const collaboratorRequiredMessage = "Sélectionnez un collaborateur du PDV pour pouvoir imprimer.";
   const [prepTime, setPrepTime] = useState(() => format(new Date(), "HH:mm"));
+  const [idprtSettings, setIdprtSettings] = useState<IdprtPrintSettings>(defaultIdprtPrintSettings);
+  const [savingIdprt, setSavingIdprt] = useState(false);
   const baseFields: LabelFields = collaborator ? { ...fields, tracabilite: labelTraceCode(collaborator) } : fields;
   const activeSavedProduct = productId.startsWith("label:") ? savedProducts.find(row => `label:${row.id}` === productId) : undefined;
   // Tartes and Mise en place: each saved product has its own layout; other categories stay shared.
@@ -107,6 +109,16 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
     const timer = window.setInterval(() => setConnected(isQzConnected()), 1000);
     return () => { window.clearInterval(timer); clearAndroidLabelPrint(); };
   }, [open, pdvId, user?.id]);
+
+  useEffect(() => {
+    let active = true;
+    setIdprtSettings(defaultIdprtPrintSettings);
+    if (!open || !pdvId) return;
+    loadIdprtPrintSettings(pdvId)
+      .then(saved => { if (active) setIdprtSettings(saved); })
+      .catch(() => { if (active) setIdprtSettings(defaultIdprtPrintSettings); });
+    return () => { active = false; };
+  }, [open, pdvId]);
 
   useEffect(() => {
     const key = `${pdvId ?? ""}:${user?.id ?? ""}`;
@@ -326,18 +338,30 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
     return preparedItems;
   }
 
-  // Second printer (iDPRT in Wi-Fi): same labels through the tablet's print window, without QZ Tray.
+  // Second printer (iDPRT on network): same labels through the tablet's print window, without QZ Tray.
   async function printWithTablet() {
     if (!layoutReady || !pdvId) { toast.error("Attendez le chargement des réglages avant d’imprimer."); return; }
     if (!hasCollaborator) { toast.error("Impression refusée", { description: collaboratorRequiredMessage }); return; }
     setBusy(true);
     try {
       const preparedItems = await prepareItems();
-      const pages = printLabelsWithAndroid(preparedItems.map(({ item, itemLayout }) => ({ fields: item.fields, quantity: item.quantity, layout: itemLayout })), htmlTemplate);
+      const pages = printLabelsWithAndroid(preparedItems.map(({ item, itemLayout }) => ({ fields: item.fields, quantity: item.quantity, layout: itemLayout })), htmlTemplate, idprtSettings);
       toast.success("Fenêtre d’impression ouverte", { description: `${pages} étiquette${pages > 1 ? "s" : ""} — choisissez l’imprimante iDPRT, puis videz les quantités une fois l’impression sortie.` });
     } catch (error) {
       toast.error("Impression iDPRT non ouverte", { description: error instanceof Error ? error.message : String(error) });
     } finally { setBusy(false); }
+  }
+
+  async function saveIdprt() {
+    if (!pdvId) return;
+    setSavingIdprt(true);
+    try {
+      const saved = await saveIdprtPrintSettings(pdvId, idprtSettings);
+      setIdprtSettings(saved);
+      toast.success("Réglages iDPRT enregistrés pour ce PDV");
+    } catch (error) {
+      toast.error("Réglages iDPRT non enregistrés", { description: error instanceof Error ? error.message : String(error) });
+    } finally { setSavingIdprt(false); }
   }
 
   async function print() {
@@ -488,9 +512,28 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
       </div>}
       {selectionError ? <p role="status" className="text-sm text-muted-foreground">{selectionError}</p> : productId && invalid && <p role="status" className="text-sm text-muted-foreground">{invalid}</p>}
       <Button onClick={print} disabled={!layoutReady || !hasCollaborator || busy || loading || !!loadError || connecting || !printItems.length || !!selectionError || !template.trim()}><Printer className="h-4 w-4 mr-2" />{busy ? "Veuillez patienter…" : printItems.length > 1 ? `Imprimer la sélection (${selectedQuantityTotal})` : "Imprimer les étiquettes"}</Button>
-      <div className="space-y-1">
+      <div className="space-y-2">
         <Button type="button" variant="outline" onClick={printWithTablet} disabled={!layoutReady || !hasCollaborator || busy || loading || !!loadError || !printItems.length || !!selectionError || !htmlTemplate.trim()}><Wifi className="h-4 w-4 mr-2" />Imprimer sur iDPRT (tablette)</Button>
-        <p className="text-xs text-muted-foreground">Deuxième imprimante en Wi-Fi : ouvre la fenêtre d’impression de la tablette, sans passer par le PC ni modifier la Datamax.</p>
+        <p className="text-xs text-muted-foreground">Deuxième imprimante réseau : ouvre la fenêtre d’impression de la tablette, sans passer par le PC ni modifier la Datamax.</p>
+        <details className="rounded-md border p-2 text-sm">
+          <summary className="cursor-pointer font-medium">Réglages iDPRT ({idprtSettings.rotation}°, {idprtSettings.scale} %)</summary>
+          <div className="mt-2 flex flex-wrap items-end gap-3">
+            <div className="space-y-1">
+              <Label>Rotation iDPRT</Label>
+              <div className="flex gap-1" role="group" aria-label="Rotation iDPRT">
+                {IDPRT_ROTATIONS.map(angle => (
+                  <Button key={angle} type="button" size="sm" variant={idprtSettings.rotation === angle ? "default" : "outline"} onClick={() => setIdprtSettings(prev => ({ ...prev, rotation: angle }))} disabled={busy || savingIdprt}>{angle}°</Button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-1 w-28">
+              <Label htmlFor="idprt-scale">Taille iDPRT (%)</Label>
+              <Input id="idprt-scale" type="number" min={20} max={200} step={5} value={idprtSettings.scale} onChange={event => setIdprtSettings(prev => ({ ...prev, scale: normalizeIdprtPrintSettings({ ...prev, scale: event.target.value }).scale }))} disabled={busy || savingIdprt} />
+            </div>
+            <Button type="button" size="sm" variant="secondary" onClick={saveIdprt} disabled={!pdvId || busy || savingIdprt}><Save className="h-3.5 w-3.5 mr-1.5" />{savingIdprt ? "Enregistrement…" : "Enregistrer iDPRT"}</Button>
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">Propre à l’iDPRT pour ce PDV ; ne modifie aucun paramètre de la Datamax.</p>
+        </details>
       </div>
     </>;
   return embedded ? <section aria-label="Table des étiquettes" className="mx-auto max-w-3xl rounded-lg border bg-card p-4 space-y-4">{content}</section> : <Dialog open={open} onOpenChange={busy ? undefined : onOpenChange}>

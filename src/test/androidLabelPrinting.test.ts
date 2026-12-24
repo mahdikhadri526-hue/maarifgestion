@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { buildAndroidLabelPrint, clearAndroidLabelPrint, printLabelsWithAndroid } from "@/lib/androidLabelPrinting";
-import { defaultLabelLayout } from "@/lib/labelLayout";
+import { buildAndroidLabelPrint, clearAndroidLabelPrint, normalizeIdprtPrintSettings, printLabelsWithAndroid } from "@/lib/androidLabelPrinting";
+import { defaultLabelLayout, mergeCategoryLayout, pickCategoryLayout } from "@/lib/labelLayout";
 import { defaultLabelTemplate } from "@/lib/labelPrinting";
 
 const fields = (nom: string) => ({ nom, production: "2026-12-23", dlc: "2026-12-30", lot: "L1", ingredients: "", allergenes: "", lignes: "" });
@@ -38,5 +38,29 @@ describe("Impression iDPRT par la tablette", () => {
     expect(document.getElementById("android-label-print-style")?.textContent).toContain("body>*:not(#android-label-print-root){display:none!important}");
     clearAndroidLabelPrint();
     expect(document.getElementById("android-label-print-root")).toBeNull();
+  });
+
+  it("applique la rotation et la taille iDPRT sans toucher aux réglages Datamax", () => {
+    const { css, html, pages } = buildAndroidLabelPrint(
+      [{ fields: fields("Miel"), quantity: 2, layout: defaultLabelLayout }],
+      defaultLabelTemplate,
+      { rotation: 90, scale: 50 },
+    );
+    expect(pages).toBe(2);
+    // 100x60mm rotated 90° and scaled to 50% becomes a 30x50mm page
+    expect(css).toContain("@page lbl0{size:30mm 50mm;margin:0}");
+    expect(css).toContain("transform:rotate(90deg) scale(0.5)");
+    expect(css).toContain("left:30mm");
+    expect(html.match(/class="lbl-page-0"/g)).toHaveLength(2);
+  });
+
+  it("normalise les valeurs iDPRT et préserve les réglages Datamax et iDPRT séparément", () => {
+    expect(normalizeIdprtPrintSettings({ rotation: 45, scale: 10 })).toEqual({ rotation: 0, scale: 20 });
+    expect(normalizeIdprtPrintSettings({ rotation: 270, scale: 250 })).toEqual({ rotation: 270, scale: 200 });
+    const stored = { width: 100, height: 60, idprt: { rotation: 270, scale: 55 } };
+    expect(pickCategoryLayout(stored)).toEqual(defaultLabelLayout);
+    const afterLegacySave = mergeCategoryLayout(stored, { ...defaultLabelLayout, width: 80 });
+    expect(afterLegacySave.idprt).toEqual({ rotation: 270, scale: 55 });
+    expect(afterLegacySave.width).toBe(80);
   });
 });

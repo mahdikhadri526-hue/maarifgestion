@@ -266,6 +266,23 @@ describe("Formulaire étiquettes", () => {
     expect(screen.getByLabelText("Nombre d’étiquettes — Crêpe")).toHaveValue(2);
     tabletPrint.mockRestore();
   });
+  it("applique la rotation et la taille iDPRT choisies sans modifier la Datamax", async () => {
+    const tabletPrint = vi.spyOn(window, "print").mockImplementation(() => undefined);
+    mocks.loadProducts.mockResolvedValue([{ id: "saved2", pdv_id: "pdv-test", name: "Crêpe", production_date: "2026-11-30", dlc: "2026-12-01", lot: "LOT30", ingredients: "Farine", allergens: "Gluten", custom_lines: "" }]);
+    render(<LabelPrintDialog embedded open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />);
+    fireEvent.change(await screen.findByLabelText("Nombre d’étiquettes — Crêpe"), { target: { value: "1" } });
+    choose("Collaborateur du PDV", "ElMahdi Khadri");
+    fireEvent.click(screen.getByRole("button", { name: "270°" }));
+    fireEvent.change(screen.getByLabelText("Taille iDPRT (%)"), { target: { value: "50" } });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Imprimer sur iDPRT (tablette)" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Imprimer sur iDPRT (tablette)" }));
+    await waitFor(() => expect(tabletPrint).toHaveBeenCalledTimes(1));
+    const style = document.getElementById("android-label-print-style")?.textContent ?? "";
+    expect(style).toContain("transform:rotate(270deg) scale(0.5)");
+    expect(mocks.print).not.toHaveBeenCalled();
+    expect(mocks.saveLayout).not.toHaveBeenCalled();
+    tabletPrint.mockRestore();
+  });
   it("connecte QZ Tray à l’ouverture et imprime plusieurs produits avec leur propre quantité", async () => {
     const base = { pdv_id: "pdv-test", production_date: "2026-12-13", dlc: "2026-12-15", ingredients: "", allergens: "", custom_lines: "" };
     mocks.loadProducts.mockResolvedValue([{ ...base, id: "multi-crepe", name: "Crêpe", lot: "C13" }, { ...base, id: "multi-gaufre", name: "Gaufre", lot: "G13" }]);
