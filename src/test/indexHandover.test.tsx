@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import Index from "@/pages/Index";
 
 const auth = vi.hoisted(() => ({ permissions: ["view_movements"] as string[], pdvId: "pdv-californie" }));
@@ -23,23 +23,32 @@ vi.mock("@/components/PageTitle", () => ({ PageTitle: () => null }));
 afterEach(() => { auth.permissions = ["view_movements"]; auth.pdvId = "pdv-californie"; });
 
 describe("Accès à la passation sans tableau de bord", () => {
-  it("garde la passation quand le compte est redirigé vers sa rubrique autorisée", async () => {
+  it("ouvre la table Passation sans droit tableau de bord et conserve l’accès à l’historique", async () => {
     const { rerender } = render(<Index />);
-    await screen.findByText("Historique autorisé");
+    await screen.findByRole("button", { name: "Nouvelle passation" });
     expect(screen.getByRole("button", { name: "Nouvelle passation" })).toBeVisible();
     auth.pdvId = "pdv-db";
     rerender(<Index />);
     expect(screen.getAllByRole("button", { name: "Nouvelle passation" })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Historique Mouvements" }));
+    await screen.findByText("Historique autorisé");
+    expect(screen.queryByRole("button", { name: "Nouvelle passation" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Passation$/ }));
+    expect(screen.getByRole("button", { name: "Nouvelle passation" })).toBeVisible();
   });
   it("garde la passation même sans accès à une autre rubrique", async () => {
     auth.permissions = [];
     render(<Index />);
-    expect(screen.getByRole("button", { name: "Nouvelle passation" })).toBeVisible();
-    expect(screen.getByText("Aucune permission")).toBeVisible();
+    await screen.findByRole("button", { name: "Nouvelle passation" });
+    expect(screen.queryByText("Aucune permission")).not.toBeInTheDocument();
   });
-  it("ne duplique pas la passation quand le tableau de bord est autorisé", async () => {
+  it("déplace le volet du tableau de bord dans Passation sans doublon", async () => {
     auth.permissions = ["view_dashboard"];
     render(<Index />);
+    expect(screen.queryByRole("button", { name: "Nouvelle passation" })).not.toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole("navigation")).getByRole("button", { name: /^Passation$/ }));
     await waitFor(() => expect(screen.getAllByRole("button", { name: "Nouvelle passation" })).toHaveLength(1));
+    fireEvent.click(screen.getByRole("button", { name: "Tableau de bord" }));
+    expect(screen.queryByRole("button", { name: "Nouvelle passation" })).not.toBeInTheDocument();
   });
 });

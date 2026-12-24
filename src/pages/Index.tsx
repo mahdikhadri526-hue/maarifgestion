@@ -25,7 +25,7 @@ const PlanningModule = lazy(() => import("@/components/hr/PlanningModule").then(
 const ClaimsReturns = lazy(() => import("@/components/ClaimsReturns").then((m) => ({ default: m.ClaimsReturns })));
 const UserManagement = lazy(() => import("@/components/auth/UserManagement").then((m) => ({ default: m.UserManagement })));
 const AnomalyCenter = lazy(() => import("@/components/anomalies/AnomalyCenter").then((m) => ({ default: m.AnomalyCenter })));
-import { LayoutDashboard, History, PlusCircle, Database, FileText, BarChart3, ClipboardList, Boxes, ClipboardCheck, CalendarDays, ArrowRight, Thermometer, ChefHat, Sparkles, Snowflake, Scale, CalendarClock, Wrench, ScanFace, Users, Printer, MessageSquareWarning } from "lucide-react";
+import { LayoutDashboard, History, PlusCircle, Database, FileText, BarChart3, ClipboardList, Boxes, ClipboardCheck, CalendarDays, ArrowRight, ArrowLeftRight, Thermometer, ChefHat, Sparkles, Snowflake, Scale, CalendarClock, Wrench, ScanFace, Users, Printer, MessageSquareWarning } from "lucide-react";
 import { PepTodayCard } from "@/components/pep/PepTodayCard";
 import { PdvHandoverCard } from "@/components/PdvHandoverCard";
 import { TechAlertsCard } from "@/components/tech/TechAlertsCard";
@@ -40,7 +40,7 @@ import { VoiceGuideManager } from "@/components/VoiceGuideManager";
 import { PageTitle } from "@/components/PageTitle";
 import { useSharedCatalogRevision } from "@/hooks/useSharedCatalogRevision";
 
-type Tab = "dashboard" | "rh" | "planning" | "stock-initial" | "mouvements" | "historique" | "produit" | "requisition" | "lots" | "autocontrole" | "stuffs-glace" | "hebdo" | "temperatures" | "recettes" | "etiquettes" | "reclamations" | "nettoyage" | "ecarts" | "ecarts-matieres" | "pep" | "tech" | "pointage";
+type Tab = "dashboard" | "passation" | "rh" | "planning" | "stock-initial" | "mouvements" | "historique" | "produit" | "requisition" | "lots" | "autocontrole" | "stuffs-glace" | "hebdo" | "temperatures" | "recettes" | "etiquettes" | "reclamations" | "nettoyage" | "ecarts" | "ecarts-matieres" | "pep" | "tech" | "pointage";
 
 const Index = () => {
   const [tab, setTab] = useState<Tab>("dashboard");
@@ -86,6 +86,7 @@ const Index = () => {
 
   const allTabs = [
     { id: "dashboard" as Tab, label: "Tableau de bord", icon: LayoutDashboard, perm: "view_dashboard" },
+    { id: "passation" as Tab, label: "Passation", icon: ArrowLeftRight, perm: "" },
     { id: "stock-initial" as Tab, label: "Stock Initial", icon: Database, perm: "view_stock" },
     { id: "mouvements" as Tab, label: "Mouvements", icon: PlusCircle, perm: "edit_movements" },
     { id: "historique" as Tab, label: "Historique Mouvements", icon: History, perm: "view_movements" },
@@ -110,9 +111,10 @@ const Index = () => {
   ];
   const ATTENDANCE_ENABLED = isPreviewHost();
   const tabs = allTabs.filter(
-    (t) => (can(t.perm) || ("alt" in t && typeof t.alt === "string" && can(t.alt))) && (t.id !== "tech" || TECH_ENABLED) && (t.id !== "pointage" || ATTENDANCE_ENABLED) && (t.id !== "rh" || ATTENDANCE_ENABLED) && (t.id !== "planning" || ATTENDANCE_ENABLED)
+    (t) => (t.id === "passation" ? !!pdvId && !isTechAccount : (can(t.perm) || ("alt" in t && typeof t.alt === "string" && can(t.alt)))) && (t.id !== "tech" || TECH_ENABLED) && (t.id !== "pointage" || ATTENDANCE_ENABLED) && (t.id !== "rh" || ATTENDANCE_ENABLED) && (t.id !== "planning" || ATTENDANCE_ENABLED)
   );
   const pageTitles: Partial<Record<Tab, string>> = {
+    passation: "Passation",
     "stock-initial": "Stock Initial",
     mouvements: "Nouveau Mouvement",
     historique: "Historique Mouvements",
@@ -202,6 +204,7 @@ const Index = () => {
           {tabs.map((t) => (
             <button
               key={t.id}
+              aria-label={t.id === "passation" ? "Passation" : undefined}
               onClick={() => setTab(t.id)}
               className={`flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
                 tab === t.id
@@ -218,8 +221,6 @@ const Index = () => {
 
       <main data-voice-guide-scope className="max-w-7xl mx-auto px-4 py-6 space-y-6 overflow-x-hidden min-w-0">
         <VoiceGuideManager moduleKey={tab} />
-        {/* La passation reste accessible même si le PDV ne peut pas ouvrir le tableau de bord. */}
-        {!isTechAccount && !can("view_dashboard") && <PdvHandoverCard />}
         {tabs.length === 0 && (
           <div className="bg-card border rounded-xl p-8 text-center">
             <h2 className="text-lg font-semibold mb-2">Aucune permission</h2>
@@ -246,10 +247,6 @@ const Index = () => {
               </div>
             </div>
 
-          {/* Passation entre managers — première rubrique sous l’accueil */}
-          {!isTechAccount && can("view_dashboard") && <PdvHandoverCard />}
-
-          {/* Les actualisations du catalogue ne doivent pas fermer une passation en cours. */}
           <div key={refreshKey}>
             {/* Fiches autocontrôle en attente — masquées pour le compte technique */}
             {!isTechAccount && <PendingAutocontrolAlerts onOpen={() => setTab("autocontrole")} />}
@@ -327,6 +324,7 @@ const Index = () => {
           ) : null}
           <div className="page-module-content">
           <Suspense fallback={<TabFallback />}>
+            {tab === "passation" && !isTechAccount && !!pdvId && <PdvHandoverCard />}
             {tab === "stock-initial" && <InitialStockForm key={refreshKey} onUpdated={refresh} />}
             {tab === "mouvements" && (
               <div key={refreshKey} className="max-w-xl mx-auto">
