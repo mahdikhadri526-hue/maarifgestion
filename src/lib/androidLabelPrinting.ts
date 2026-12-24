@@ -72,7 +72,11 @@ function renderJob(job: AndroidLabelJob, template: string, tag: string) {
   const body = document.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? "";
   const scope = (value: string) => value.replace(/lbl-(frame|content)/g, `lbl-$1-${tag}`);
   // The label size belongs to each page, never to the whole application document.
-  const nameStyle = `.lbl-content-${tag} [data-label-line]:not([data-label-line="logo"]){left:0!important;text-align:center!important;overflow-wrap:anywhere;white-space:normal}`;
+  // Android inflates the text of longer labels (Tartes) at print time unless told not to, which
+  // made them print far larger than measured. The traceability code stays on the right.
+  const nameStyle = `.lbl-frame-${tag},.lbl-frame-${tag} *{-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important;max-height:999999px}`
+    + `.lbl-content-${tag} [data-label-line]:not([data-label-line="logo"]){left:0!important;text-align:center!important;overflow-wrap:anywhere;white-space:normal}`
+    + `.lbl-content-${tag} [data-label-line="tracabilite"]{text-align:right!important}`;
   return { layout, style: scope(style).replace(/html,body\{[^}]*\}/, "") + nameStyle, body: scope(body) };
 }
 
@@ -149,11 +153,33 @@ function measureContentBoxes(jobs: AndroidLabelJob[], template: string): (LabelC
         const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
         for (let node = walker.nextNode(); node; node = walker.nextNode()) {
           if (!node.textContent?.trim()) continue;
+          if (node.parentElement?.closest('[data-label-line="tracabilite"]')) continue;
           const range = document.createRange();
           range.selectNodeContents(node);
           add(range.getBoundingClientRect());
         }
         content.querySelectorAll("img").forEach(img => add(img.getBoundingClientRect()));
+        // The traceability code keeps its row and is pulled to the right edge of the other lines.
+        const trace = content.querySelector('[data-label-line="tracabilite"]');
+        let traceRect: DOMRect | null = null;
+        if (trace && trace.textContent?.trim() && right > left) {
+          const range = document.createRange();
+          range.selectNodeContents(trace);
+          traceRect = range.getBoundingClientRect();
+          if (traceRect.width > 0) { top = Math.min(top, traceRect.top); bottom = Math.max(bottom, traceRect.bottom); } else traceRect = null;
+        }
+        if (traceRect) {
+          // A centred line sharing the code's row must leave room for it: widen the area evenly.
+          const centre = (left + right) / 2;
+          let half = (right - left) / 2;
+          content.querySelectorAll('[data-label-line]:not([data-label-line="logo"]):not([data-label-line="tracabilite"])').forEach(line => {
+            const range = document.createRange();
+            range.selectNodeContents(line);
+            const rect = range.getBoundingClientRect();
+            if (rect.width > 0 && rect.bottom > traceRect!.top && rect.top < traceRect!.bottom) half = Math.max(half, rect.width / 2 + 3 * pxPerMm + traceRect!.width);
+          });
+          left = centre - half; right = centre + half;
+        }
         const w = (right - left) / pxPerMm;
         const h = (bottom - top) / pxPerMm;
         if (!(w >= 1) || !(h >= 1)) return null;
@@ -163,6 +189,7 @@ function measureContentBoxes(jobs: AndroidLabelJob[], template: string): (LabelC
         content.querySelectorAll('[data-label-line]:not([data-label-line="logo"])').forEach(line => {
           const id = line.getAttribute("data-label-line");
           if (!id || !/^[a-z]+(?:-\d+)?$/.test(id)) return;
+          if (id === "tracabilite") { if (traceRect) lineShifts[id] = (right - traceRect.right) / pxPerMm / (layout.scale / 100); return; }
           const range = document.createRange();
           range.selectNodeContents(line);
           const rect = range.getBoundingClientRect();
