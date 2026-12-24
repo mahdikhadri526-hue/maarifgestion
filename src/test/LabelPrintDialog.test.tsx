@@ -273,7 +273,13 @@ describe("Formulaire étiquettes", () => {
     fireEvent.change(await screen.findByLabelText("Nombre d’étiquettes — Crêpe"), { target: { value: "1" } });
     choose("Collaborateur du PDV", "ElMahdi Khadri");
     fireEvent.click(screen.getByRole("button", { name: "270°" }));
-    fireEvent.change(screen.getByLabelText("Taille iDPRT (%)"), { target: { value: "50" } });
+    const scaleInput = screen.getByLabelText("Taille iDPRT (%)");
+    fireEvent.change(scaleInput, { target: { value: "" } });
+    expect(scaleInput).toHaveValue("");
+    fireEvent.change(scaleInput, { target: { value: "5" } });
+    expect(scaleInput).toHaveValue("5");
+    fireEvent.change(scaleInput, { target: { value: "50" } });
+    expect(scaleInput).toHaveValue("50");
     await waitFor(() => expect(screen.getByRole("button", { name: "Imprimer sur iDPRT (tablette)" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "Imprimer sur iDPRT (tablette)" }));
     await waitFor(() => expect(tabletPrint).toHaveBeenCalledTimes(1));

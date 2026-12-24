@@ -90,6 +90,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   const collaboratorRequiredMessage = "Sélectionnez un collaborateur du PDV pour pouvoir imprimer.";
   const [prepTime, setPrepTime] = useState(() => format(new Date(), "HH:mm"));
   const [idprtSettings, setIdprtSettings] = useState<IdprtPrintSettings>(defaultIdprtPrintSettings);
+  const [idprtScaleInput, setIdprtScaleInput] = useState(String(defaultIdprtPrintSettings.scale));
   const [savingIdprt, setSavingIdprt] = useState(false);
   const baseFields: LabelFields = collaborator ? { ...fields, tracabilite: labelTraceCode(collaborator) } : fields;
   const activeSavedProduct = productId.startsWith("label:") ? savedProducts.find(row => `label:${row.id}` === productId) : undefined;
@@ -113,10 +114,11 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
   useEffect(() => {
     let active = true;
     setIdprtSettings(defaultIdprtPrintSettings);
+    setIdprtScaleInput(String(defaultIdprtPrintSettings.scale));
     if (!open || !pdvId) return;
     loadIdprtPrintSettings(pdvId)
-      .then(saved => { if (active) setIdprtSettings(saved); })
-      .catch(() => { if (active) setIdprtSettings(defaultIdprtPrintSettings); });
+      .then(saved => { if (active) { setIdprtSettings(saved); setIdprtScaleInput(String(saved.scale)); } })
+      .catch(() => { if (active) { setIdprtSettings(defaultIdprtPrintSettings); setIdprtScaleInput(String(defaultIdprtPrintSettings.scale)); } });
     return () => { active = false; };
   }, [open, pdvId]);
 
@@ -345,7 +347,10 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
     setBusy(true);
     try {
       const preparedItems = await prepareItems();
-      const pages = printLabelsWithAndroid(preparedItems.map(({ item, itemLayout }) => ({ fields: item.fields, quantity: item.quantity, layout: itemLayout })), htmlTemplate, idprtSettings);
+      const effectiveIdprt = normalizeIdprtPrintSettings({ rotation: idprtSettings.rotation, scale: idprtScaleInput === "" ? idprtSettings.scale : idprtScaleInput });
+      setIdprtSettings(effectiveIdprt);
+      setIdprtScaleInput(String(effectiveIdprt.scale));
+      const pages = printLabelsWithAndroid(preparedItems.map(({ item, itemLayout }) => ({ fields: item.fields, quantity: item.quantity, layout: itemLayout })), htmlTemplate, effectiveIdprt);
       toast.success("Fenêtre d’impression ouverte", { description: `${pages} étiquette${pages > 1 ? "s" : ""} — choisissez l’imprimante iDPRT, puis videz les quantités une fois l’impression sortie.` });
     } catch (error) {
       toast.error("Impression iDPRT non ouverte", { description: error instanceof Error ? error.message : String(error) });
@@ -356,12 +361,21 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
     if (!pdvId) return;
     setSavingIdprt(true);
     try {
-      const saved = await saveIdprtPrintSettings(pdvId, idprtSettings);
+      const next = normalizeIdprtPrintSettings({ rotation: idprtSettings.rotation, scale: idprtScaleInput === "" ? idprtSettings.scale : idprtScaleInput });
+      const saved = await saveIdprtPrintSettings(pdvId, next);
       setIdprtSettings(saved);
+      setIdprtScaleInput(String(saved.scale));
       toast.success("Réglages iDPRT enregistrés pour ce PDV");
     } catch (error) {
       toast.error("Réglages iDPRT non enregistrés", { description: error instanceof Error ? error.message : String(error) });
     } finally { setSavingIdprt(false); }
+  }
+
+  function adjustIdprtScale(delta: number) {
+    const current = normalizeIdprtPrintSettings({ rotation: idprtSettings.rotation, scale: idprtScaleInput === "" ? idprtSettings.scale : idprtScaleInput }).scale;
+    const next = normalizeIdprtPrintSettings({ rotation: idprtSettings.rotation, scale: current + delta });
+    setIdprtSettings(next);
+    setIdprtScaleInput(String(next.scale));
   }
 
   async function print() {
@@ -526,9 +540,13 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
                 ))}
               </div>
             </div>
-            <div className="space-y-1 w-28">
+            <div className="space-y-1">
               <Label htmlFor="idprt-scale">Taille iDPRT (%)</Label>
-              <Input id="idprt-scale" type="number" min={20} max={200} step={5} value={idprtSettings.scale} onChange={event => setIdprtSettings(prev => ({ ...prev, scale: normalizeIdprtPrintSettings({ ...prev, scale: event.target.value }).scale }))} disabled={busy || savingIdprt} />
+              <div className="flex items-center gap-1">
+                <Button type="button" size="sm" variant="outline" aria-label="Réduire taille iDPRT" onClick={() => adjustIdprtScale(-5)} disabled={busy || savingIdprt}>−</Button>
+                <Input id="idprt-scale" className="w-20 text-center" type="text" inputMode="numeric" value={idprtScaleInput} onChange={event => setIdprtScaleInput(event.target.value.replace(/[^\d]/g, "").slice(0, 3))} onBlur={() => { const next = normalizeIdprtPrintSettings({ rotation: idprtSettings.rotation, scale: idprtScaleInput === "" ? idprtSettings.scale : idprtScaleInput }); setIdprtSettings(next); setIdprtScaleInput(String(next.scale)); }} disabled={busy || savingIdprt} />
+                <Button type="button" size="sm" variant="outline" aria-label="Agrandir taille iDPRT" onClick={() => adjustIdprtScale(5)} disabled={busy || savingIdprt}>+</Button>
+              </div>
             </div>
             <Button type="button" size="sm" variant="secondary" onClick={saveIdprt} disabled={!pdvId || busy || savingIdprt}><Save className="h-3.5 w-3.5 mr-1.5" />{savingIdprt ? "Enregistrement…" : "Enregistrer iDPRT"}</Button>
           </div>
