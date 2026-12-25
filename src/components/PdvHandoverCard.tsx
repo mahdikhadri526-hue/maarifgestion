@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeftRight, Check, ChevronDown, ChevronUp, Clock3, FileText, Loader2, Mic, RotateCcw, Square, Volume2 } from "lucide-react";
 import { toast } from "sonner";
@@ -49,13 +49,14 @@ function HandoverPhotos({ paths }: { paths: string[] }) {
 const dateTimeFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" });
 const durationFormat = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
-function HandoverAudio({ handover }: { handover: PdvHandover }) {
+function HandoverAudio({ handover, onListen }: { handover: PdvHandover; onListen: () => void }) {
   const [url, setUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const available = isHandoverAudioAvailable(handover);
 
   const listen = async () => {
     if (!handover.audio_path) return;
+    onListen();
     setLoading(true);
     try {
       setUrl(await getPdvHandoverAudioUrl(handover.audio_path));
@@ -85,6 +86,8 @@ function HandoverAudio({ handover }: { handover: PdvHandover }) {
 
 export function PdvHandoverCard() {
   const { pdvId, pdv, user } = useAuth();
+  const queryClient = useQueryClient();
+  const [openedWritten, setOpenedWritten] = useState<PdvHandover | null>(null);
   const managers = useManagers();
   // Tout compte rattaché au PDV peut consigner une passation ; la base vérifie l'accès au PDV.
   const canCreate = Boolean(user);
@@ -143,14 +146,29 @@ export function PdvHandoverCard() {
 
   useEffect(() => { void load(); }, [load]);
 
+  useEffect(() => {
+    if (!user || !dayQuery.data) return;
+    let cancelled = false;
+    void loadReadHandoverIds(user.id, dayQuery.data.map((row) => row.id)).then((ids) => {
+      if (!cancelled) setReadIds((current) => new Set([...current, ...ids]));
+    }).catch(() => { /* A failed read-status fetch must not mark messages read. */ });
+    return () => { cancelled = true; };
+  }, [dayQuery.data, user?.id]);
+
+  const readsInFlight = useRef(new Set<string>());
+
   const unreadCount = useMemo(() => countUnreadHandovers(handovers, readIds, user?.id), [handovers, readIds, user?.id]);
   const markRead = async (handoverId: string) => {
-    if (!user) return;
+    if (!user || readIds.has(handoverId) || readsInFlight.current.has(handoverId)) return;
+    readsInFlight.current.add(handoverId);
     try {
       await markPdvHandoverRead(handoverId, user.id);
       setReadIds((current) => new Set(current).add(handoverId));
+      void queryClient.invalidateQueries({ queryKey: ["pdv-handovers-unread", user.id, pdvId] });
     } catch {
       toast.error("Impossible de marquer la passation comme lue.");
+    } finally {
+      readsInFlight.current.delete(handoverId);
     }
   };
 
@@ -348,14 +366,12 @@ export function PdvHandoverCard() {
                         <span className="text-sm font-semibold">{handover.manager_name}</span>
                         <time className="ml-auto text-xs text-muted-foreground" dateTime={handover.occurred_at}>{dateTimeFormat.format(new Date(handover.occurred_at))}</time>
                       </div>
-                      {handover.kind === "written" ? <p className="mt-3 whitespace-pre-wrap break-words text-sm">{handover.message}</p> : <HandoverAudio handover={handover} />}
-                      <HandoverPhotos paths={handover.photo_paths ?? []} />
-                      {!readIds.has(handover.id) && (
-                        <div className="mt-3 flex items-center justify-between gap-2 rounded-md bg-destructive/10 px-3 py-2">
-                          <span className="text-xs font-semibold text-destructive">Non lue</span>
-                          <Button type="button" size="sm" variant="outline" onClick={() => void markRead(handover.id)}>Marquer comme lue</Button>
-                        </div>
-                      )}
+                      {handover.kind === "written" ? (
+                        <Button type="button" variant="outline" size="sm" className="mt-3" aria-label={`Ouvrir la passation de ${handover.manager_name}`} onClick={() => { setOpenedWritten(handover); void markRead(handover.id); }}><FileText />Ouvrir la passation</Button>
+                      ) : <><HandoverAudio handover={handover} onListen={() => void markRead(handover.id)} /><HandoverPhotos paths={handover.photo_paths ?? []} /></>}
+                      <div className={`mt-3 rounded-md px-3 py-2 text-xs font-semibold ${readIds.has(handover.id) ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}`}>
+                        {readIds.has(handover.id) ? "Lue" : "Non lue"}
+                      </div>
                     </article>
                   ))}
                 </div>
@@ -373,6 +389,12 @@ export function PdvHandoverCard() {
           </div>}
         </div>
       </CardContent>
+      <Dialog open={!!openedWritten} onOpenChange={(open) => { if (!open) setOpenedWritten(null); }}>
+        <DialogContent aria-describedby={undefined} className="max-h-[85vh] overflow-y-auto">
+          <DialogTitle>Passation de {openedWritten?.manager_name}</DialogTitle>
+          {openedWritten && <><p className="whitespace-pre-wrap break-words text-sm">{openedWritten.message}</p><HandoverPhotos paths={openedWritten.photo_paths ?? []} /><Button variant="outline" onClick={() => setOpenedWritten(null)}>Fermer</Button></>}
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }

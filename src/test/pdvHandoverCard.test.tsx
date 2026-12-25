@@ -42,11 +42,15 @@ vi.mock("@/lib/roster", () => ({ useManagers: () => roster.managers }));
 
 const loadPdvHandovers = vi.fn();
 const saveWrittenPdvHandover = vi.fn();
+const markPdvHandoverRead = vi.fn().mockResolvedValue(undefined);
+const getPdvHandoverAudioUrl = vi.fn().mockResolvedValue("https://example.invalid/vocal.webm");
 vi.mock("@/lib/pdvHandovers", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/pdvHandovers")>();
   return {
     ...actual,
     loadPdvHandovers: (...args: unknown[]) => loadPdvHandovers(...args),
+    markPdvHandoverRead: (...args: unknown[]) => markPdvHandoverRead(...args),
+    getPdvHandoverAudioUrl: (...args: unknown[]) => getPdvHandoverAudioUrl(...args),
     loadReadHandoverIds: async () => new Set<string>(),
     saveWrittenPdvHandover: (input: unknown) => saveWrittenPdvHandover(input),
   };
@@ -61,6 +65,47 @@ afterEach(() => {
 });
 
 describe("Carte Passation du PDV", () => {
+  it("marque l’écrit uniquement à l’ouverture du contenu", async () => {
+    loadPdvHandovers.mockResolvedValue([row("a", at(0), "Message à ouvrir")]);
+    mount();
+    fireEvent.click(screen.getByRole("button", { name: "Afficher l’historique" }));
+    const open = await screen.findByRole("button", { name: "Ouvrir la passation de Manager a" });
+    expect(screen.queryByText("Message à ouvrir")).not.toBeInTheDocument();
+    expect(markPdvHandoverRead).not.toHaveBeenCalled();
+    fireEvent.click(open);
+    expect(screen.getByRole("dialog", { name: "Passation de Manager a" })).toBeVisible();
+    expect(screen.getByText("Message à ouvrir")).toBeVisible();
+    await waitFor(() => expect(markPdvHandoverRead).toHaveBeenCalledWith("a", "user-1"));
+    await waitFor(() => expect(screen.getByText("Lue", { exact: true })).toBeVisible());
+    fireEvent.click(screen.getByRole("button", { name: /^Fermer$/ }));
+    fireEvent.click(open);
+    expect(markPdvHandoverRead).toHaveBeenCalledTimes(1);
+  });
+  it("marque le vocal au clic Écouter, jamais à l’ouverture de l’historique", async () => {
+    loadPdvHandovers.mockResolvedValue([{ ...row("v", at(0), ""), kind: "voice", audio_path: "pdv-1/v.webm", expires_at: at(10) }]);
+    mount();
+    fireEvent.click(screen.getByRole("button", { name: "Afficher l’historique" }));
+    const listen = await screen.findByRole("button", { name: "Écouter le vocal" });
+    expect(markPdvHandoverRead).not.toHaveBeenCalled();
+    fireEvent.click(listen);
+    await waitFor(() => expect(markPdvHandoverRead).toHaveBeenCalledWith("v", "user-1"));
+    await waitFor(() => expect(screen.getByText("Lue", { exact: true })).toBeVisible());
+    expect(getPdvHandoverAudioUrl).toHaveBeenCalledWith("pdv-1/v.webm");
+  });
+  it("conserve Non lue si l’enregistrement de lecture échoue et permet de réessayer", async () => {
+    markPdvHandoverRead.mockRejectedValueOnce(new Error("Échec"));
+    loadPdvHandovers.mockResolvedValue([row("a", at(0), "Message")]);
+    mount();
+    fireEvent.click(screen.getByRole("button", { name: "Afficher l’historique" }));
+    const open = await screen.findByRole("button", { name: "Ouvrir la passation de Manager a" });
+    fireEvent.click(open);
+    await waitFor(() => expect(markPdvHandoverRead).toHaveBeenCalledTimes(1));
+    expect(screen.getByText("Non lue", { exact: true })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /^Fermer$/ }));
+    fireEvent.click(open);
+    await waitFor(() => expect(screen.getByText("Lue", { exact: true })).toBeVisible());
+    expect(markPdvHandoverRead).toHaveBeenCalledTimes(2);
+  });
   it("joint les photos à la passation écrite et permet de les retirer", async () => {
     vi.stubGlobal("URL", class extends URL { static createObjectURL() { return "blob:test-photo"; } static revokeObjectURL() {} });
     roster.managers = [];
@@ -84,22 +129,22 @@ describe("Carte Passation du PDV", () => {
     loadPdvHandovers.mockImplementation((_pdv, day) => Promise.resolve(day ? [row("old", "2026-01-01T10:00:00Z", "Consigne du jour choisi")] : [row("a", at(0), "Consigne du jour")]));
     mount();
     fireEvent.click(screen.getByRole("button", { name: "Afficher l’historique" }));
-    await screen.findByText("Consigne du jour");
+    await screen.findByText("Manager a");
     fireEvent.change(screen.getByLabelText("Filtrer par jour"), { target: { value: "2026-01-01" } });
-    expect(await screen.findByText("Consigne du jour choisi")).toBeVisible();
+    expect(await screen.findByText("Manager old")).toBeVisible();
     expect(loadPdvHandovers).toHaveBeenCalledWith("pdv-1", "2026-01-01", 0);
-    expect(screen.queryByText("Consigne du jour")).not.toBeInTheDocument();
+    expect(screen.queryByText("Manager a")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Effacer le filtre" }));
-    expect(await screen.findByText("Consigne du jour")).toBeVisible();
+    expect(await screen.findByText("Manager a")).toBeVisible();
   });
   it("masque l’historique jusqu’au clic et permet de le refermer", async () => {
     loadPdvHandovers.mockResolvedValue([row("a", at(0), "Consigne du jour")]);
     mount();
-    expect(screen.queryByText("Consigne du jour")).not.toBeInTheDocument();
+    expect(screen.queryByText("Manager a")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Afficher l’historique" }));
-    expect(await screen.findByText("Consigne du jour")).toBeVisible();
+    expect(await screen.findByText("Manager a")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Masquer l’historique" }));
-    expect(screen.queryByText("Consigne du jour")).not.toBeInTheDocument();
+    expect(screen.queryByText("Manager a")).not.toBeInTheDocument();
   });
   it("affiche le jour et la veille, l’ancien derrière « Afficher plus »", async () => {
     loadPdvHandovers.mockResolvedValue([
@@ -110,15 +155,15 @@ describe("Carte Passation du PDV", () => {
     mount();
     fireEvent.click(screen.getByRole("button", { name: "Afficher l’historique" }));
 
-    expect(await screen.findByText("Consigne du jour")).toBeInTheDocument();
-    expect(screen.getByText("Consigne de la veille")).toBeInTheDocument();
-    expect(screen.queryByText("Consigne ancienne")).not.toBeInTheDocument();
+    expect(await screen.findByText("Manager a")).toBeInTheDocument();
+    expect(screen.getByText("Manager b")).toBeInTheDocument();
+    expect(screen.queryByText("Manager c")).not.toBeInTheDocument();
 
     const more = screen.getByRole("button", { name: /Afficher plus/i });
     expect(more).toHaveTextContent("Afficher plus (1)");
     fireEvent.click(more);
 
-    expect(await screen.findByText("Consigne ancienne")).toBeInTheDocument();
+    expect(await screen.findByText("Manager c")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Afficher moins/i })).toBeInTheDocument();
   });
 
@@ -127,7 +172,7 @@ describe("Carte Passation du PDV", () => {
     mount();
     fireEvent.click(screen.getByRole("button", { name: "Afficher l’historique" }));
 
-    expect(await screen.findByText("Consigne du jour")).toBeInTheDocument();
+    expect(await screen.findByText("Manager a")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Afficher (plus|moins)/i })).not.toBeInTheDocument();
   });
 
@@ -137,7 +182,7 @@ describe("Carte Passation du PDV", () => {
     fireEvent.click(screen.getByRole("button", { name: "Afficher l’historique" }));
 
     expect(await screen.findByText("Aucune passation aujourd’hui ni hier.")).toBeInTheDocument();
-    expect(screen.queryByText("Consigne ancienne")).not.toBeInTheDocument();
+    expect(screen.queryByText("Manager c")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Afficher plus/i })).toHaveTextContent("Afficher plus (2)");
   });
 
