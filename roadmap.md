@@ -225,7 +225,8 @@
 
 - [x] Permissions d’affichage Passation et Commande clients & traiteurs ajoutées aux listes utilisateurs/PDV ; menus, contenus et alerte respectent leurs propres droits ; 30 tests réussis, autres droits enregistrés non modifiés, sans publication.
 
-- [ ] Code indépendant commun à tous les PDV pour Passation fond de roulement uniquement : attente du code choisi via le formulaire confidentiel ; PDV, caisse et code pointage inchangés.
+- [x] Fond de roulement : code demandé à chaque ouverture, réglage admin commun aux PDV ; service déployé, autorisations par compte/PDV/version contrôlées en base, 44 tests réussis, ordinateur/téléphone avec services simulés et refus réel non-admin/non-connecté vérifiés ; autres passations et données conservées, non publié.
+- [ ] Première configuration du code fond de roulement par l’administrateur dans Passation → Changer le code du fond de roulement ; aucun code réel défini par l’agent, validation complète en conditions réelles après cette configuration.
 
 - [x] Centre des anomalies : boutons par table avec compteurs, anomalies de la table choisie et retour Toutes les tables ; détection, note et droits inchangés, 16 tests réussis, ordinateur et téléphone vérifiés avec compte d’essai et services simulés ; aucune donnée réelle modifiée, non publié.
 

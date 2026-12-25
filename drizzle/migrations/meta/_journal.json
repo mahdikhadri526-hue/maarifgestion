@@ -785,6 +785,13 @@
       "when": 1798220783164,
       "tag": "0111_customer_order_required_fields_and_contacts",
       "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "7",
+      "when": 1798222407493,
+      "tag": "0112_cash_handover_access_code",
+      "breakpoints": true
     }
   ]
 }

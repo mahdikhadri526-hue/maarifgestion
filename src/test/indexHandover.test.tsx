@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render as baseRender, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Index from "@/pages/Index";
+const render = (ui: React.ReactNode) => { const client = new QueryClient(); return baseRender(ui, { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> }); };
+vi.mock("@/components/CashAccessGate", () => ({ CashCodeSettings: () => null, CashAccessGate: () => <div>Code du fond de roulement</div> }));
 
 const auth = vi.hoisted(() => ({ permissions: ["view_movements", "view_handover"] as string[], pdvId: "pdv-californie" }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({
@@ -65,7 +68,7 @@ describe("Accès à la passation sans tableau de bord", () => {
     expect(screen.getByText("Passation caisse ouverte")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Retour aux choix" }));
     fireEvent.click(screen.getByRole("button", { name: "Passation fond de roulement" }));
-    expect(screen.getByText("Passation fond de roulement")).toBeVisible();
+    expect(screen.getByText("Code du fond de roulement")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Nouvelle passation" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Retour aux choix" }));
     expect(screen.queryByText("Passation fond de roulement", { selector: "div" })).not.toBeInTheDocument();

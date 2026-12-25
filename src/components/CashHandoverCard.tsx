@@ -18,7 +18,7 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@
 import { HandoverManagerInput } from "@/components/HandoverManagerInput";
 const money = (n: number) => `${Number.isFinite(n) ? n.toLocaleString("fr-MA", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"} DH`;
 const dateFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short" });
-export function CashHandoverCard({ mode = "cash" }: { mode?: "cash" | "till" } = {}) {
+export function CashHandoverCard({ mode = "cash", accessToken }: { mode?: "cash" | "till"; accessToken?: string } = {}) {
   const isTill = mode === "till";
   const scope = isTill ? "till-handovers" : "cash-handovers";
   const subject = isTill ? "de la caisse" : "du coffre";
@@ -46,7 +46,7 @@ export function CashHandoverCard({ mode = "cash" }: { mode?: "cash" | "till" } =
   const [credits, setCredits] = useState<{ designation: string; amount: string; recipient: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const canSave = Boolean(user) && ["admin", "regional_admin", "manager", "operator"].includes(role ?? "");
-  const query = useQuery({ queryKey: [scope, pdvId, "history", historyDay, page], queryFn: () => (isTill ? loadTillHandovers : loadCashHandovers)(pdvId!, page, historyDay || undefined), enabled: !!pdvId });
+  const query = useQuery({ queryKey: [scope, pdvId, "history", historyDay, page], queryFn: () => isTill ? loadTillHandovers(pdvId!, page, historyDay || undefined) : accessToken ? loadCashHandovers(pdvId!, page, historyDay || undefined, accessToken) : loadCashHandovers(pdvId!, page, historyDay || undefined), enabled: !!pdvId });
   const input: CashHandoverInput = { count_number: countNumber, count_type: countType, cash_register: null, incoming_manager: incoming, occurred_at: at,
     denominations_in_dirhams: true, denominations: { ...emptyCashCounts(), ...Object.fromEntries(Object.entries(counts).map(([k,v]) => [k, cashAmount(v)])) },
     large_notes_amount: cashAmount(large), credits: credits.map((c) => ({ designation: c.designation, recipient: c.recipient, amount: cashAmount(c.amount) })) };
@@ -54,7 +54,7 @@ export function CashHandoverCard({ mode = "cash" }: { mode?: "cash" | "till" } =
   const selectedLabel = countOptions.rows.find(row => row.number === countNumber)?.label || numberedCountLabel(countNumber, countType);
   const totals = cashHandoverTotals(input);
   const reset = () => { setOpen(false); setCountType(null); setCountNumber(null); setPeriod(null); setIncoming(""); setCashierId(""); setAt(localHandoverDateTime()); setCounts({}); setLarge(""); setCredits([]); setError(null); };
-  const save = useMutation({ mutationFn: () => isTill ? (() => { if (!countOptions.rows.some(row => row.active && row.number === countNumber)) throw new Error("Choisissez un choix disponible."); return saveTillHandover(pdvId!, user!.id, tillInput, cashierId, cashiers.rows); })() : (() => { const invalid = validateNumberedCashHandover(input, countOptions.rows); if(invalid) throw new Error(invalid); return saveCashHandover(pdvId!, user!.id, input); })(), onSuccess: async () => {
+  const save = useMutation({ mutationFn: () => isTill ? (() => { if (!countOptions.rows.some(row => row.active && row.number === countNumber)) throw new Error("Choisissez un choix disponible."); return saveTillHandover(pdvId!, user!.id, tillInput, cashierId, cashiers.rows); })() : (() => { const invalid = validateNumberedCashHandover(input, countOptions.rows); if(invalid) throw new Error(invalid); return accessToken ? saveCashHandover(pdvId!, user!.id, input, accessToken) : saveCashHandover(pdvId!, user!.id, input); })(), onSuccess: async () => {
     reset(); setPage(0); await client.invalidateQueries({ queryKey: [scope, pdvId] }); toast.success(`Passation ${subject} enregistrée.`);
   }, onError: (cause) => setError(cause instanceof Error ? cause.message : `La passation ${subject} n’a pas pu être enregistrée. Réessayez.`) });
   const submit = () => { const invalid = isTill ? validateTillHandover(tillInput, cashierId, cashiers.rows.filter(row => row.pdv_id === pdvId)) : validateNumberedCashHandover(input, countOptions.rows); setError(invalid); if (!invalid && !save.isPending && canSave && pdvId && user) save.mutate(); };

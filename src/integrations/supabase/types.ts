@@ -282,6 +282,80 @@ export type Database = {
           },
         ]
       }
+      cash_access_attempts: {
+        Row: {
+          attempts: number
+          key: string
+          window_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts: number
+          key: string
+          window_start?: string
+        }
+        Update: {
+          attempts?: number
+          key?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
+      cash_access_config: {
+        Row: {
+          id: boolean
+          password_hash: string
+          password_salt: string
+          session_version: number
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          password_hash: string
+          password_salt: string
+          session_version?: number
+        }
+        Update: {
+          id?: boolean
+          password_hash?: string
+          password_salt?: string
+          session_version?: number
+        }
+        Relationships: []
+      }
+      cash_access_sessions: {
+        Row: {
+          expires_at: string
+          pdv_id: string
+          session_version: number
+          token_hash: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at: string
+          pdv_id: string
+          session_version: number
+          token_hash: string
+          user_id: string
+        }
+        Update: {
+          expires_at?: string
+          pdv_id?: string
+          session_version?: number
+          token_hash?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cash_access_sessions_pdv_id_fkey"
+            columns: ["pdv_id"]
+            isOneToOne: false
+            referencedRelation: "pdvs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cash_count_options: {
         Row: {
           active: boolean
@@ -3918,6 +3992,7 @@ export type Database = {
         }[]
       }
       has_any_role: { Args: { _user_id: string }; Returns: boolean }
+      has_cash_access: { Args: { _pdv_id: string }; Returns: boolean }
       has_pdv_permission: {
         Args: { _pdv_id: string; _permission_key: string; _user_id: string }
         Returns: boolean
@@ -3948,6 +4023,7 @@ export type Database = {
       }
       is_quality_account: { Args: { _user_id: string }; Returns: boolean }
       is_regional_admin: { Args: { _user_id: string }; Returns: boolean }
+      return_cash_access_attempt: { Args: { _key: string }; Returns: undefined }
       save_customer_order: {
         Args: { p_input: Json; p_order_id: string; p_pdv_id: string }
         Returns: string
@@ -3997,6 +4073,10 @@ export type Database = {
           customer_name: string
           phone: string
         }[]
+      }
+      set_cash_access_hash: {
+        Args: { _hash: string; _salt: string }
+        Returns: undefined
       }
       set_cleaning_quality: {
         Args: { _log_id: string; _task: string; _value: string }
@@ -4057,6 +4137,10 @@ export type Database = {
       sync_recipe_ingredient_units: {
         Args: { _changes: Json }
         Returns: number
+      }
+      take_cash_access_attempt: {
+        Args: { _key: string; _limit: number; _window_seconds: number }
+        Returns: boolean
       }
       tech_manager_validate: {
         Args: {
