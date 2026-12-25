@@ -1,8 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
-vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
-import { canManageCustomerOrders, customerOrderDay, isCustomerOrderDue, validateCustomerOrder, type CustomerOrderInput } from "@/lib/customerOrders";
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: vi.fn() } }));
+import { supabase } from "@/integrations/supabase/client";
+import { canManageCustomerOrders, customerOrderDay, isCustomerOrderDue, loadCustomerOrders, validateCustomerOrder, type CustomerOrderInput } from "@/lib/customerOrders";
 const valid = (): CustomerOrderInput => ({ fulfillment_method: "pickup", order_kind: "traiteur", pickup_date: "2026-12-25", customer_name: "Client essai", phone: "0600000000", taken_by: "Samir", paid: false, delivered: false, items: [{ product_name: "Cake", quantity: 3 }, { product_name: "Tarte", quantity: 2 }] });
 describe("Commandes clients et traiteurs", () => {
+  it.each([["current", false], ["history", true]] as const)("sélectionne les commandes %s selon leur remise, sans filtrer le paiement", async (status, delivered) => {
+    const query = { select: vi.fn(), eq: vi.fn(), order: vi.fn(), range: vi.fn().mockResolvedValue({ data: [], count: 0, error: null }) };
+    query.select.mockReturnValue(query); query.eq.mockReturnValue(query); query.order.mockReturnValue(query);
+    vi.mocked(supabase.from).mockReturnValue(query as never);
+    await loadCustomerOrders("pdv-test", 0, "", status);
+    expect(query.eq.mock.calls).toEqual([["pdv_id", "pdv-test"], ["delivered", delivered]]);
+  });
   it.each(["delivery", "pickup"] as const)("enregistre le mode %s sans modifier les statuts", (fulfillment_method) => { const order = { ...valid(), fulfillment_method }; expect(validateCustomerOrder(order)).toBeNull(); expect(order.delivered).toBe(false); expect(order.paid).toBe(false); expect(isCustomerOrderDue(order, "2026-12-25")).toBe(true); });
   it("exige le choix du mode", () => expect(validateCustomerOrder({ ...valid(), fulfillment_method: "" })).not.toBeNull());
   it("accepte une commande complète avec plusieurs produits", () => expect(validateCustomerOrder(valid())).toBeNull());

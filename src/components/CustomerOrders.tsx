@@ -7,6 +7,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { customerOrderDay, canManageCustomerOrders, countDueCustomerOrders, loadCustomerOrders, saveCustomerOrder, validateCustomerOrder, type CustomerOrderInput, type CustomerOrder } from "@/lib/customerOrders";
 import { formatDateFR } from "@/lib/utils";
@@ -34,15 +35,19 @@ export function CustomerOrders() {
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();
   const page = Math.max(0, Number(params.get("customer_order_page")) || 0);
+  const status = params.get("customer_order_status") === "history" ? "history" : "current";
   const changeParams = (values: Record<string, string>) => setParams((previous) => { const next = new URLSearchParams(previous); Object.entries(values).forEach(([key, value]) => value ? next.set(key, value) : next.delete(key)); return next; });
   const [form, setForm] = useState<CustomerOrderInput | null>(null);
   const [editingId, setEditingId] = useState<string>();
-  const query = useQuery({ queryKey: ["customer-orders", user?.id, pdvId, page], enabled: !!pdvId && !!user, queryFn: () => loadCustomerOrders(pdvId!, page, "") });
+  const query = useQuery({ queryKey: ["customer-orders", user?.id, pdvId, page, status], enabled: !!pdvId && !!user, queryFn: () => loadCustomerOrders(pdvId!, page, "", status) });
   const mutation = useMutation({ mutationFn: () => saveCustomerOrder(pdvId!, form!, editingId), onSuccess: async () => { setForm(null); setEditingId(undefined); await Promise.all([client.invalidateQueries({ queryKey: ["customer-orders"] }), client.invalidateQueries({ queryKey: ["customer-orders-due"] })]); toast.success("Commande enregistrée"); }, onError: (error: Error) => toast.error(error.message) });
   const edit = (order: CustomerOrder) => { setEditingId(order.id); setForm({ ...order, items: order.items.map((item) => ({ ...item })) }); };
   const patch = (values: Partial<CustomerOrderInput>) => setForm((current) => current && ({ ...current, ...values }));
   if (!pdvId) return <p>Sélectionnez un PDV pour consulter les commandes.</p>;
   return <div className="space-y-4">
+    <Tabs value={status} onValueChange={(value) => { changeParams({ customer_order_status: value, customer_order_page: "" }); setForm(null); setEditingId(undefined); }}>
+      <TabsList className="h-auto flex flex-wrap justify-start"><TabsTrigger value="current">Commandes en cours</TabsTrigger><TabsTrigger value="history">Historique des commandes</TabsTrigger></TabsList>
+    </Tabs>
     {canEdit && !form && <div><Button onClick={() => { setEditingId(undefined); setForm(emptyOrder()); }}><Plus className="h-4 w-4" />Nouvelle commande</Button></div>}
     {form && canEdit && <form aria-label="Saisie de commande" className="rounded-xl border bg-card p-4 space-y-4" onSubmit={(e) => { e.preventDefault(); const invalid = validateCustomerOrder(form); if (invalid) toast.error(invalid); else mutation.mutate(); }}>
       <h2 className="font-semibold">{editingId ? "Modifier la commande" : "Nouvelle commande"}</h2>
@@ -66,7 +71,7 @@ export function CustomerOrders() {
     </form>}
     {query.isPending ? <p className="text-muted-foreground">Chargement des commandes…</p> : query.isError ? <div role="alert" className="text-destructive">Impossible de charger les commandes. <Button variant="outline" onClick={() => void query.refetch()}>Réessayer</Button></div> : <>
       <p className="text-sm text-muted-foreground">{query.data.total} commande{query.data.total > 1 ? "s" : ""}</p>
-      {!query.data.rows.length && <p className="rounded-xl border bg-card p-6 text-center text-muted-foreground">Aucune commande enregistrée.</p>}
+      {!query.data.rows.length && <p className="rounded-xl border bg-card p-6 text-center text-muted-foreground">{status === "history" ? "Aucune commande dans l’historique." : "Aucune commande en cours."}</p>}
       <div className="grid gap-3 lg:grid-cols-2">{query.data.rows.map((order) => <article aria-label={`Commande de ${order.customer_name}`} key={order.id} className="rounded-xl border bg-card p-4 space-y-3">
         <div className="flex items-start justify-between gap-2"><div><h2 className="font-semibold">{order.customer_name}</h2><p className="text-sm text-muted-foreground">{order.order_kind === "traiteur" ? "Traiteur" : "Client"} · {order.phone}</p></div>{canEdit && <Button variant="outline" size="sm" onClick={() => edit(order)} aria-label={`Modifier la commande de ${order.customer_name}`}><Pencil className="h-4 w-4" />Modifier</Button>}</div>
         <p className="flex items-center gap-2 text-sm"><CalendarDays className="h-4 w-4 text-primary" />{order.fulfillment_method === "delivery" ? "Livraison" : "Récupération"} : {formatDateFR(order.pickup_date)}</p>

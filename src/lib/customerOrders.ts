@@ -32,13 +32,14 @@ export function validateCustomerOrder(input: CustomerOrderInput): string | null 
   if (input.items.some((item) => !Number.isFinite(item.quantity) || item.quantity <= 0 || item.quantity > 1000000)) return "Chaque quantité doit être positive (1 000 000 maximum).";
   return null;
 }
-export async function loadCustomerOrders(pdvId: string, page: number, day: string) {
+export async function loadCustomerOrders(pdvId: string, page: number, day: string, status?: "current" | "history") {
   // Fill a screen even if the service caps a response below 20 rows.
   let rows: CustomerOrder[] = [];
   let total = 0;
   while (rows.length < 20) {
     let query = supabase.from("customer_orders").select("*, customer_order_items(product_name,quantity,position)", { count: "exact" }).eq("pdv_id", pdvId);
     if (day) query = query.eq("pickup_date", day);
+    if (status) query = query.eq("delivered", status === "history");
     const offset = page * 20 + rows.length;
     const { data, error, count } = await query.order("pickup_date", { ascending: false }).order("id", { ascending: false }).range(offset, page * 20 + 19);
     if (error) throw error;
