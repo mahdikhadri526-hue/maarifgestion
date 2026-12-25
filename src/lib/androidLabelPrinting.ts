@@ -73,7 +73,7 @@ const CONTENT_MARGIN_MM = 2;
 // that printable area and the bottom margin covers the downward shift.
 const LOGO_BAND_MM = 3.8;
 const BOTTOM_MARGIN_MM = 8.5;
-const LOGO_LEFT_MM = 8;
+const LOGO_LEFT_MM = 10;
 
 function renderJob(job: AndroidLabelJob, template: string, tag: string) {
   const layout = normalizeLabelLayout(job.layout);

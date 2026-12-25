@@ -136,7 +136,7 @@ describe("Impression iDPRT par la tablette", () => {
     const before = JSON.stringify(jobs);
     const { html, css } = buildAndroidLabelPrint(jobs, defaultLabelTemplate);
     expect(html.match(/alt="Logo OLIVERI"/g)).toHaveLength(5);
-    expect(css).toContain("left:8mm;top:0.4mm;width:11mm;height:3mm");
+    expect(css).toContain("left:10mm;top:0.4mm;width:11mm;height:3mm");
     expect(JSON.stringify(jobs)).toBe(before);
   });
 
