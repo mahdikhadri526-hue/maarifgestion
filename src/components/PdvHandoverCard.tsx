@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftRight, ChevronDown, ChevronUp, Clock3, FileText, Loader2, Mic, Plus, RotateCcw, Square, Volume2 } from "lucide-react";
+import { ArrowLeftRight, Check, ChevronDown, ChevronUp, Clock3, FileText, Loader2, Mic, RotateCcw, Square, Volume2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useManagers } from "@/lib/roster";
@@ -222,22 +222,21 @@ export function PdvHandoverCard() {
 
   return (
     <Card className="overflow-hidden border-primary/20">
-      <CardHeader className="flex flex-col gap-3 space-y-0 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+      <CardHeader className="flex flex-col gap-3 space-y-0 bg-primary/5 p-4 sm:p-5">
         <div>
           <CardTitle className="flex items-center gap-2 text-lg"><ArrowLeftRight className="h-5 w-5 text-primary" />Passation du PDV{unreadCount > 0 && <Badge variant="destructive" aria-label={`${unreadCount} passation(s) non lue(s)`}>{unreadCount} non lue{unreadCount > 1 ? "s" : ""}</Badge>}</CardTitle>
           <CardDescription className="mt-1">Consignes entre managers{pdv?.name ? ` — ${pdv.name}` : ""}. Les audios sont supprimés après 15 jours.</CardDescription>
         </div>
-        {canCreate && !showForm && <Button type="button" onClick={() => setShowForm(true)} disabled={!pdvId}><Plus />Nouvelle passation</Button>}
+        {canCreate && <div className="grid w-full grid-cols-2 gap-3" role="group" aria-label="Type de passation">
+          <Button type="button" variant="outline" aria-pressed={showForm && kind === "written"} disabled={!pdvId || saving} className={`h-14 min-w-0 border-2 text-base font-semibold transition-none ${showForm && kind === "written" ? "border-primary bg-primary text-primary-foreground shadow-md ring-2 ring-primary/25 ring-offset-2 hover:bg-primary/90 hover:text-primary-foreground" : "border-primary/50 bg-background text-primary shadow-sm hover:bg-primary/10 hover:text-primary"}`} onClick={() => { if (recording) stopRecording(); setKind("written"); setShowForm(true); }}><FileText aria-hidden="true" />Écrire{showForm && kind === "written" && <Check aria-hidden="true" />}</Button>
+          <Button type="button" variant="outline" aria-pressed={showForm && kind === "voice"} disabled={!pdvId || saving} className={`h-14 min-w-0 border-2 text-base font-semibold transition-none ${showForm && kind === "voice" ? "border-success bg-success text-success-foreground shadow-md ring-2 ring-success/25 ring-offset-2 hover:bg-success/90 hover:text-success-foreground" : "border-success/50 bg-background text-foreground shadow-sm hover:bg-success/10 hover:text-foreground"}`} onClick={() => { setKind("voice"); setShowForm(true); }}><Mic aria-hidden="true" />Vocal{showForm && kind === "voice" && <Check aria-hidden="true" />}</Button>
+        </div>}
       </CardHeader>
       <CardContent className="p-4 sm:p-5">
         {!pdvId ? (
           <p className="text-sm text-muted-foreground">Sélectionnez un PDV pour consulter ses passations.</p>
         ) : showForm && canCreate ? (
           <div className="space-y-4 rounded-lg border bg-background p-4">
-            <div className="grid grid-cols-2 gap-2" role="group" aria-label="Type de passation">
-              <Button type="button" variant={kind === "written" ? "default" : "outline"} onClick={() => { if (recording) stopRecording(); setKind("written"); }}><FileText />Passation écrite</Button>
-              <Button type="button" variant={kind === "voice" ? "default" : "outline"} onClick={() => setKind("voice")}><Mic />Passation vocale</Button>
-            </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="handover-manager">Manager *</Label>

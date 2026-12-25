@@ -95,12 +95,13 @@ describe("Carte Passation du PDV", () => {
     expect(screen.getByRole("button", { name: /Afficher plus/i })).toHaveTextContent("Afficher plus (2)");
   });
 
-  it("affiche le bouton « Nouvelle passation » pour un compte non manager", async () => {
+  it("affiche les deux boutons pour un compte non manager", async () => {
     auth.role = "operator";
     loadPdvHandovers.mockResolvedValue([row("a", at(0), "Consigne du jour")]);
     render(<PdvHandoverCard />);
 
-    expect(await screen.findByRole("button", { name: /Nouvelle passation/i })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Écrire" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Vocal" })).toBeInTheDocument();
   });
 
   it("enregistre une passation écrite avec un nom écrit à la main quand la liste du PDV est vide", async () => {
@@ -110,7 +111,7 @@ describe("Carte Passation du PDV", () => {
     saveWrittenPdvHandover.mockResolvedValue(row("n", at(0), "Consigne saisie"));
     render(<PdvHandoverCard />);
 
-    fireEvent.click(await screen.findByRole("button", { name: /Nouvelle passation/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "Écrire" }));
     fireEvent.change(screen.getByLabelText("Manager *"), { target: { value: "Salah" } });
     fireEvent.change(screen.getByLabelText("Consignes et informations à transmettre *"), { target: { value: "Consigne saisie" } });
     fireEvent.click(screen.getByRole("button", { name: /Enregistrer la passation/i }));
@@ -118,5 +119,15 @@ describe("Carte Passation du PDV", () => {
     await waitFor(() => expect(saveWrittenPdvHandover).toHaveBeenCalledWith(
       expect.objectContaining({ pdvId: "pdv-1", managerName: "Salah", message: "Consigne saisie" }),
     ));
+  });
+  it("ouvre directement le vocal puis permet de choisir écrire", async () => {
+    loadPdvHandovers.mockResolvedValue([]);
+    render(<PdvHandoverCard />);
+    fireEvent.click(screen.getByRole("button", { name: "Vocal" }));
+    expect(screen.getByRole("button", { name: "Vocal" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Commencer l’enregistrement" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Écrire" }));
+    expect(screen.getByRole("button", { name: "Écrire" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByLabelText("Consignes et informations à transmettre *")).toBeVisible();
   });
 });
