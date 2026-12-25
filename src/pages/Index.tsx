@@ -1,5 +1,4 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
 import { CustomerOrdersAlert } from "@/components/CustomerOrders";
 import { loadProductCatalog } from "@/lib/productCatalog";
 import { ExpiryAlerts, StockOutAlerts, LowStockAlerts, PendingAutocontrolAlerts } from "@/components/LotManagement";
@@ -46,7 +45,6 @@ import { useSharedCatalogRevision } from "@/hooks/useSharedCatalogRevision";
 type Tab = "commandes-clients" | "dashboard" | "passation" | "rh" | "planning" | "stock-initial" | "mouvements" | "historique" | "produit" | "requisition" | "lots" | "autocontrole" | "stuffs-glace" | "hebdo" | "temperatures" | "recettes" | "etiquettes" | "reclamations" | "nettoyage" | "ecarts" | "ecarts-matieres" | "pep" | "tech" | "pointage";
 
 const Index = () => {
-  const [, setSearchParams] = useSearchParams();
   const [tab, setTab] = useState<Tab>("dashboard");
   const [refreshKey, setRefreshKey] = useState(0);
   const [showStock, setShowStock] = useState(false);
@@ -254,7 +252,7 @@ const Index = () => {
             </div>
 
           <div key={refreshKey}>
-            {!isTechAccount && !!pdvId && <CustomerOrdersAlert onOpen={(day) => { setSearchParams((previous) => { const next = new URLSearchParams(previous); next.set("customer_order_day", day); next.delete("customer_order_page"); return next; }); setTab("commandes-clients"); }} />}
+            {!isTechAccount && !!pdvId && <CustomerOrdersAlert onOpen={() => setTab("commandes-clients")} />}
             {/* Fiches autocontrôle en attente — masquées pour le compte technique */}
             {!isTechAccount && <PendingAutocontrolAlerts onOpen={() => setTab("autocontrole")} />}
 

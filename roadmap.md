@@ -219,3 +219,4 @@
 - [x] Commandes clients/traiteurs : saisie et modification par PDV, produits/quantités, livraison/paiement et alerte du jour de récupération sur le tableau de bord ; 22 tests réussis, sauvegarde et relecture réelles, alerte puis retrait après livraison, téléphone et refus réel de modification lecteur vérifiés avec compte d’essai ; données et accès temporaires retirés, non publié.
 
 - [x] Commandes : choix Livraison/Récupération sur place enregistré, statuts Livré/Récupéré adaptés sans changer paiement/alerte ; 25 tests réussis, sauvegarde des deux modes et relecture après actualisation vérifiées avec compte temporaire, téléphone contrôlé, non publié.
+- [x] Commandes : filtre par date de récupération retiré du haut de la page ; 25 tests réussis, alerte du tableau de bord ouvrant la liste complète vérifiée avec un compte d'essai, données d'essai supprimées, non publié.
