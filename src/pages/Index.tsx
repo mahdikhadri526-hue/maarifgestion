@@ -28,7 +28,7 @@ const CustomerOrders = lazy(() => import("@/components/CustomerOrders").then((m)
 const ClaimsReturns = lazy(() => import("@/components/ClaimsReturns").then((m) => ({ default: m.ClaimsReturns })));
 const UserManagement = lazy(() => import("@/components/auth/UserManagement").then((m) => ({ default: m.UserManagement })));
 const AnomalyCenter = lazy(() => import("@/components/anomalies/AnomalyCenter").then((m) => ({ default: m.AnomalyCenter })));
-import { LayoutDashboard, History, PlusCircle, Database, FileText, BarChart3, ClipboardList, Boxes, ClipboardCheck, CalendarDays, ArrowRight, ArrowLeftRight, Thermometer, ChefHat, Sparkles, Snowflake, Scale, CalendarClock, Wrench, ScanFace, Users, Printer, MessageSquareWarning } from "lucide-react";
+import { LayoutDashboard, History, PlusCircle, Database, FileText, BarChart3, ClipboardList, Boxes, ClipboardCheck, CalendarDays, ArrowLeftRight, Thermometer, ChefHat, Sparkles, Snowflake, Scale, CalendarClock, Wrench, ScanFace, Users, Printer, MessageSquareWarning } from "lucide-react";
 import { PepTodayCard } from "@/components/pep/PepTodayCard";
 import { HandoverAccess } from "@/components/HandoverAccess";
 import { TechAlertsCard } from "@/components/tech/TechAlertsCard";
@@ -274,26 +274,6 @@ const Index = () => {
 
             {/* Expiry Alerts */}
             {!isTechAccount && <ExpiryAlerts />}
-            </div>
-
-            {/* Pro navigation buttons - access to all tables */}
-            <div className="bg-card rounded-xl border shadow-sm p-4 mt-4">
-              <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">Accès rapide</h2>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-                {tabs.filter((t) => t.id !== "dashboard").map((b) => (
-                  <button
-                    key={b.id}
-                    onClick={() => setTab(b.id)}
-                    className="group flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg border bg-background hover:bg-primary hover:text-primary-foreground hover:border-primary transition-all text-xs font-medium shadow-sm"
-                  >
-                    <span className="flex items-center gap-2">
-                      <b.icon className="h-3.5 w-3.5" />
-                      {b.label}
-                    </span>
-                    <ArrowRight className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity" />
-                  </button>
-                ))}
-              </div>
             </div>
 
             {ENABLE_DASHBOARD_ORDER_TABLE && !isTechAccount && (
