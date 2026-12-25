@@ -3,16 +3,15 @@ import { BellRing, CheckCircle2, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "@/components/ui/dialog";
 import handoverPhoto from "@/assets/dashboard-alerts/simple-handover.webp.asset.json";
-import ordersPhoto from "@/assets/dashboard-alerts/simple-orders.webp.asset.json";
+import ordersPhoto from "@/assets/dashboard-alerts/ice-delivery-truck.webp.asset.json";
 import controlsPhoto from "@/assets/dashboard-alerts/simple-controls.webp.asset.json";
 import shortagePhoto from "@/assets/dashboard-alerts/simple-shortage.webp.asset.json";
 import minimumPhoto from "@/assets/dashboard-alerts/simple-minimum.webp.asset.json";
-import expiryPhoto from "@/assets/dashboard-alerts/simple-expiry.webp.asset.json";
 import agendaPhoto from "@/assets/dashboard-alerts/simple-agenda.webp.asset.json";
 import technicalPhoto from "@/assets/dashboard-alerts/simple-technical.webp.asset.json";
 import verificationPhoto from "@/assets/dashboard-alerts/simple-verification.webp.asset.json";
 
-const photos = { handover: handoverPhoto, orders: ordersPhoto, controls: controlsPhoto, shortage: shortagePhoto, minimum: minimumPhoto, expiry: expiryPhoto, agenda: agendaPhoto, technical: technicalPhoto, verification: verificationPhoto };
+const photos = { handover: handoverPhoto, orders: ordersPhoto, controls: controlsPhoto, shortage: shortagePhoto, minimum: minimumPhoto, expiry: agendaPhoto, agenda: agendaPhoto, technical: technicalPhoto, verification: verificationPhoto };
 
 export function DashboardAlertDetails({ title, active = true, children }: { title: string; active?: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(false);
