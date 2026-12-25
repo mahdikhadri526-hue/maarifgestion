@@ -5,6 +5,10 @@ vi.mock("@/lib/supabasePaginate", () => ({ fetchAllRows: mock.fetch }));
 import { addLabelCategory, loadLabelCategories, deleteLabelProduct, dlcFromShelfLife, labelProductFields, labelProductFieldsForPreparation, loadLabelProducts, saveLabelProduct } from "@/lib/labelProducts";
 const row = { id: "label1", pdv_id: "pdv1", category: "Tartes", name: "Gâteau", production_date: "2026-12-01", dlc: "2026-12-03", lot: "G01", ingredients: "Farine, œufs", allergens: "Gluten, œufs", custom_lines: "À conserver au froid" };
 const fields = { nom: "Gâteau", production: "2026-12-01", dlc: "2026-12-03", lot: "G01", ingredients: "Farine, œufs", allergenes: "Gluten, œufs", lignes: "À conserver au froid" };
+it.each(["Cornet", "Tulipe", "Gaufrette"])("calcule 20 jours de conservation pour %s en Mise en place", name => {
+  const product = { ...row, name, category: "MISE EN PLACE", shelf_life_days: 20 };
+  expect(labelProductFieldsForPreparation(product, "2026-12-25")).toMatchObject({ nom: name, production: "2026-12-25", dlc: "2027-01-14" });
+});
 beforeEach(() => {
   vi.clearAllMocks();
   const chain = { update: mock.update, insert: mock.insert, delete: mock.delete, eq: mock.eq, select: mock.select, single: mock.single };
