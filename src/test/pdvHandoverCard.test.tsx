@@ -58,6 +58,15 @@ afterEach(() => {
 });
 
 describe("Carte Passation du PDV", () => {
+  it("masque l’historique jusqu’au clic et permet de le refermer", async () => {
+    loadPdvHandovers.mockResolvedValue([row("a", at(0), "Consigne du jour")]);
+    render(<PdvHandoverCard />);
+    expect(screen.queryByText("Consigne du jour")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Afficher l’historique" }));
+    expect(await screen.findByText("Consigne du jour")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Masquer l’historique" }));
+    expect(screen.queryByText("Consigne du jour")).not.toBeInTheDocument();
+  });
   it("affiche le jour et la veille, l’ancien derrière « Afficher plus »", async () => {
     loadPdvHandovers.mockResolvedValue([
       row("a", at(0), "Consigne du jour"),
@@ -65,6 +74,7 @@ describe("Carte Passation du PDV", () => {
       row("c", at(-2), "Consigne ancienne"),
     ]);
     render(<PdvHandoverCard />);
+    fireEvent.click(screen.getByRole("button", { name: "Afficher l’historique" }));
 
     expect(await screen.findByText("Consigne du jour")).toBeInTheDocument();
     expect(screen.getByText("Consigne de la veille")).toBeInTheDocument();
@@ -81,6 +91,7 @@ describe("Carte Passation du PDV", () => {
   it("n’affiche aucun bouton quand tout est du jour ou de la veille", async () => {
     loadPdvHandovers.mockResolvedValue([row("a", at(0), "Consigne du jour"), row("b", at(-1), "Consigne de la veille")]);
     render(<PdvHandoverCard />);
+    fireEvent.click(screen.getByRole("button", { name: "Afficher l’historique" }));
 
     expect(await screen.findByText("Consigne du jour")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Afficher (plus|moins)/i })).not.toBeInTheDocument();
@@ -89,6 +100,7 @@ describe("Carte Passation du PDV", () => {
   it("prévient quand aucune passation n’est du jour ou de la veille", async () => {
     loadPdvHandovers.mockResolvedValue([row("c", at(-3), "Consigne ancienne"), row("d", at(-4), "Encore plus ancienne")]);
     render(<PdvHandoverCard />);
+    fireEvent.click(screen.getByRole("button", { name: "Afficher l’historique" }));
 
     expect(await screen.findByText("Aucune passation aujourd’hui ni hier.")).toBeInTheDocument();
     expect(screen.queryByText("Consigne ancienne")).not.toBeInTheDocument();

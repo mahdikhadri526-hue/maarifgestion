@@ -68,7 +68,15 @@ it("bloque le troisième comptage et recommence par l’entrée pour un autre jo
   expect(screen.getByRole("button", { name: "Enregistrer le coffre" })).toBeEnabled();
 });
 it("ne propose pas la saisie aux lecteurs", async () => {
-  state.role = "viewer"; mount(); await screen.findByText("Aucune passation du coffre sur cette page.");
+  state.role = "viewer"; mount(); fireEvent.click(screen.getByRole("button", { name: "Afficher l’historique" })); await screen.findByText("Aucune passation du coffre sur cette page.");
   expect(screen.queryByRole("button", { name: "Entrée" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Sortie" })).not.toBeInTheDocument();
+});
+it("affiche l’historique du coffre uniquement à la demande", async () => {
+  mount();
+  expect(screen.queryByText("Historique du coffre")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Afficher l’historique" }));
+  expect(await screen.findByText("Aucune passation du coffre sur cette page.")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Masquer l’historique" }));
+  expect(screen.queryByText("Historique du coffre")).not.toBeInTheDocument();
 });

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDownToLine, ArrowUpFromLine, Check, Plus, Trash2, Vault } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, Check, ChevronDown, ChevronUp, Plus, Trash2, Vault } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useManagers } from "@/lib/roster";
@@ -18,6 +18,7 @@ export function CashHandoverCard() {
   const managers = useManagers();
   const client = useQueryClient();
   const [page, setPage] = useState(0);
+  const [showHistory, setShowHistory] = useState(false);
   const [open, setOpen] = useState(false);
   const [countType, setCountType] = useState<CashCountType | null>(null);
   const [incoming, setIncoming] = useState("");
@@ -76,6 +77,8 @@ export function CashHandoverCard() {
           <div className="flex flex-wrap justify-end gap-2"><Button disabled={daily.isFetching || daily.isPending || daily.isError || alreadySaved || !countType || !incoming.trim()} onClick={submit}>{save.isPending ? "Enregistrement…" : "Enregistrer le coffre"}</Button></div>
         </fieldset>
       </div>}
+      <Button type="button" variant="outline" className="w-full justify-between" aria-expanded={showHistory} aria-controls="cash-handover-history" onClick={() => setShowHistory((current) => !current)}>{showHistory ? "Masquer l’historique" : "Afficher l’historique"}{showHistory ? <ChevronUp /> : <ChevronDown />}</Button>
+      {showHistory && <div id="cash-handover-history" className="space-y-4">
       <h3 className="font-semibold">Historique du coffre</h3>
       {query.isPending ? <p>Chargement du coffre…</p> : query.isError ? <div role="alert"><p>Impossible de charger les passations du coffre.</p><Button variant="outline" onClick={() => void query.refetch()}>Réessayer le coffre</Button></div> : query.data.length === 0 ? <p className="text-sm text-muted-foreground">Aucune passation du coffre sur cette page.</p> : query.data.map((row) => {
         const total = cashHandoverTotals(row);
@@ -85,6 +88,7 @@ export function CashHandoverCard() {
           <div className="flex flex-wrap gap-4 text-sm font-semibold"><p>Total espèces : {money(total.cash)}</p><p>Total crédits : {money(total.credits)}</p></div><p className="border-t pt-2 font-bold">Total fond de roulement : {money(total.fund)}</p></article>;
       })}
       {(page > 0 || query.data?.length === 20) && <div className="flex justify-end gap-2"><Button variant="outline" disabled={page === 0 || query.isFetching} onClick={() => setPage(page - 1)}>Coffre précédent</Button><Button variant="outline" disabled={query.data?.length !== 20 || query.isFetching} onClick={() => setPage(page + 1)}>Coffre suivant</Button></div>}
+      </div>}
     </CardContent>
   </Card>;
 }

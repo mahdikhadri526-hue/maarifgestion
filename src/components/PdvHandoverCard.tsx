@@ -77,6 +77,7 @@ export function PdvHandoverCard() {
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const [showOlder, setShowOlder] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
   const [readIds, setReadIds] = useState<Set<string>>(() => new Set());
   const [recording, setRecording] = useState(false);
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
@@ -281,6 +282,8 @@ export function PdvHandoverCard() {
         ) : null}
 
         <div className={showForm ? "mt-5" : ""}>
+          <Button type="button" variant="outline" className="w-full justify-between" aria-expanded={showHistory} aria-controls="pdv-handover-history" onClick={() => setShowHistory((current) => !current)}>{showHistory ? "Masquer l’historique" : "Afficher l’historique"}{showHistory ? <ChevronUp /> : <ChevronDown />}</Button>
+          {showHistory && <div id="pdv-handover-history" className="mt-3">
           <h4 className="mb-3 flex items-center gap-2 text-sm font-semibold"><Clock3 className="h-4 w-4 text-primary" />Passations du jour et de la veille</h4>
           {loading ? (
             <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Chargement…</div>
@@ -319,6 +322,7 @@ export function PdvHandoverCard() {
               )}
             </div>
           )}
+          </div>}
         </div>
       </CardContent>
     </Card>
