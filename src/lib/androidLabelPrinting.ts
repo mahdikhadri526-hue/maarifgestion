@@ -116,12 +116,16 @@ export function buildAndroidLabelPrint(
     const fit = Math.min((IDPRT_LABEL_WIDTH_MM - 2 * margin) / box.w, (IDPRT_LABEL_HEIGHT_MM - 2 * margin) / box.h);
     // Tartes print smaller on the iDPRT roll only; every other category keeps the shared iDPRT size,
     // and the Datamax path never reads these values.
-    const scale = isTartesCategory(job.category) ? idprt.tartesScale : idprt.scale;
+    const isTarte = isTartesCategory(job.category);
+    const scale = isTarte ? idprt.tartesScale : idprt.scale;
     // Keep measured labels at their native text size (100% = same size across Mise en place and Tartes),
     // shrinking only when a label would otherwise overflow the 58x40mm roll.
     const factor = roundFactor(measured ? Math.min(fit, scale / 100) : Math.min(fit, fit * (scale / 100)));
     const tx = roundMm((IDPRT_LABEL_WIDTH_MM - box.w * factor) / 2 - box.x * factor);
-    const ty = roundMm((IDPRT_LABEL_HEIGHT_MM - box.h * factor) / 2 - box.y * factor);
+    // Start Tartes at the top inset rather than reserving half the unused height above them.
+    // The measured area includes every printed line, so lower writings remain inside the roll.
+    const topInset = isTarte ? margin : (IDPRT_LABEL_HEIGHT_MM - box.h * factor) / 2;
+    const ty = roundMm(topInset - box.y * factor);
     css += style.replace(/@page\{[^}]*\}/, `@page lbl${index}{size:${pageW}mm ${pageH}mm;margin:0}`)
       + `.lbl-page-${index}{position:relative;width:${pageW}mm;height:${pageH}mm;overflow:hidden;page:lbl${index};break-after:page;page-break-after:always;background:#fff;color:#000}`
       + `.lbl-rot-${index}{position:absolute;top:0;left:0;width:${IDPRT_LABEL_WIDTH_MM}mm;height:${IDPRT_LABEL_HEIGHT_MM}mm;transform-origin:top left;${rot}}`

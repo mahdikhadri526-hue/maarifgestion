@@ -91,8 +91,8 @@ describe("Impression iDPRT par la tablette", () => {
       ],
       defaultLabelTemplate, undefined, [{ x: 0, y: 0, w: 40, h: 20 }, { x: 0, y: 0, w: 40, h: 20 }],
     );
-    // Tartes at the default 67 %: (58-40*0.67)/2 = 15.6 ; (40-20*0.67)/2 = 13.3
-    expect(css).toContain("transform:translate(15.6mm,13.3mm) scale(0.67)");
+    // Tartes at 67 %, horizontally centred and starting at the 2mm top inset.
+    expect(css).toContain("transform:translate(15.6mm,2mm) scale(0.67)");
     // Mise en place keeps 100 %: (58-40)/2 = 9 ; (40-20)/2 = 10
     expect(css).toContain("transform:translate(9mm,10mm) scale(1)");
   });
@@ -102,7 +102,18 @@ describe("Impression iDPRT par la tablette", () => {
       [{ fields: fields("Tarte citron"), quantity: 1, layout: defaultLabelLayout, category: "Tartes" }],
       defaultLabelTemplate, { tartesScale: 40 }, [{ x: 0, y: 0, w: 40, h: 20 }],
     );
-    expect(css).toContain("transform:translate(21mm,16mm) scale(0.4)");
+    expect(css).toContain("transform:translate(21mm,2mm) scale(0.4)");
+  });
+
+  it("remonte toutes les écritures d’une Tarte même avec un décalage enregistré et garde le bas dans le rouleau", () => {
+    const { css, html } = buildAndroidLabelPrint(
+      [{ fields: { ...fields("Bûche spéciale"), lignes: "DLC : Voir sous tarte\nÀ conserver à -20 °C\nAutres écritures" }, quantity: 1, layout: defaultLabelLayout, category: "Tartes" }],
+      defaultLabelTemplate, undefined, [{ x: 10, y: 25, w: 40, h: 60 }],
+    );
+    // All 60mm of text fit in the 36mm usable height: 2 - 25*0.6 = -13.
+    expect(css).toContain("transform:translate(11mm,-13mm) scale(0.6)");
+    expect(html).toContain("Autres écritures");
+    expect(html).toContain("À conserver à -20 °C");
   });
 
   it("normalise les valeurs iDPRT et préserve les réglages Datamax et iDPRT séparément", () => {
