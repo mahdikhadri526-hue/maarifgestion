@@ -36,6 +36,15 @@
     --warning: 40 85% 50%;
     --warning-foreground: 40 85% 14%;
 
+    --alert-handover: 217 58% 36%;
+    --alert-orders: 178 48% 28%;
+    --alert-controls: 265 34% 38%;
+    --alert-shortage: 354 48% 38%;
+    --alert-minimum: 28 62% 32%;
+    --alert-expiry: 331 42% 36%;
+    --alert-agenda: 200 55% 32%;
+    --alert-technical: 220 22% 32%;
+
     --border: 214 20% 88%;
     --input: 214 20% 88%;
     --ring: 215 70% 45%;
@@ -285,6 +294,27 @@
   .hr-sticky-table tfoot .hr-sticky-col {
     background-color: hsl(var(--accent)) !important;
     color: hsl(var(--accent-foreground)) !important;
+  }
+
+  .dashboard-alert-button {
+    --alert-tone: var(--alert-technical);
+    background-color: hsl(var(--alert-tone));
+    color: hsl(var(--primary-foreground));
+  }
+  .dashboard-alert-button:hover {
+    background-color: hsl(var(--alert-tone) / 0.92);
+    color: hsl(var(--primary-foreground));
+  }
+  .dashboard-alert-button[data-alert-kind="handover"] { --alert-tone: var(--alert-handover); }
+  .dashboard-alert-button[data-alert-kind="orders"] { --alert-tone: var(--alert-orders); }
+  .dashboard-alert-button[data-alert-kind="controls"] { --alert-tone: var(--alert-controls); }
+  .dashboard-alert-button[data-alert-kind="shortage"] { --alert-tone: var(--alert-shortage); }
+  .dashboard-alert-button[data-alert-kind="minimum"] { --alert-tone: var(--alert-minimum); }
+  .dashboard-alert-button[data-alert-kind="expiry"] { --alert-tone: var(--alert-expiry); }
+  .dashboard-alert-button[data-alert-kind="agenda"] { --alert-tone: var(--alert-agenda); }
+  .dashboard-alert-count {
+    background-color: hsl(var(--primary-foreground));
+    color: hsl(var(--alert-tone));
   }
 
   /* Finition pro des cartes du dashboard */

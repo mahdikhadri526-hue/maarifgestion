@@ -5,16 +5,21 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 
 export function DashboardAlertDetails({ title, active = true, children }: { title: string; active?: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const kind = /passation/i.test(title) ? "handover" : /commandes/i.test(title) ? "orders" : /autocontrôle/i.test(title) ? "controls" : /rupture/i.test(title) ? "shortage" : /minimum/i.test(title) ? "minimum" : /DLC/i.test(title) ? "expiry" : /PEP/i.test(title) ? "agenda" : "technical";
+  const count = title.match(/\((\d+)\)/)?.[1] ?? title.match(/^(\d+)\s/)?.[1];
+  const label = title.split(" — ")[0].replace(/\s*\(\d+\)/g, "").replace(/^\d+\s/, "");
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <div className="contents" role={active ? "alert" : undefined}>
       <DialogTrigger asChild>
-        <Button aria-label={title} variant="outline" className="relative h-full min-h-32 w-full flex-col justify-center gap-3 overflow-hidden whitespace-normal rounded-xl border-primary/20 border-t-4 border-t-primary bg-primary/5 px-3 py-4 text-center text-primary shadow-sm hover:border-primary/50 hover:bg-primary/10 data-[state=open]:border-primary data-[state=open]:bg-primary/10 data-[state=open]:ring-2 data-[state=open]:ring-primary/30">
-            <span className={active ? "rounded-full bg-destructive/10 p-2" : "rounded-full bg-success/10 p-2"}>
-              {active ? <BellRing aria-label="Alerte" className="h-6 w-6 text-destructive" /> : <CheckCircle2 className="h-6 w-6 text-success" aria-label="Aucune alerte" />}
+        <Button aria-label={title} variant="outline" data-alert-kind={kind} className="dashboard-alert-button relative h-full min-h-36 w-full flex-col items-start justify-between gap-4 overflow-hidden whitespace-normal rounded-xl border-0 bg-[hsl(var(--alert-tone))] px-4 py-4 text-left text-primary-foreground shadow-sm transition-all hover:bg-[hsl(var(--alert-tone)/0.92)] hover:text-primary-foreground hover:shadow-md data-[state=open]:ring-2 data-[state=open]:ring-ring data-[state=open]:ring-offset-2">
+          <span className="flex w-full items-center justify-between gap-2">
+            <span className="rounded-lg bg-primary-foreground/15 p-2">
+              {active ? <BellRing aria-label="Alerte" className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" aria-label="Aucune alerte" />}
             </span>
-          <span className="flex w-full items-center justify-center text-sm font-semibold leading-snug">{title.split(" — ")[0]}</span>
-          <ArrowUpRight aria-hidden="true" className="absolute right-2 top-2 h-4 w-4" />
+            <span className="dashboard-alert-count flex min-h-9 min-w-9 items-center justify-center rounded-lg px-2 text-lg font-bold tabular-nums">{count ?? (active ? "!" : "0")}</span>
+          </span>
+          <span className="flex w-full items-end justify-between gap-2"><span className="text-sm font-semibold leading-snug">{label}</span><ArrowUpRight aria-hidden="true" className="h-4 w-4 shrink-0 opacity-80" /></span>
         </Button>
       </DialogTrigger>
       </div>

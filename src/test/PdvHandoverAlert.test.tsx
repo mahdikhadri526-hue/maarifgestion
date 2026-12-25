@@ -10,7 +10,7 @@ it("affiche les passations non lues du PDV et disparaît après lecture", async 
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const open = vi.fn();
   render(<QueryClientProvider client={client}><PdvHandoverAlert onOpen={open} /></QueryClientProvider>);
-  expect(await screen.findByText("Nouvelle passation du PDV (2)")).toBeVisible();
+  expect(await screen.findByRole("button", { name: "Nouvelle passation du PDV (2)" })).toBeVisible();
   expect(screen.queryByText("2 passations non lues")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Nouvelle passation du PDV (2)" }));
   expect(screen.getByText("2 passations non lues")).toBeVisible();
