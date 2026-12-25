@@ -14,6 +14,7 @@ vi.mock("@/lib/productCatalog", () => ({ loadProductCatalog: async () => [] }));
 vi.mock("@/hooks/useSharedCatalogRevision", () => ({ useSharedCatalogRevision: () => 0 }));
 vi.mock("@/components/PdvHandoverCard", () => ({ PdvHandoverCard: () => <button>Nouvelle passation</button> }));
 vi.mock("@/components/CustomerOrders", () => ({ CustomerOrders: () => <div>Liste des commandes autorisées</div>, CustomerOrdersAlert: () => <div>Alerte commandes autorisées</div> }));
+vi.mock("@/components/PdvHandoverAlert", () => ({ PdvHandoverAlert: ({ onOpen }: { onOpen: () => void }) => <button onClick={onOpen}>Alerte nouvelle passation</button> }));
 vi.mock("@/components/CashHandoverCard", () => ({ CashHandoverCard: ({ mode }: { mode?: string }) => <div>{mode === "till" ? "Passation caisse ouverte" : "Passation fond de roulement"}</div> }));
 vi.mock("@/components/MovementHistory", () => ({ MovementHistory: () => <div>Historique autorisé</div> }));
 vi.mock("@/components/LotManagement", () => ({ ExpiryAlerts: () => null, StockOutAlerts: () => null, LowStockAlerts: () => null, PendingAutocontrolAlerts: () => null }));
@@ -78,6 +79,15 @@ describe("Accès à la passation sans tableau de bord", () => {
   });
 });
 describe("Permissions propres aux tables Passation et Commande", () => {
+  it("affiche l’alerte passation seulement avec son droit et ouvre Passation", async () => {
+    auth.permissions = ["view_dashboard"];
+    const { rerender } = render(<Index />);
+    expect(screen.queryByText("Alerte nouvelle passation")).not.toBeInTheDocument();
+    auth.permissions = ["view_dashboard", "view_handover"];
+    rerender(<Index />);
+    fireEvent.click(screen.getByRole("button", { name: "Alerte nouvelle passation" }));
+    expect(await screen.findByRole("button", { name: "Passation du PDV" })).toBeVisible();
+  });
   it("masque les deux tables sans leurs droits et conserve l’historique des mouvements", async () => {
     auth.permissions = ["view_movements"];
     render(<Index />);

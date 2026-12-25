@@ -1,0 +1,20 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { it, expect, vi } from "vitest";
+import { PdvHandoverAlert } from "@/components/PdvHandoverAlert";
+import { countUnreadPdvHandovers } from "@/lib/pdvHandovers";
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ pdvId: "pdv-1", user: { id: "user-1" } }) }));
+vi.mock("@/lib/pdvHandovers", () => ({ countUnreadPdvHandovers: vi.fn() }));
+it("affiche les passations non lues du PDV et disparaît après lecture", async () => {
+  vi.mocked(countUnreadPdvHandovers).mockResolvedValue(2);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const open = vi.fn();
+  render(<QueryClientProvider client={client}><PdvHandoverAlert onOpen={open} /></QueryClientProvider>);
+  expect(await screen.findByText("2 passations non lues")).toBeVisible();
+  expect(countUnreadPdvHandovers).toHaveBeenCalledWith("pdv-1");
+  fireEvent.click(screen.getByRole("button", { name: "Voir les passations" }));
+  expect(open).toHaveBeenCalledTimes(1);
+  vi.mocked(countUnreadPdvHandovers).mockResolvedValue(0);
+  await client.invalidateQueries({ queryKey: ["pdv-handovers-unread"] });
+  await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+});

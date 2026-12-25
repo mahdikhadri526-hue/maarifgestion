@@ -45,3 +45,4 @@
 
 - Stock display categories use PDV-scoped stock_categories and product_catalog.stock_category_key; retain native alimentaire/emballage types for units, lots and calculations, archive categories without rewriting operational records.
 - Label layouts/logos are per PDV (label_pdv_print_settings, label-logos/<pdvId>/) so all PDV devices match.
+

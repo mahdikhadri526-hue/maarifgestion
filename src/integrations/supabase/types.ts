@@ -3978,6 +3978,10 @@ export type Database = {
         Returns: undefined
       }
       count_due_customer_orders: { Args: { p_pdv_id: string }; Returns: number }
+      count_unread_pdv_handovers: {
+        Args: { p_pdv_id: string }
+        Returns: number
+      }
       customer_order_alert_due: {
         Args: {
           p_date: string

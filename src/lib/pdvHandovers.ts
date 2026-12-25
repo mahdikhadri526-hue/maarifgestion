@@ -2,6 +2,11 @@ import { format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 
 export const PDV_HANDOVERS_BUCKET = "pdv-handovers";
+export async function countUnreadPdvHandovers(pdvId: string): Promise<number> {
+  const { data, error } = await supabase.rpc("count_unread_pdv_handovers", { p_pdv_id: pdvId });
+  if (error) throw error;
+  return Number(data ?? 0);
+}
 export const PDV_HANDOVER_AUDIO_RETENTION_DAYS = 15;
 export const PDV_HANDOVER_AUDIO_MAX_BYTES = 20 * 1024 * 1024;
 

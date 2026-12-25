@@ -30,3 +30,5 @@
 - Till handovers use till_handovers and admin-managed till_cashiers, sharing monetary display/validation with the safe but never its records; the database resolves an active same-PDV cashier and snapshots the name so archived cashiers preserve history.
 
 - Safe and till choices use separate PDV-scoped cash_count_options/till_count_options with admin-only writes and free labels; retire without deleting history, snapshot count_number/count_label on insert, and preserve legacy count_type/period compatibility.
+
+- PDV handover alerts use the security-invoker count_unread_pdv_handovers RPC and persisted per-user reads, with minute refresh, so totals cover all accessible rows without loading private messages.

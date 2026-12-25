@@ -241,3 +241,5 @@
 - [x] Écritures des Tartes remontées sur iDPRT à 2 mm du haut ; taille conservée, lignes du bas et deux copies vérifiées dans le navigateur avec données d’essai, 36 tests réussis ; Mise en place et Datamax inchangées, impression physique non vérifiée, non publié.
 - [x] Logo OLIVERI fourni ajouté en haut à gauche sur chaque copie iDPRT ; chargement réel et textes sous le logo vérifiés dans le navigateur sur Tartes/Mise en place et 3 copies, 38 tests réussis, refus si logo indisponible ; paramètres enregistrés et Datamax inchangés, impression physique non vérifiée, non publié.
 - [x] Étiquettes Mise en place : Cornet, Tulipe et Gaufrette ajoutés aux catalogues PDV (copie Étiquettes préservée), conservation de 20 jours et trois photos IA sur blanc ; 63 lignes vérifiées, 70 tests réussis, affichage et chargement des photos contrôlés dans le navigateur. Lot initial « À renseigner », paramètres et autres produits inchangés, non publié.
+
+- [x] Alerte des passations PDV non lues sur la première table, compteur par compte/PDV, actualisation chaque minute et ouverture de Passation ; tests ciblés et affichage simulé, sans publication.

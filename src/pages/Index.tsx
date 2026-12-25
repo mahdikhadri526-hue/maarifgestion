@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { CustomerOrdersAlert } from "@/components/CustomerOrders";
+import { PdvHandoverAlert } from "@/components/PdvHandoverAlert";
 import { loadProductCatalog } from "@/lib/productCatalog";
 import { ExpiryAlerts, StockOutAlerts, LowStockAlerts, PendingAutocontrolAlerts } from "@/components/LotManagement";
 // Lazy-loaded heavy tab modules — réduit le bundle initial et accélère le premier affichage.
@@ -252,6 +253,7 @@ const Index = () => {
             </div>
 
           <div key={refreshKey}>
+            {!isTechAccount && !!pdvId && can("view_handover") && <PdvHandoverAlert onOpen={() => setTab("passation")} />}
             {!isTechAccount && !!pdvId && can("view_customer_orders") && <CustomerOrdersAlert onOpen={() => setTab("commandes-clients")} />}
             {/* Fiches autocontrôle en attente — masquées pour le compte technique */}
             {!isTechAccount && <PendingAutocontrolAlerts onOpen={() => setTab("autocontrole")} />}
