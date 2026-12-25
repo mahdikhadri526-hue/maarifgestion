@@ -30,6 +30,7 @@ export function CustomerOrders() {
   const [params, setParams] = useSearchParams();
   const page = Math.max(0, Number(params.get("customer_order_page")) || 0);
   const status = params.get("customer_order_status") === "history" ? "history" : "current";
+  const showOrders = params.get("customer_orders_visible") === status;
   const changeParams = (values: Record<string, string>) => setParams((previous) => { const next = new URLSearchParams(previous); Object.entries(values).forEach(([key, value]) => value ? next.set(key, value) : next.delete(key)); return next; });
   const [form, setForm] = useState<CustomerOrderInput | null>(null);
   const [editingId, setEditingId] = useState<string>();
@@ -38,7 +39,7 @@ export function CustomerOrders() {
   useEffect(() => { const timer = setTimeout(() => setContactSearch(form?.customer_name ?? ""), 200); return () => clearTimeout(timer); }, [form?.customer_name]);
   useEffect(() => { setContactsOpen(false); }, [pdvId, form?.order_kind, !!form]);
   const contacts = useQuery({ queryKey: ["customer-order-contacts", user?.id, pdvId, form?.order_kind, contactSearch], enabled: !!pdvId && !!user && !!form && contactsOpen, queryFn: () => searchCustomerOrderContacts(pdvId!, form!.order_kind, contactSearch) });
-  const query = useQuery({ queryKey: ["customer-orders", user?.id, pdvId, page, status], enabled: !!pdvId && !!user, queryFn: () => loadCustomerOrders(pdvId!, page, "", status) });
+  const query = useQuery({ queryKey: ["customer-orders", user?.id, pdvId, page, status], enabled: !!pdvId && !!user && showOrders, queryFn: () => loadCustomerOrders(pdvId!, page, "", status) });
   const mutation = useMutation({ mutationFn: () => saveCustomerOrder(pdvId!, form!, editingId), onSuccess: async () => { setForm(null); setEditingId(undefined); await Promise.all([client.invalidateQueries({ queryKey: ["customer-orders"] }), client.invalidateQueries({ queryKey: ["customer-orders-due"] }), client.invalidateQueries({ queryKey: ["customer-order-contacts"] })]); toast.success("Commande enregistrée"); }, onError: (error: Error) => toast.error(error.message) });
   const handover = useMutation({ mutationFn: (order: CustomerOrder) => markCustomerOrderHandedOver(pdvId!, order.id), onSuccess: async (_, order) => { if (editingId === order.id) { setForm(null); setEditingId(undefined); } await Promise.all([client.invalidateQueries({ queryKey: ["customer-orders"] }), client.invalidateQueries({ queryKey: ["customer-orders-due"] })]); toast.success(order.fulfillment_method === "delivery" ? "Commande livrée" : "Commande récupérée"); }, onError: (error: Error) => toast.error(error.message) });
   const edit = (order: CustomerOrder) => { setEditingId(order.id); setForm({ ...order, items: order.items.map((item) => ({ ...item })) }); };
@@ -46,9 +47,10 @@ export function CustomerOrders() {
   if (!pdvId) return <p>Sélectionnez un PDV pour consulter les commandes.</p>;
   return <div className="space-y-4">
     {canEdit && !form && <div><Button onClick={() => { setEditingId(undefined); setForm(emptyOrder()); }}><Plus className="h-4 w-4" />Nouvelle commande</Button></div>}
-    <Tabs value={status} onValueChange={(value) => { changeParams({ customer_order_status: value, customer_order_page: "" }); setForm(null); setEditingId(undefined); }}>
+    <Tabs value={status} onValueChange={(value) => { changeParams({ customer_order_status: value, customer_order_page: "", customer_orders_visible: "" }); setForm(null); setEditingId(undefined); }}>
       <TabsList className="h-auto flex flex-wrap justify-start"><TabsTrigger value="current">Commandes en cours</TabsTrigger><TabsTrigger value="history">Historique des commandes</TabsTrigger></TabsList>
     </Tabs>
+    <Button variant="outline" aria-expanded={showOrders} aria-controls="customer-orders-list" onClick={() => changeParams({ customer_orders_visible: showOrders ? "" : status })}>{showOrders ? "Masquer" : "Afficher"}</Button>
     {form && canEdit && <form aria-label="Saisie de commande" className="rounded-xl border bg-card p-4 space-y-4" onSubmit={(e) => { e.preventDefault(); const invalid = validateCustomerOrder(form); if (invalid) toast.error(invalid); else mutation.mutate(); }}>
       <h2 className="font-semibold">{editingId ? "Modifier la commande" : "Nouvelle commande"}</h2>
       <fieldset disabled={mutation.isPending} className="space-y-4">
@@ -76,7 +78,7 @@ export function CustomerOrders() {
         <div className="flex gap-2"><Button type="submit" disabled={mutation.isPending || !!validateCustomerOrder(form)}>{mutation.isPending ? "Enregistrement…" : "Enregistrer la commande"}</Button><Button type="button" variant="outline" onClick={() => setForm(null)}>Annuler</Button></div>
       </fieldset>
     </form>}
-    {query.isPending ? <p className="text-muted-foreground">Chargement des commandes…</p> : query.isError ? <div role="alert" className="text-destructive">Impossible de charger les commandes. <Button variant="outline" onClick={() => void query.refetch()}>Réessayer</Button></div> : <>
+    {showOrders && <div id="customer-orders-list">{query.isPending ? <p className="text-muted-foreground">Chargement des commandes…</p> : query.isError ? <div role="alert" className="text-destructive">Impossible de charger les commandes. <Button variant="outline" onClick={() => void query.refetch()}>Réessayer</Button></div> : <>
       <p className="text-sm text-muted-foreground">{query.data.total} commande{query.data.total > 1 ? "s" : ""}</p>
       {!query.data.rows.length && <p className="rounded-xl border bg-card p-6 text-center text-muted-foreground">{status === "history" ? "Aucune commande dans l’historique." : "Aucune commande en cours."}</p>}
       <div className="grid gap-3 lg:grid-cols-2">{query.data.rows.map((order) => <article aria-label={`Commande de ${order.customer_name}`} key={order.id} className="rounded-xl border bg-card p-4 space-y-3">
@@ -89,6 +91,6 @@ export function CustomerOrders() {
         {canEdit && status === "current" && !order.delivered && <Button disabled={handover.isPending || mutation.isPending} onClick={() => handover.mutate(order)}>{handover.isPending && handover.variables?.id === order.id ? "Enregistrement…" : order.fulfillment_method === "delivery" ? "Marquer comme livrée" : "Marquer comme récupérée"}</Button>}
       </article>)}</div>
       <div className="flex items-center justify-between gap-2"><Button variant="outline" disabled={page === 0} onClick={() => changeParams({ customer_order_page: String(page - 1) })}>Précédent</Button><span className="text-sm">Page {page + 1}</span><Button variant="outline" disabled={(page + 1) * 20 >= query.data.total} onClick={() => changeParams({ customer_order_page: String(page + 1) })}>Suivant</Button></div>
-    </>}
+    </>}</div>}
   </div>;
 }

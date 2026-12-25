@@ -17,8 +17,25 @@ vi.mock("@/lib/customerOrders", async () => {
 });
 
 import { CustomerOrders } from "@/components/CustomerOrders";
+import { loadCustomerOrders } from "@/lib/customerOrders";
 
 describe("Formulaire commande client / traiteur", () => {
+  it("masque les listes jusqu’au clic sur Afficher et les masque au changement d’onglet", async () => {
+    vi.mocked(loadCustomerOrders).mockClear();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><MemoryRouter><CustomerOrders /></MemoryRouter></QueryClientProvider>);
+    expect(screen.queryByText("Aucune commande en cours.")).toBeNull();
+    expect(loadCustomerOrders).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Afficher" }));
+    expect(await screen.findByText("Aucune commande en cours.")).toBeVisible();
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Historique des commandes" }), { button: 0, ctrlKey: false });
+    expect(screen.queryByText("Aucune commande en cours.")).toBeNull();
+    expect(screen.queryByText("Aucune commande dans l’historique.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Afficher" }));
+    expect(await screen.findByText("Aucune commande dans l’historique.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Masquer" }));
+    expect(screen.queryByText("Aucune commande dans l’historique.")).toBeNull();
+  });
   it("n’affiche pas la case Commande remise mais conserve Payé", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
