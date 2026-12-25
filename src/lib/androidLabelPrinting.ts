@@ -69,8 +69,11 @@ function roundFactor(value: number): number {
 export type LabelContentBox = { x: number; y: number; w: number; h: number; nameShift?: number; lineShifts?: Record<string, number> };
 const CONTENT_MARGIN_MM = 2;
 // Print-only monochrome branding: compact logo in safe top-left inset + bottom margin so lower lines never clip.
-const LOGO_BAND_MM = 5.5;
-const BOTTOM_MARGIN_MM = 5.5;
+// Real prints land about 6.5mm lower and lose the first 6.5mm on the left: the logo sits inside
+// that printable area and the bottom margin covers the downward shift.
+const LOGO_BAND_MM = 3.8;
+const BOTTOM_MARGIN_MM = 8.5;
+const LOGO_LEFT_MM = 8;
 
 function renderJob(job: AndroidLabelJob, template: string, tag: string) {
   const layout = normalizeLabelLayout(job.layout);
@@ -134,7 +137,7 @@ export function buildAndroidLabelPrint(
     css += style.replace(/@page\{[^}]*\}/, `@page lbl${index}{size:${pageW}mm ${pageH}mm;margin:0}`)
       + `.lbl-page-${index}{position:relative;width:${pageW}mm;height:${pageH}mm;overflow:hidden;page:lbl${index};break-after:page;page-break-after:always;background:#fff;color:#000}`
       + `.lbl-rot-${index}{position:absolute;top:0;left:0;width:${IDPRT_LABEL_WIDTH_MM}mm;height:${IDPRT_LABEL_HEIGHT_MM}mm;transform-origin:top left;${rot}}`
-      + `.lbl-page-${index} .idprt-brand-logo{position:absolute;left:4mm;top:1.5mm;width:11mm;height:3mm;object-fit:contain;object-position:left top;margin:0;z-index:1}`
+      + `.lbl-page-${index} .idprt-brand-logo{position:absolute;left:${LOGO_LEFT_MM}mm;top:0.4mm;width:11mm;height:3mm;object-fit:contain;object-position:left top;margin:0;z-index:1}`
       + `.lbl-page-${index} .lbl-frame-${index}{position:absolute;top:0;left:0;overflow:visible;transform:translate(${tx}mm,${ty}mm) scale(${factor});transform-origin:top left;color:#000}`
       + Object.entries(measured?.lineShifts ?? { nom: measured?.nameShift ?? 0 })
         .map(([id, shift]) => `.lbl-page-${index} [data-label-line="${id}"]{transform:translateX(${roundMm(shift)}mm)}`).join("");

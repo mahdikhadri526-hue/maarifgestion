@@ -21,9 +21,9 @@ describe("Impression iDPRT par la tablette", () => {
     expect(css).toContain("@page{size:58mm 40mm;margin:0}");
     expect(css).toContain("@page lbl0{size:58mm 40mm;margin:0}");
     expect(css).toContain("@page lbl1{size:58mm 40mm;margin:0}");
-    // The 5.5mm logo band leaves 34.5mm: 100x60mm fits at 34.5/60, 50x30mm at 34.5/30.
-    expect(css).toContain("transform:translate(0.25mm,5.5mm) scale(0.575)");
-    expect(css).toContain("transform:translate(0.25mm,5.5mm) scale(1.15)");
+    // The 3.8mm logo band leaves 36.2mm; width limits both: 58/100 and 58/50.
+    expect(css).toContain("transform:translate(0mm,3.8mm) scale(0.58)");
+    expect(css).toContain("transform:translate(0mm,3.8mm) scale(1.16)");
     expect(css).toContain(".lbl-page-1{position:relative;width:58mm;height:40mm;overflow:hidden;page:lbl1;break-after:page");
     // Label dimensions must never resize the application itself.
     expect(css).not.toMatch(/html,body\{[^}]*width/);
@@ -53,10 +53,10 @@ describe("Impression iDPRT par la tablette", () => {
       { rotation: 90, scale: 50 },
     );
     expect(pages).toBe(2);
-    // Fixed 40x58mm rotated page; 100x60mm fits below the logo at 34.5/60 then x50%.
+    // Fixed 40x58mm rotated page; 100x60mm fits at 58/100 then x50%.
     expect(css).toContain("@page lbl0{size:40mm 58mm;margin:0}");
     expect(css).toContain("transform:translate(40mm,0mm) rotate(90deg);");
-    expect(css).toContain("scale(0.2875)");
+    expect(css).toContain("scale(0.29)");
     expect(html.match(/class="lbl-page-0"/g)).toHaveLength(2);
   });
 
@@ -70,10 +70,10 @@ describe("Impression iDPRT par la tablette", () => {
       ],
       defaultLabelTemplate, undefined, [{ x: 25, y: 15, w: 30, h: 20 }, { x: 0, y: 0, w: 72, h: 36 }],
     );
-    // Starts right below logo band (5.5mm) at scale(1): (58-30)/2 - 25 = -11 ; 5.5 - 15 = -9.5
-    expect(css).toContain("transform:translate(-11mm,-9.5mm) scale(1)");
+    // Starts right below logo band (3.8mm) at scale(1): (58-30)/2 - 25 = -11 ; 3.8 - 15 = -11.2
+    expect(css).toContain("transform:translate(-11mm,-11.2mm) scale(1)");
     // Oversized label shrinks to 54/72 = 0.75
-    expect(css).toContain("transform:translate(2mm,5.5mm) scale(0.75)");
+    expect(css).toContain("transform:translate(2mm,3.8mm) scale(0.75)");
     expect(css).toContain(".lbl-page-0 .lbl-frame-0{position:absolute;top:0;left:0;overflow:visible");
   });
 
@@ -82,7 +82,7 @@ describe("Impression iDPRT par la tablette", () => {
       [{ fields: fields("Amande caramélisée"), quantity: 1, layout: defaultLabelLayout }],
       defaultLabelTemplate, { scale: 200 }, [{ x: 0, y: 0, w: 54, h: 36 }],
     );
-    expect(css).toContain("transform:translate(7.25mm,5.5mm) scale(0.8056)");
+    expect(css).toContain("transform:translate(8.23mm,3.8mm) scale(0.7694)");
   });
 
   it("réduit seulement les Tartes sur l’iDPRT, les autres étiquettes gardent leur taille", () => {
@@ -93,10 +93,10 @@ describe("Impression iDPRT par la tablette", () => {
       ],
       defaultLabelTemplate, undefined, [{ x: 0, y: 0, w: 40, h: 20 }, { x: 0, y: 0, w: 40, h: 20 }],
     );
-    // Tartes at 67 %, horizontally centred and starting at 5.5mm below the logo band.
-    expect(css).toContain("transform:translate(15.6mm,5.5mm) scale(0.67)");
-    // Mise en place keeps 100 % right below the logo band, keeping bottom lines above the 5.5mm safety margin.
-    expect(css).toContain("transform:translate(9mm,5.5mm) scale(1)");
+    // Tartes at 67 %, horizontally centred and starting at 3.8mm below the logo band.
+    expect(css).toContain("transform:translate(15.6mm,3.8mm) scale(0.67)");
+    // Mise en place keeps 100 % right below the logo band, keeping bottom lines above the 8.5mm safety margin.
+    expect(css).toContain("transform:translate(9mm,3.8mm) scale(1)");
   });
 
   it("laisse la taille iDPRT des Tartes se régler sans toucher aux autres", () => {
@@ -104,7 +104,7 @@ describe("Impression iDPRT par la tablette", () => {
       [{ fields: fields("Tarte citron"), quantity: 1, layout: defaultLabelLayout, category: "Tartes" }],
       defaultLabelTemplate, { tartesScale: 40 }, [{ x: 0, y: 0, w: 40, h: 20 }],
     );
-    expect(css).toContain("transform:translate(21mm,5.5mm) scale(0.4)");
+    expect(css).toContain("transform:translate(21mm,3.8mm) scale(0.4)");
   });
 
   it("remonte toutes les écritures d’une Tarte même avec un décalage enregistré et garde le bas dans le rouleau", () => {
@@ -112,8 +112,8 @@ describe("Impression iDPRT par la tablette", () => {
       [{ fields: { ...fields("Bûche spéciale"), lignes: "DLC : Voir sous tarte\nÀ conserver à -20 °C\nAutres écritures" }, quantity: 1, layout: defaultLabelLayout, category: "Tartes" }],
       defaultLabelTemplate, undefined, [{ x: 10, y: 25, w: 40, h: 60 }],
     );
-    // All 60mm of text fit in the 29mm usable height below the logo (leaving 5.5mm bottom margin).
-    expect(css).toContain("transform:translate(14.5mm,-6.58mm) scale(0.4833)");
+    // All 60mm of text fit in the 27.7mm usable height below the logo (leaving 8.5mm bottom margin).
+    expect(css).toContain("transform:translate(15.15mm,-7.74mm) scale(0.4617)");
     expect(html).toContain("Autres écritures");
     expect(html).toContain("À conserver à -20 °C");
   });
@@ -136,7 +136,7 @@ describe("Impression iDPRT par la tablette", () => {
     const before = JSON.stringify(jobs);
     const { html, css } = buildAndroidLabelPrint(jobs, defaultLabelTemplate);
     expect(html.match(/alt="Logo OLIVERI"/g)).toHaveLength(5);
-    expect(css).toContain("left:4mm;top:1.5mm;width:11mm;height:3mm");
+    expect(css).toContain("left:8mm;top:0.4mm;width:11mm;height:3mm");
     expect(JSON.stringify(jobs)).toBe(before);
   });
 
