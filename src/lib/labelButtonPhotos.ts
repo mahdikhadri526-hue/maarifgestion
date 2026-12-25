@@ -37,7 +37,7 @@ import poudreCacao from "@/assets/label-products/poudre-cacao.asset.json";
 import trancheSorbet from "@/assets/label-products/tranche-sorbet-personnel.asset.json";
 import cornet from "@/assets/label-products/cornet.asset.json";
 import tulipe from "@/assets/label-products/tulipe.asset.json";
-import gaufrette from "@/assets/label-products/gaufrette.asset.json";
+import gaufrette from "@/assets/label-products/gaufrette-ronde.asset.json";
 
 const normalize = (name: string) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’]/g, "'").trim().toUpperCase();
 const photos: Record<string, string> = {
