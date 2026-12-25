@@ -9,6 +9,7 @@ vi.mock("@/lib/tillHandovers", async original => ({ ...await original<typeof imp
  useTillCashiers: () => ({ rows: [{ id: "c1", pdv_id: "p1", name: "Caissier A", active: true }], refresh: vi.fn(), isPending: false, isError: false }),
  loadTillHandovers: async () => [], saveTillHandover: state.save, addTillCashier: state.add,
 }));
+vi.mock("@/lib/cashCountOptions", async original => ({ ...await original<typeof import("@/lib/cashCountOptions")>(), useCashCountOptions: () => ({rows:[{number:1,label:"Matin",active:true},{number:2,label:"Intermédiaire",active:true},{number:3,label:"Soir",active:true}],refresh:vi.fn(),isError:false}) }));
 import { CashHandoverCard } from "@/components/CashHandoverCard";
 const mount = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><CashHandoverCard mode="till" /></QueryClientProvider>);
 afterEach(() => { state.role = "operator"; vi.clearAllMocks(); });

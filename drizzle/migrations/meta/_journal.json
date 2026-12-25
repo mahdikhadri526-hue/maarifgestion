@@ -757,6 +757,13 @@
       "when": 1798161133421,
       "tag": "0107_cash_count_options",
       "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1798161536906,
+      "tag": "0108_named_handover_options",
+      "breakpoints": true
     }
   ]
 }

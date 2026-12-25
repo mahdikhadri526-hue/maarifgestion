@@ -8,6 +8,7 @@ export type CashRegister = "emporter" | "salle";
 export const cashRegisterLabel = (register?: CashRegister | null) => register === "emporter" ? "Emporter" : register === "salle" ? "Salle" : "";
 export const cashCountLabel = (type?: CashCountType | null) => type === "arrival" ? "Entrée" : type === "departure" ? "Sortie" : "Ancienne passation";
 export type CashHandoverInput = {
+  count_label?: string | null;
   count_number?: number | null;
   count_type: CashCountType | null;
   cash_register?: CashRegister | null;

@@ -285,17 +285,20 @@ export type Database = {
       cash_count_options: {
         Row: {
           active: boolean
+          label: string | null
           number: number
           pdv_id: string
         }
         ComputedFields: never
         Insert: {
           active?: boolean
+          label?: string | null
           number: number
           pdv_id: string
         }
         Update: {
           active?: boolean
+          label?: string | null
           number?: number
           pdv_id?: string
         }
@@ -313,6 +316,7 @@ export type Database = {
         Row: {
           cash_register: string | null
           count_day: string | null
+          count_label: string | null
           count_number: number | null
           count_type: string | null
           created_at: string
@@ -331,6 +335,7 @@ export type Database = {
         Insert: {
           cash_register?: string | null
           count_day?: never
+          count_label?: string | null
           count_number?: number | null
           count_type?: string | null
           created_at?: string
@@ -348,6 +353,7 @@ export type Database = {
         Update: {
           cash_register?: string | null
           count_day?: never
+          count_label?: string | null
           count_number?: number | null
           count_type?: string | null
           created_at?: string
@@ -3224,10 +3230,42 @@ export type Database = {
           },
         ]
       }
+      till_count_options: {
+        Row: {
+          active: boolean
+          label: string
+          number: number
+          pdv_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          label: string
+          number: number
+          pdv_id: string
+        }
+        Update: {
+          active?: boolean
+          label?: string
+          number?: number
+          pdv_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "till_count_options_pdv_id_fkey"
+            columns: ["pdv_id"]
+            isOneToOne: false
+            referencedRelation: "pdvs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       till_handovers: {
         Row: {
           cashier_id: string
           count_day: string | null
+          count_label: string | null
+          count_number: number | null
           count_type: string
           created_at: string
           created_by: string
@@ -3245,6 +3283,8 @@ export type Database = {
         Insert: {
           cashier_id: string
           count_day?: never
+          count_label?: string | null
+          count_number?: number | null
           count_type: string
           created_at?: string
           created_by: string
@@ -3261,6 +3301,8 @@ export type Database = {
         Update: {
           cashier_id?: string
           count_day?: never
+          count_label?: string | null
+          count_number?: number | null
           count_type?: string
           created_at?: string
           created_by?: string

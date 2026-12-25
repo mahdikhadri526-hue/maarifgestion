@@ -29,4 +29,4 @@
 - Écarts ingrédients hidden ingredients live in material_hidden_ingredients per PDV (materialHiddenIngredients.ts), never browser storage, so all devices match; a device's old local list is uploaded once.
 - Till handovers use till_handovers and admin-managed till_cashiers, sharing monetary display/validation with the safe but never its records; the database resolves an active same-PDV cashier and snapshots the name so archived cashiers preserve history.
 
-- Safe count buttons live in PDV-scoped cash_count_options with admin-only writes; retire options without deleting history, and snapshot count_number on handovers while preserving legacy count_type compatibility.
+- Safe and till choices use separate PDV-scoped cash_count_options/till_count_options with admin-only writes and free labels; retire without deleting history, snapshot count_number/count_label on insert, and preserve legacy count_type/period compatibility.
