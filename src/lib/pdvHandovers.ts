@@ -2,6 +2,39 @@ import { format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 
 export const PDV_HANDOVERS_BUCKET = "pdv-handovers";
+export const PDV_HANDOVER_PHOTOS_BUCKET = "pdv-handover-photos";
+
+export function validateHandoverPhotos(files: File[]): string | null {
+  if (files.length > 6) return "Joignez au maximum 6 photos.";
+  if (files.some((file) => !["image/jpeg", "image/png", "image/webp"].includes(file.type))) return "Choisissez des photos JPG, PNG ou WebP.";
+  if (files.some((file) => file.size === 0 || file.size > 10 * 1024 * 1024)) return "Chaque photo doit faire entre 1 octet et 10 Mo.";
+  return null;
+}
+
+async function uploadHandoverPhotos(pdvId: string, userId: string, files: File[]): Promise<string[]> {
+  const validation = validateHandoverPhotos(files);
+  if (validation) throw new Error(validation);
+  const paths: string[] = [];
+  try {
+    for (const file of files) {
+      const extension = file.type === "image/jpeg" ? "jpg" : file.type === "image/png" ? "png" : "webp";
+      const path = `${pdvId}/${userId}/${crypto.randomUUID()}.${extension}`;
+      const { error } = await supabase.storage.from(PDV_HANDOVER_PHOTOS_BUCKET).upload(path, file, { contentType: file.type, upsert: false });
+      if (error) throw error;
+      paths.push(path);
+    }
+    return paths;
+  } catch (error) {
+    if (paths.length) await supabase.storage.from(PDV_HANDOVER_PHOTOS_BUCKET).remove(paths);
+    throw error;
+  }
+}
+
+export async function getPdvHandoverPhotoUrl(path: string): Promise<string> {
+  const { data, error } = await supabase.storage.from(PDV_HANDOVER_PHOTOS_BUCKET).createSignedUrl(path, 3600);
+  if (error || !data?.signedUrl) throw error ?? new Error("Photo indisponible");
+  return data.signedUrl;
+}
 export async function countUnreadPdvHandovers(pdvId: string): Promise<number> {
   const { data, error } = await supabase.rpc("count_unread_pdv_handovers", { p_pdv_id: pdvId });
   if (error) throw error;
@@ -25,6 +58,7 @@ export interface PdvHandover {
   expires_at: string | null;
   created_by: string;
   created_at: string;
+  photo_paths?: string[];
 }
 
 export function localHandoverDateTime(date = new Date()): string {
@@ -131,12 +165,15 @@ export async function saveWrittenPdvHandover(input: {
   occurredAt: string;
   message: string;
   userId: string;
+  photos?: File[];
 }): Promise<PdvHandover> {
+  const photoPaths = await uploadHandoverPhotos(input.pdvId, input.userId, input.photos ?? []);
   const { data, error } = await supabase
     .from("pdv_handovers")
     .insert({
       pdv_id: input.pdvId,
       kind: "written",
+      photo_paths: photoPaths,
       manager_name: input.managerName.trim(),
       occurred_at: new Date(input.occurredAt).toISOString(),
       message: input.message.trim(),
@@ -144,7 +181,10 @@ export async function saveWrittenPdvHandover(input: {
     })
     .select("*")
     .single();
-  if (error) throw error;
+  if (error) {
+    if (photoPaths.length) await supabase.storage.from(PDV_HANDOVER_PHOTOS_BUCKET).remove(photoPaths);
+    throw error;
+  }
   return data as PdvHandover;
 }
 
@@ -163,6 +203,7 @@ export async function saveVoicePdvHandover(input: {
   blob: Blob;
   durationSeconds: number;
   userId: string;
+  photos?: File[];
 }): Promise<PdvHandover> {
   const mimeType = (input.blob.type || "audio/webm").split(";")[0];
   const audioPath = `${input.pdvId}/${input.userId}/${crypto.randomUUID()}.${audioExtension(mimeType)}`;
@@ -171,11 +212,20 @@ export async function saveVoicePdvHandover(input: {
     .upload(audioPath, input.blob, { contentType: mimeType, upsert: false });
   if (uploadError) throw uploadError;
 
+  let photoPaths: string[];
+  try {
+    photoPaths = await uploadHandoverPhotos(input.pdvId, input.userId, input.photos ?? []);
+  } catch (error) {
+    await supabase.storage.from(PDV_HANDOVERS_BUCKET).remove([audioPath]);
+    throw error;
+  }
+
   const { data, error } = await supabase
     .from("pdv_handovers")
     .insert({
       pdv_id: input.pdvId,
       kind: "voice",
+      photo_paths: photoPaths,
       manager_name: input.managerName.trim(),
       occurred_at: new Date(input.occurredAt).toISOString(),
       audio_path: audioPath,
@@ -187,6 +237,7 @@ export async function saveVoicePdvHandover(input: {
     .single();
 
   if (error) {
+    if (photoPaths.length) await supabase.storage.from(PDV_HANDOVER_PHOTOS_BUCKET).remove(photoPaths);
     await supabase.storage.from(PDV_HANDOVERS_BUCKET).remove([audioPath]);
     throw error;
   }

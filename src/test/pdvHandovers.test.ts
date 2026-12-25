@@ -6,6 +6,7 @@ import {
   localHandoverDateTime,
   splitHandoversByRecency,
   validateHandoverInput,
+  validateHandoverPhotos,
   type PdvHandover,
 } from "@/lib/pdvHandovers";
 
@@ -18,6 +19,16 @@ const handoverAt = (occurredAt: string, id: string) => ({
 const validWritten = { managerName: "Manager Maarif", occurredAt: "2026-12-08T07:45", kind: "written" as const, message: "Contrôle terminé" };
 
 describe("Passation du PDV", () => {
+  it("accepte les photos et refuse les fichiers qui ne sont pas des photos", () => {
+    expect(validateHandoverPhotos([new File(["photo"], "photo.jpg", { type: "image/jpeg" })])).toBeNull();
+    expect(validateHandoverPhotos([new File(["texte"], "texte.txt", { type: "text/plain" })])).not.toBeNull();
+  });
+  it("limite chaque passation à six photos de dix Mo maximum", () => {
+    const photo = new File(["photo"], "photo.png", { type: "image/png" });
+    expect(validateHandoverPhotos(Array(6).fill(photo))).toBeNull();
+    expect(validateHandoverPhotos(Array(7).fill(photo))).not.toBeNull();
+    expect(validateHandoverPhotos([new File([new Uint8Array(10 * 1024 * 1024 + 1)], "photo.png", { type: "image/png" })])).not.toBeNull();
+  });
   it("conserve l’audio exactement 15 jours après sa création", () => {
     expect(handoverAudioExpiry(new Date("2026-12-08T07:45:00Z")).toISOString()).toBe("2026-12-23T07:45:00.000Z");
   });

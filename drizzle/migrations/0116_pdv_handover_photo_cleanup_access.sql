@@ -1,0 +1,1 @@
+CREATE POLICY "Authors read their pending handover photos" ON storage.objects FOR SELECT TO authenticated USING (bucket_id='pdv-handover-photos' AND (storage.foldername(name))[2]=auth.uid()::text AND EXISTS (SELECT 1 FROM public.pdvs p WHERE p.id::text=(storage.foldername(name))[1] AND public.can_access_pdv(auth.uid(),p.id)));

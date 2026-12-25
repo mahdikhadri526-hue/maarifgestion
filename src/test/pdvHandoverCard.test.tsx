@@ -61,6 +61,25 @@ afterEach(() => {
 });
 
 describe("Carte Passation du PDV", () => {
+  it("joint les photos à la passation écrite et permet de les retirer", async () => {
+    vi.stubGlobal("URL", class extends URL { static createObjectURL() { return "blob:test-photo"; } static revokeObjectURL() {} });
+    roster.managers = [];
+    loadPdvHandovers.mockResolvedValue([]);
+    saveWrittenPdvHandover.mockResolvedValue(row("n", at(0), "Photo jointe"));
+    mount();
+    fireEvent.click(screen.getByRole("button", { name: "Écrire" }));
+    const photo = new File(["photo"], "photo.jpg", { type: "image/jpeg" });
+    fireEvent.change(screen.getByLabelText("Joindre des photos"), { target: { files: [photo] } });
+    expect(screen.getByAltText("Photo jointe 1")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Retirer la photo 1" }));
+    expect(screen.queryByAltText("Photo jointe 1")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Joindre des photos"), { target: { files: [photo] } });
+    fireEvent.change(screen.getByLabelText("Manager *"), { target: { value: "Salah" } });
+    fireEvent.change(screen.getByLabelText("Consignes et informations à transmettre *"), { target: { value: "Photo jointe" } });
+    fireEvent.click(screen.getByRole("button", { name: /Enregistrer la passation/i }));
+    await waitFor(() => expect(saveWrittenPdvHandover).toHaveBeenCalledWith(expect.objectContaining({ photos: [photo] })));
+    vi.unstubAllGlobals();
+  });
   it("charge le jour choisi même ancien et restaure la vue sans filtre", async () => {
     loadPdvHandovers.mockImplementation((_pdv, day) => Promise.resolve(day ? [row("old", "2026-01-01T10:00:00Z", "Consigne du jour choisi")] : [row("a", at(0), "Consigne du jour")]));
     mount();

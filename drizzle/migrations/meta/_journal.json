@@ -806,6 +806,20 @@
       "when": 1798233658696,
       "tag": "0114_count_unread_pdv_handovers",
       "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1798236244123,
+      "tag": "0115_pdv_handover_photos",
+      "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1798236377812,
+      "tag": "0116_pdv_handover_photo_cleanup_access",
+      "breakpoints": true
     }
   ]
 }

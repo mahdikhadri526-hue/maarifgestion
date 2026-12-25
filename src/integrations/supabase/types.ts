@@ -2040,6 +2040,7 @@ export type Database = {
           message: string | null
           occurred_at: string
           pdv_id: string
+          photo_paths: string[]
         }
         ComputedFields: never
         Insert: {
@@ -2055,6 +2056,7 @@ export type Database = {
           message?: string | null
           occurred_at?: string
           pdv_id: string
+          photo_paths?: string[]
         }
         Update: {
           audio_duration_seconds?: number | null
@@ -2069,6 +2071,7 @@ export type Database = {
           message?: string | null
           occurred_at?: string
           pdv_id?: string
+          photo_paths?: string[]
         }
         Relationships: [
           {

@@ -6,6 +6,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useManagers } from "@/lib/roster";
 import {
   getPdvHandoverAudioUrl,
+  getPdvHandoverPhotoUrl,
+  validateHandoverPhotos,
   isHandoverAudioAvailable,
   loadPdvHandovers,
   loadReadHandoverIds,
@@ -26,6 +28,23 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { HandoverManagerInput } from "@/components/HandoverManagerInput";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+
+function HandoverPhotos({ paths }: { paths: string[] }) {
+  const [selected, setSelected] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const open = async (path: string) => {
+    setLoading(true);
+    try { setSelected(await getPdvHandoverPhotoUrl(path)); }
+    catch { toast.error("La photo n’a pas pu être ouverte. Réessayez."); }
+    finally { setLoading(false); }
+  };
+  if (!paths.length) return null;
+  return <div className="mt-3 flex flex-wrap gap-2">
+    {paths.map((path, index) => <Button key={path} variant="outline" size="sm" disabled={loading} onClick={() => void open(path)}>Voir la photo {index + 1}</Button>)}
+    <Dialog open={!!selected} onOpenChange={(value) => { if (!value) setSelected(null); }}><DialogContent aria-describedby={undefined} className="max-h-[90vh] w-[calc(100%_-_2rem)] max-w-3xl overflow-auto rounded-xl"><DialogTitle>Photo de la passation</DialogTitle>{selected && <img src={selected} alt="Photo jointe à la passation du PDV" className="max-h-[70vh] w-full object-contain" onError={() => toast.error("La photo n’a pas pu être affichée. Fermez puis réessayez.")} />}</DialogContent></Dialog>
+  </div>;
+}
 
 const dateTimeFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" });
 const durationFormat = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
@@ -77,6 +96,14 @@ export function PdvHandoverCard() {
   const [occurredAt, setOccurredAt] = useState(() => localHandoverDateTime());
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [photoPreviews, setPhotoPreviews] = useState<string[]>([]);
+  useEffect(() => {
+    const urls = photos.map((file) => URL.createObjectURL(file));
+    setPhotoPreviews(urls);
+    return () => urls.forEach((url) => URL.revokeObjectURL(url));
+  }, [photos]);
+  useEffect(() => { setPhotos([]); }, [pdvId]);
   const [showOlder, setShowOlder] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [historyDay, setHistoryDay] = useState("");
@@ -199,6 +226,7 @@ export function PdvHandoverCard() {
     resetRecording();
     setShowForm(false);
     setMessage("");
+    setPhotos([]);
     setManagerName("");
     setKind("written");
     setOccurredAt(localHandoverDateTime());
@@ -214,8 +242,8 @@ export function PdvHandoverCard() {
     setSaving(true);
     try {
       const saved = kind === "written"
-        ? await saveWrittenPdvHandover({ pdvId, managerName, occurredAt, message, userId: user.id })
-        : await saveVoicePdvHandover({ pdvId, managerName, occurredAt, blob: recordedBlob!, durationSeconds: seconds, userId: user.id });
+        ? await saveWrittenPdvHandover({ pdvId, managerName, occurredAt, message, userId: user.id, photos })
+        : await saveVoicePdvHandover({ pdvId, managerName, occurredAt, blob: recordedBlob!, durationSeconds: seconds, userId: user.id, photos });
       setHandovers((current) => [saved, ...current]);
       if (historyDay) void dayQuery.refetch();
       toast.success(kind === "written" ? "Passation écrite enregistrée." : "Passation vocale enregistrée ; son audio sera supprimé après 15 jours.");
@@ -276,6 +304,17 @@ export function PdvHandoverCard() {
                 )}
               </div>
             )}
+            <div className="space-y-2">
+              <Label htmlFor="handover-photos">Joindre des photos</Label>
+              <Input id="handover-photos" type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={saving} onChange={(event) => {
+                const next = [...photos, ...Array.from(event.target.files ?? [])];
+                const error = validateHandoverPhotos(next);
+                if (error) toast.error(error); else setPhotos(next);
+                event.target.value = "";
+              }} />
+              <p className="text-xs text-muted-foreground">6 photos maximum · JPG, PNG ou WebP · 10 Mo par photo</p>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{photos.map((file, index) => <div key={`${file.name}-${index}`} className="rounded-lg border p-2">{photoPreviews[index] && <img src={photoPreviews[index]} alt={`Photo jointe ${index + 1}`} className="h-24 w-full rounded object-cover" />}<Button type="button" variant="ghost" size="sm" disabled={saving} onClick={() => setPhotos((current) => current.filter((_, i) => i !== index))}>Retirer la photo {index + 1}</Button></div>)}</div>
+            </div>
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button type="button" variant="outline" onClick={closeForm} disabled={saving}>Annuler</Button>
               <Button type="button" onClick={() => void save()} disabled={saving || recording}>
@@ -310,6 +349,7 @@ export function PdvHandoverCard() {
                         <time className="ml-auto text-xs text-muted-foreground" dateTime={handover.occurred_at}>{dateTimeFormat.format(new Date(handover.occurred_at))}</time>
                       </div>
                       {handover.kind === "written" ? <p className="mt-3 whitespace-pre-wrap break-words text-sm">{handover.message}</p> : <HandoverAudio handover={handover} />}
+                      <HandoverPhotos paths={handover.photo_paths ?? []} />
                       {!readIds.has(handover.id) && (
                         <div className="mt-3 flex items-center justify-between gap-2 rounded-md bg-destructive/10 px-3 py-2">
                           <span className="text-xs font-semibold text-destructive">Non lue</span>
