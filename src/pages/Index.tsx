@@ -233,12 +233,6 @@ const Index = () => {
       </nav>
 
       <main {...swipe} data-voice-guide-scope className="max-w-7xl mx-auto px-4 py-6 space-y-6 overflow-x-hidden min-w-0">
-        {tabs.length > 1 && tab !== "pointage" && (
-          <p className="text-sm text-primary bg-primary/5 border border-primary/20 rounded-lg px-4 py-4 flex items-center justify-center gap-3 select-none" style={{ touchAction: "pan-y pinch-zoom" }}>
-            <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            Glissez à gauche ou à droite pour changer de table.
-          </p>
-        )}
         <VoiceGuideManager moduleKey={tab} />
         {tabs.length === 0 && (
           <div className="bg-card border rounded-xl p-8 text-center">
@@ -259,9 +253,6 @@ const Index = () => {
                   <h2 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight">
                     Bienvenue sur votre espace de gestion
                   </h2>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    Gérez vos stocks alimentaires et emballages en toute simplicité
-                  </p>
                 </div>
               </div>
             </div>

@@ -267,3 +267,4 @@
 - [x] Alertes : informations dans une fenêtre séparée au clic, plus sous la grille ; fermeture et liens conservés, 10 tests ciblés et ordinateur/téléphone avec données simulées vérifiés, non publié.
 
 - [x] Passation PDV : jusqu’à 6 photos privées (10 Mo chacune), aperçu/retrait avant sauvegarde et consultation en fenêtre dans l’historique ; 28 tests ciblés et ordinateur/téléphone avec services simulés vérifiés ; règles privées en place, envoi réel sur tablette non vérifié, non publié.
+- [x] Première table : consigne « Glissez… » et phrase d’explication sous « Bienvenue » retirées, titre conservé ; affichage vérifié sur ordinateur et téléphone avec services simulés, aucune donnée modifiée, non publié.
