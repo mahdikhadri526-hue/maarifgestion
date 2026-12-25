@@ -20,7 +20,7 @@ export function CleaningValidations({ value, managerOptions, onChange }: {
       <Label>Visa manager</Label>
       <Select value={value.visaManager || "__none__"} onValueChange={(v) => onChange({ ...value, visaManager: v === "__none__" ? null : v })}>
         <SelectTrigger aria-label="Visa manager"><SelectValue /></SelectTrigger>
-        <SelectContent>
+        <SelectContent searchable>
           <SelectItem value="__none__">— Aucun —</SelectItem>
           {Array.from(new Set([...managerOptions, ...(value.visaManager ? [value.visaManager] : [])])).map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
         </SelectContent>

@@ -421,7 +421,7 @@ export function MovementHistory({ onMovementDeleted }: MovementHistoryProps) {
 
                   <SelectValue placeholder="Tous" />
                 </SelectTrigger>
-                <SelectContent className="max-h-72 bg-popover z-50">
+                <SelectContent searchable className="max-h-72 bg-popover z-50">
                   <SelectItem value="all">Tous</SelectItem>
                   {operatorOptions.map((op) => (
                     <SelectItem key={op} value={op}>

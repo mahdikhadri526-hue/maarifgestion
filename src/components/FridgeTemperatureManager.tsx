@@ -755,7 +755,7 @@ export function FridgeTemperatureManager() {
               <Label>Effectué par (créneau {slot}) *</Label>
               <Select value={slotOperator} onValueChange={setSlotOperator} disabled={!canEdit}>
                 <SelectTrigger><SelectValue placeholder="Sélectionner l'opérateur" /></SelectTrigger>
-                <SelectContent>
+                <SelectContent searchable>
                   {operatorOptions.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}
                 </SelectContent>
               </Select>
@@ -1181,7 +1181,7 @@ export function FridgeTemperatureManager() {
                         disabled={!canEdit}
                       >
                         <SelectTrigger className="h-9"><SelectValue placeholder="Opérateur" /></SelectTrigger>
-                        <SelectContent>
+                        <SelectContent searchable>
                           <SelectItem value="__none">—</SelectItem>
                           {operatorOptions.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}
                         </SelectContent>
@@ -1195,7 +1195,7 @@ export function FridgeTemperatureManager() {
                         disabled={!canEdit}
                       >
                         <SelectTrigger className="h-9"><SelectValue placeholder="Manager" /></SelectTrigger>
-                        <SelectContent>
+                        <SelectContent searchable>
                           <SelectItem value="__none">—</SelectItem>
                           {managerOptions.map((m) => <SelectItem key={m} value={m}>{m}</SelectItem>)}
                         </SelectContent>

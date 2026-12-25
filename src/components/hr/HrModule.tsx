@@ -1,3 +1,4 @@
+import { NameSelect } from "@/components/ui/name-select";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -809,7 +810,7 @@ function BalancesView({
         {showOpening && (
           <>
             <div className="grid gap-2 sm:grid-cols-4">
-              <select
+              <NameSelect
                 className="h-9 rounded border bg-background px-2 text-sm"
                 value={oAgentId}
                 onChange={(e) => setOAgentId(e.target.value)}
@@ -820,7 +821,7 @@ function BalancesView({
                     {a.full_name}
                   </option>
                 ))}
-              </select>
+              </NameSelect>
               <div>
                 <label className="text-[11px] text-muted-foreground">Congés restants (j)</label>
                 <Input type="number" step="0.5" value={oLeave} onChange={(e) => setOLeave(e.target.value)} className="h-9" />
@@ -1221,14 +1222,14 @@ function ReportsView({
           }}
           className="h-9"
         />
-        <select className="h-9 rounded border bg-background px-2 text-sm" value={agentId} onChange={(e) => setAgentId(e.target.value)}>
+        <NameSelect className="h-9 rounded border bg-background px-2 text-sm" value={agentId} onChange={(e) => setAgentId(e.target.value)}>
           <option value="">Tous les employés</option>
           {visibleAgents.map((a) => (
             <option key={a.id} value={a.id}>
               {a.full_name}
             </option>
           ))}
-        </select>
+        </NameSelect>
         {isRh ? (
           <select className="h-9 rounded border bg-background px-2 text-sm" value={pdvFilter} onChange={(e) => setPdvFilter(e.target.value)}>
             <option value="">Tous les PDV</option>

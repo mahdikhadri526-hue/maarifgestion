@@ -248,7 +248,7 @@ export function MovementForm({ onMovementAdded }: MovementFormProps) {
           <label className="text-xs font-medium text-muted-foreground mb-1 block">Effectué par</label>
           <Select value={performedBy} onValueChange={setPerformedBy}>
             <SelectTrigger><SelectValue placeholder="Sélectionner un opérateur" /></SelectTrigger>
-            <SelectContent>
+            <SelectContent searchable>
               {operators.map((o) => (
                 <SelectItem key={o} value={o}>{o}</SelectItem>
               ))}

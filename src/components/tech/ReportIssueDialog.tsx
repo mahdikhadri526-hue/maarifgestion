@@ -1,3 +1,4 @@
+import { NameSelect } from "@/components/ui/name-select";
 import { useEffect, useState } from "react";
 import { Camera, Video, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -175,10 +176,10 @@ export function ReportIssueDialog({ open, onClose, onReported, defaults }: Props
           ) : (
             <div>
               <Label className="text-xs">{isTechCentral ? "Manager traitant *" : "Manager signalant *"}</Label>
-              <select className="w-full h-9 rounded-md border bg-background px-2 text-sm" value={manager} onChange={(e) => setManager(e.target.value)}>
+              <NameSelect className="w-full h-9 rounded-md border bg-background px-2 text-sm" value={manager} onChange={(e) => setManager(e.target.value)}>
                 <option value="">— Choisir —</option>
                 {managers.map((m) => <option key={m} value={m}>{m}</option>)}
-              </select>
+              </NameSelect>
             </div>
           )}
           <div>

@@ -528,7 +528,7 @@ export function GlaceStuffControl() {
                                 {get(slot, 0).visa_manager || "Visa"}
                               </SelectValue>
                             </SelectTrigger>
-                            <SelectContent>
+                            <SelectContent searchable>
                               {managerOptions.map((m) => (
                                 <SelectItem key={m} value={m}>
                                   {m}

@@ -1,3 +1,4 @@
+import { NameSelect } from "@/components/ui/name-select";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -52,10 +53,10 @@ export function StockTotalOpeningDialog({ target, operators, canEdit, onClose, o
             className="mt-1 text-right font-mono" />
         </div>
         <div><label htmlFor="stock-total-opening-operator">Effectué par *</label>
-          <select id="stock-total-opening-operator" className="mt-1 w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
+          <NameSelect id="stock-total-opening-operator" className="mt-1 w-full h-10 rounded-md border border-input bg-background px-3 text-sm"
             value={operator} onChange={event => setOperator(event.target.value)} disabled={saving}>
             <option value="">Choisir...</option>{operators.map(name => <option key={name} value={name}>{name}</option>)}
-          </select>
+          </NameSelect>
         </div>
         <p className="text-xs text-muted-foreground">Stock de départ modifiable pour cet article et ce PDV. Les mouvements et l’historique antérieurs restent conservés.</p>
       </div>}

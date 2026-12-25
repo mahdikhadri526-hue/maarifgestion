@@ -290,7 +290,7 @@ export function CleaningManager() {
             <Label>Collaborateur</Label>
             <Select value={collaborateur} onValueChange={setCollaborateur}>
               <SelectTrigger><SelectValue placeholder="Choisir..." /></SelectTrigger>
-              <SelectContent>
+              <SelectContent searchable>
                 {Array.from(new Set([
                   ...(!rosterAllowed
                     ? []

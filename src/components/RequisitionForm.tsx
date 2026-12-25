@@ -306,7 +306,7 @@ export function RequisitionForm({ onUpdated }: Props) {
           <div className="w-full sm:w-56">
             <Select value={performedBy} onValueChange={setPerformedBy}>
               <SelectTrigger><SelectValue placeholder="Effectué par" /></SelectTrigger>
-              <SelectContent>
+              <SelectContent searchable>
                 {operators.map((o) => (
                   <SelectItem key={o} value={o}>{o}</SelectItem>
                 ))}

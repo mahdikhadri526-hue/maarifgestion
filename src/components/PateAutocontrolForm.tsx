@@ -169,7 +169,7 @@ export function PateAutocontrolForm({
           <label className="text-xs font-medium text-muted-foreground">Agent de production *</label>
           <Select value={agent} onValueChange={setAgent}>
             <SelectTrigger><SelectValue placeholder="Sélectionner un opérateur" /></SelectTrigger>
-            <SelectContent>
+            <SelectContent searchable>
               {operatorOptions.map((o) => (
                 <SelectItem key={o} value={o}>{o}</SelectItem>
               ))}
@@ -281,7 +281,7 @@ export function PateAutocontrolForm({
           <label className="text-xs font-medium text-muted-foreground">Visa manager</label>
           <Select value={visa || "__none__"} onValueChange={(v) => setVisa(v === "__none__" ? "" : v)}>
             <SelectTrigger><SelectValue placeholder="Sélectionner un manager" /></SelectTrigger>
-            <SelectContent>
+            <SelectContent searchable>
               <SelectItem value="__none__">— Aucun —</SelectItem>
               {managerOptions.map((m) => (
                 <SelectItem key={m} value={m}>{m}</SelectItem>

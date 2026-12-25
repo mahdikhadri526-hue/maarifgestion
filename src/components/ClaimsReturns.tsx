@@ -223,7 +223,7 @@ export function ClaimsReturns() {
           <label className="text-xs font-medium text-muted-foreground">Manager *</label>
           <Select value={form.manager} onValueChange={(v) => setForm((f) => ({ ...f, manager: v }))}>
             <SelectTrigger><SelectValue placeholder="Choisir..." /></SelectTrigger>
-            <SelectContent>
+            <SelectContent searchable>
               {managerOptions.map((m) => (
                 <SelectItem key={m} value={m}>{m}</SelectItem>
               ))}

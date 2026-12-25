@@ -1,3 +1,4 @@
+import { NameSelect } from "@/components/ui/name-select";
 import { useStockCategories } from "@/hooks/useStockCategories";
 import { useGlaceGrammages } from "@/hooks/useGlaceGrammages";
 import { useState, useEffect, useDeferredValue, useMemo, useRef } from "react";
@@ -2227,7 +2228,7 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
                 </p>
                 <div>
                   <label className="text-xs font-medium">Effectué par *</label>
-                  <select
+                  <NameSelect
                     value={savePerformedBy}
                     onChange={(e) => setSavePerformedBy(e.target.value)}
                     className="w-full h-10 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
@@ -2236,7 +2237,7 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
                     {operatorOptions.map((op) => (
                       <option key={op} value={op}>{op}</option>
                     ))}
-                  </select>
+                  </NameSelect>
                 </div>
                 <div className="max-h-48 overflow-auto border rounded-md p-2 text-xs">
                   {buildOrderItems().map((it) => (
@@ -2484,7 +2485,7 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
             </div>
             <div>
               <label className="text-xs font-medium">Effectué par *</label>
-              <select
+              <NameSelect
                 value={adjustPerformedBy}
                 onChange={(e) => setAdjustPerformedBy(e.target.value)}
                 className="w-full h-10 rounded-md border border-input bg-background px-3 py-2 text-sm"
@@ -2493,7 +2494,7 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
                 {operatorOptions.map((op) => (
                   <option key={op} value={op}>{op}</option>
                 ))}
-              </select>
+              </NameSelect>
             </div>
           </div>
         )}

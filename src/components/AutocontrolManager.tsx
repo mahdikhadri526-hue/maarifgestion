@@ -1274,7 +1274,7 @@ export function AutocontrolManager() {
               onValueChange={(v) => setForm((f) => ({ ...f, collaborateur: v }))}
             >
               <SelectTrigger><SelectValue placeholder="Sélectionner un opérateur" /></SelectTrigger>
-              <SelectContent>
+              <SelectContent searchable>
                 {operatorOptions.map((o) => (
                   <SelectItem key={o} value={o}>{o}</SelectItem>
                 ))}
@@ -1836,7 +1836,7 @@ export function AutocontrolManager() {
               onValueChange={(v) => setForm((f) => ({ ...f, visaManager: v }))}
             >
               <SelectTrigger><SelectValue placeholder="—" /></SelectTrigger>
-              <SelectContent>
+              <SelectContent searchable>
                 {managerOptions.map((m) => (
                   <SelectItem key={m} value={m}>{m}</SelectItem>
                 ))}
@@ -2326,7 +2326,7 @@ export function AutocontrolManager() {
                   onValueChange={(v) => setEditVisa(v)}
                 >
                   <SelectTrigger><SelectValue placeholder="—" /></SelectTrigger>
-                  <SelectContent>
+                  <SelectContent searchable>
                     {managerOptions.map((m) => (
                       <SelectItem key={m} value={m}>{m}</SelectItem>
                     ))}

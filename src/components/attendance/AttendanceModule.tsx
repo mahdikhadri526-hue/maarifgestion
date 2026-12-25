@@ -1,3 +1,4 @@
+import { NameSelect } from "@/components/ui/name-select";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -579,7 +580,7 @@ function JournalView({
         {canManage && (
           <>
             <label htmlFor="manual-punch-manager" className="block text-sm font-medium">Manager du pointage</label>
-            <select
+            <NameSelect
               id="manual-punch-manager"
               className="border rounded px-2 py-1.5 text-sm bg-background"
               value={managerName}
@@ -587,7 +588,7 @@ function JournalView({
             >
               <option value="">Choisir un manager…</option>
               {managers.map((m) => <option key={m} value={m}>{m}</option>)}
-            </select>
+            </NameSelect>
             <label htmlFor="manual-punch-motif" className="block text-sm font-medium">Motif du pointage</label>
             <Input
               id="manual-punch-motif"
@@ -605,7 +606,7 @@ function JournalView({
       {canManage && (
         <Card className="p-3 flex flex-wrap items-center gap-2">
           <span className="text-sm font-medium">Ajouter un pointage manuel pour :</span>
-          <select
+          <NameSelect
             className="border rounded px-2 py-1 text-sm bg-background"
             value=""
             disabled={journalLoading || !!journalError || !date}
@@ -617,7 +618,7 @@ function JournalView({
                 {a.full_name}
               </option>
             ))}
-          </select>
+          </NameSelect>
           <span className="text-[11px] text-muted-foreground">Les pointages manuels sont signalés « Manuel » dans les rapports.</span>
         </Card>
       )}
@@ -753,7 +754,7 @@ function AgentsView({ agents, onChanged }: { agents: AttendanceAgent[]; onChange
           La création des employés se fait uniquement dans la table RH ; leur nom apparaît ensuite ici.
         </p>
 
-        <select
+        <NameSelect
           className="w-full h-9 rounded-md border bg-background px-2 text-sm"
           value={targetId ?? ""}
           onChange={(e) => {
@@ -769,7 +770,7 @@ function AgentsView({ agents, onChanged }: { agents: AttendanceAgent[]; onChange
               {a.descriptors.length > 0 ? ` (${a.descriptors.length} visage(s))` : ""}
             </option>
           ))}
-        </select>
+        </NameSelect>
 
 
         <div className="relative rounded-lg overflow-hidden bg-muted aspect-[4/3] max-w-md mx-auto">

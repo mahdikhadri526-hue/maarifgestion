@@ -1,3 +1,4 @@
+import { NameSelect } from "@/components/ui/name-select";
 import { TechVideo, isTechVideo } from "./TechMedia";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Bell, CalendarClock, Camera, CheckCircle2, ClipboardList, Plus, Repeat, Wrench } from "lucide-react";
@@ -747,10 +748,10 @@ export function ManagerValidateDialog({ issue, onClose, onSaved }: { issue: Tech
           </div>
           <div>
             <Label className="text-xs">Manager vérificateur *</Label>
-            <select className="w-full max-w-full h-9 rounded-md border bg-background px-2 text-sm" value={manager} onChange={(e) => setManager(e.target.value)}>
+            <NameSelect className="w-full max-w-full h-9 rounded-md border bg-background px-2 text-sm" value={manager} onChange={(e) => setManager(e.target.value)}>
               <option value="">— Choisir —</option>
               {managers.map((m) => <option key={m} value={m}>{m}</option>)}
-            </select>
+            </NameSelect>
           </div>
           <div><Label className="text-xs">Commentaire</Label><Textarea className="max-w-full" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Obligatoire en cas de refus" /></div>
           <p className="text-[11px] text-muted-foreground">Nom, date et heure enregistrés automatiquement. La validation clôture le dossier ; le refus le renvoie « En cours ».</p>

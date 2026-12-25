@@ -1843,7 +1843,7 @@ export function WeeklyTracking() {
                             disabled={!editable}
                           >
                             <SelectTrigger className="h-8 min-w-[140px]"><SelectValue placeholder="—" /></SelectTrigger>
-                            <SelectContent>
+                            <SelectContent searchable>
                               {operatorOptions.map((o) => (
                                 <SelectItem key={o} value={o}>{o}</SelectItem>
                               ))}
@@ -1858,7 +1858,7 @@ export function WeeklyTracking() {
                               disabled={!editable}
                             >
                               <SelectTrigger className="h-8 min-w-[140px]"><SelectValue placeholder="—" /></SelectTrigger>
-                              <SelectContent>
+                              <SelectContent searchable>
                                 {managerOptions.map((m) => (
                                   <SelectItem key={m} value={m}>{m}</SelectItem>
                                 ))}

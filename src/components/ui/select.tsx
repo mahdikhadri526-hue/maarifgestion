@@ -10,6 +10,10 @@ const SelectGroup = SelectPrimitive.Group;
 
 const SelectValue = SelectPrimitive.Value;
 
+const NameSearchContext = React.createContext("");
+const normalizeSearch = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+const childText = (node: React.ReactNode): string => React.Children.toArray(node).map(child => React.isValidElement<{ children?: React.ReactNode }>(child) ? childText(child.props.children) : String(child)).join(" ");
+
 const SelectTrigger = React.forwardRef<
   React.ElementRef<typeof SelectPrimitive.Trigger>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger>
@@ -60,11 +64,16 @@ SelectScrollDownButton.displayName = SelectPrimitive.ScrollDownButton.displayNam
 
 const SelectContent = React.forwardRef<
   React.ElementRef<typeof SelectPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Content>
->(({ className, children, position = "popper", ...props }, ref) => (
+  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Content> & { searchable?: boolean }
+>(({ className, children, position = "popper", searchable = false, ...props }, ref) => {
+  const [search, setSearch] = React.useState("");
+  const resetSearch = React.useCallback((node: HTMLInputElement | null) => { if (node) setSearch(""); }, []);
+  const query = normalizeSearch(search);
+  return (
   <SelectPrimitive.Portal>
     <SelectPrimitive.Content
       ref={ref}
+      data-radix-select-content=""
       className={cn(
         "relative z-50 max-h-96 min-w-[8rem] overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
         position === "popper" &&
@@ -74,6 +83,11 @@ const SelectContent = React.forwardRef<
       position={position}
       {...props}
     >
+      {searchable && <div className="border-b p-2"><input ref={resetSearch} aria-label="Rechercher un nom" placeholder="Rechercher un nom…" value={search} onChange={event => setSearch(event.target.value)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-base outline-none focus:ring-2 focus:ring-ring" onKeyDown={event => {
+        if (event.key === "Escape" || event.key === "Tab") return;
+        event.stopPropagation();
+        if (event.key === "ArrowDown") { event.preventDefault(); event.currentTarget.closest('[data-radix-select-content]')?.querySelector<HTMLElement>('[role="option"]:not([data-disabled])')?.focus(); }
+      }} onPointerDown={event => event.stopPropagation()} /></div>}
       <SelectScrollUpButton />
       <SelectPrimitive.Viewport
         className={cn(
@@ -82,12 +96,14 @@ const SelectContent = React.forwardRef<
             "h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)]",
         )}
       >
-        {children}
+        <NameSearchContext.Provider value={query}>{children}</NameSearchContext.Provider>
+        {searchable && query && !normalizeSearch(childText(children)).includes(query) && <p className="p-3 text-sm text-muted-foreground">Aucun nom trouvé.</p>}
       </SelectPrimitive.Viewport>
       <SelectScrollDownButton />
     </SelectPrimitive.Content>
   </SelectPrimitive.Portal>
-));
+);
+});
 SelectContent.displayName = SelectPrimitive.Content.displayName;
 
 const SelectLabel = React.forwardRef<
@@ -101,7 +117,10 @@ SelectLabel.displayName = SelectPrimitive.Label.displayName;
 const SelectItem = React.forwardRef<
   React.ElementRef<typeof SelectPrimitive.Item>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Item>
->(({ className, children, ...props }, ref) => (
+>(({ className, children, ...props }, ref) => {
+  const query = React.useContext(NameSearchContext);
+  if (query && !normalizeSearch(childText(children)).includes(query)) return null;
+  return (
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
@@ -118,7 +137,8 @@ const SelectItem = React.forwardRef<
 
     <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
   </SelectPrimitive.Item>
-));
+);
+});
 SelectItem.displayName = SelectPrimitive.Item.displayName;
 
 const SelectSeparator = React.forwardRef<

@@ -296,7 +296,7 @@ export function WeeklyTransfers({ ficheKey, weekStart, articles = [] }: Props) {
               <Label className="text-xs">Effectué par</Label>
               <Select value={performedBy} onValueChange={setPerformedBy}>
                 <SelectTrigger><SelectValue placeholder="Choisir" /></SelectTrigger>
-                <SelectContent className="bg-popover z-50 max-h-64">
+                <SelectContent searchable className="bg-popover z-50 max-h-64">
                   {operators.map((o) => (
                     <SelectItem key={o} value={o}>{o}</SelectItem>
                   ))}
