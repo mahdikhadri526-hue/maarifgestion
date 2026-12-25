@@ -750,6 +750,13 @@
       "when": 1798160334391,
       "tag": "0106_till_handover_periods",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1798161133421,
+      "tag": "0107_cash_count_options",
+      "breakpoints": true
     }
   ]
 }

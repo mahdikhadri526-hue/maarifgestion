@@ -282,10 +282,38 @@ export type Database = {
           },
         ]
       }
+      cash_count_options: {
+        Row: {
+          active: boolean
+          number: number
+          pdv_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          number: number
+          pdv_id: string
+        }
+        Update: {
+          active?: boolean
+          number?: number
+          pdv_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cash_count_options_pdv_id_fkey"
+            columns: ["pdv_id"]
+            isOneToOne: false
+            referencedRelation: "pdvs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cash_handovers: {
         Row: {
           cash_register: string | null
           count_day: string | null
+          count_number: number | null
           count_type: string | null
           created_at: string
           created_by: string
@@ -303,6 +331,7 @@ export type Database = {
         Insert: {
           cash_register?: string | null
           count_day?: never
+          count_number?: number | null
           count_type?: string | null
           created_at?: string
           created_by: string
@@ -319,6 +348,7 @@ export type Database = {
         Update: {
           cash_register?: string | null
           count_day?: never
+          count_number?: number | null
           count_type?: string | null
           created_at?: string
           created_by?: string

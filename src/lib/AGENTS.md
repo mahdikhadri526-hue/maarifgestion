@@ -28,3 +28,5 @@
 - The second label printer (iDPRT, network) prints through androidLabelPrinting: the same HTML renderer and saved layouts, injected as print-only pages whose measured text/logo area is centred and fitted to the 58x40mm roll, with optional per-PDV iDPRT-only rotation/scale stored under settings.idprt and sent with window.print(); it never calls QZ Tray or alters Datamax settings.
 - Écarts ingrédients hidden ingredients live in material_hidden_ingredients per PDV (materialHiddenIngredients.ts), never browser storage, so all devices match; a device's old local list is uploaded once.
 - Till handovers use till_handovers and admin-managed till_cashiers, sharing monetary display/validation with the safe but never its records; the database resolves an active same-PDV cashier and snapshots the name so archived cashiers preserve history.
+
+- Safe count buttons live in PDV-scoped cash_count_options with admin-only writes; retire options without deleting history, and snapshot count_number on handovers while preserving legacy count_type compatibility.

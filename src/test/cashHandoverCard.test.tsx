@@ -6,12 +6,13 @@ const state = vi.hoisted(() => ({ role: "manager", isAdmin: false, two: false, s
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ pdvId: state.pdvId, user: { id: "user-a" }, role: state.role, isAdmin: state.isAdmin }) }));
 vi.mock("@/lib/roster", () => ({ useManagers: () => ["Manager A", "Manager B"] }));
 vi.mock("@/lib/cashHandovers", async (original) => ({ ...await original<typeof import("@/lib/cashHandovers")>(), loadCashHandovers: (...args: unknown[]) => state.history(...args), loadDailyCashHandovers: async (...args: unknown[]) => { state.dailyArgs(...args); return state.daily; }, loadCashTwoRegisters: async () => state.two, setCashTwoRegisters: (...args: unknown[]) => state.setTwo(...args), saveCashHandover: (...args: unknown[]) => state.save(...args) }));
+vi.mock("@/lib/cashCountOptions", async original => ({ ...await original<typeof import("@/lib/cashCountOptions")>(), useCashCountOptions: () => ({ rows: [{pdv_id:"pdv-a",number:1,active:true},{pdv_id:"pdv-a",number:2,active:true}], refresh: vi.fn(), isError:false }) }));
 const mount = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><CashHandoverCard /></QueryClientProvider>);
 afterEach(() => { state.role = "manager"; state.isAdmin = false; state.two = false; state.daily = []; vi.clearAllMocks(); });
 it("renseigne le nom depuis les managers déjà enregistrés", async () => {
   mount();
-  await waitFor(() => expect(screen.getByRole("button", { name: "Entrée" })).toBeEnabled());
-  fireEvent.click(screen.getByRole("button", { name: "Entrée" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Comptage 1" })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "Comptage 1" }));
   expect(screen.queryByRole("button", { name: "Managers enregistrés du PDV" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByLabelText("Manager qui prend le coffre *"));
   fireEvent.click(screen.getByRole("option", { name: "Manager B" }));
@@ -19,9 +20,9 @@ it("renseigne le nom depuis les managers déjà enregistrés", async () => {
 });
 it("bloque un crédit sans désignation puis enregistre le manager et le comptage du PDV", async () => {
   state.save.mockResolvedValue({}); mount();
-  await waitFor(() => expect(screen.getByRole("button", { name: "Entrée" })).toBeEnabled());
-  expect(screen.getByRole("button", { name: "Sortie" })).toBeEnabled();
-  fireEvent.click(screen.getByRole("button", { name: "Entrée" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Comptage 1" })).toBeEnabled());
+  expect(screen.getByRole("button", { name: "Comptage 2" })).toBeEnabled();
+  fireEvent.click(screen.getByRole("button", { name: "Comptage 1" }));
   expect(screen.getByRole("button", { name: "Enregistrer le coffre" })).toBeDisabled();
   expect(screen.queryByLabelText("Manager sortant *")).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Manager qui prend le coffre *"), { target: { value: "Manager B" } });
@@ -41,10 +42,10 @@ it("bloque un crédit sans désignation puis enregistre le manager et le comptag
 });
 it("permet de choisir la sortie avant l’entrée", async () => {
   state.daily = []; state.save.mockResolvedValue({}); mount();
-  await waitFor(() => expect(screen.getByRole("button", { name: "Sortie" })).toBeEnabled());
-  expect(screen.getByRole("button", { name: "Entrée" })).toBeEnabled();
-  fireEvent.click(screen.getByRole("button", { name: "Sortie" }));
-  await screen.findByText("Comptage : Sortie");
+  await waitFor(() => expect(screen.getByRole("button", { name: "Comptage 2" })).toBeEnabled());
+  expect(screen.getByRole("button", { name: "Comptage 1" })).toBeEnabled();
+  fireEvent.click(screen.getByRole("button", { name: "Comptage 2" }));
+  await screen.findByText("Comptage : Comptage 2");
   expect(screen.queryByRole("radio")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Enregistrer le coffre" })).toBeDisabled();
   fireEvent.change(screen.getByLabelText("Manager qui prend le coffre *"), { target: { value: "Manager B" } });
@@ -54,7 +55,7 @@ it("permet de choisir la sortie avant l’entrée", async () => {
 it("permet plus de deux passations du coffre le même jour, y compris du même type", async () => {
   state.daily = ["arrival", "departure"];
   state.save.mockResolvedValue({}); mount();
-  for (const [label, type] of [["Entrée", "arrival"], ["Sortie", "departure"], ["Entrée", "arrival"], ["Entrée", "arrival"]]) {
+  for (const [label, type] of [["Comptage 1", "arrival"], ["Comptage 2", "departure"], ["Comptage 1", "arrival"], ["Comptage 1", "arrival"]]) {
     await waitFor(() => expect(screen.getByRole("button", { name: label })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: label }));
     expect(screen.getByRole("button", { name: "Enregistrer le coffre" })).toBeDisabled();
@@ -68,8 +69,8 @@ it("permet plus de deux passations du coffre le même jour, y compris du même t
 });
 it("ne propose pas la saisie aux lecteurs", async () => {
   state.role = "viewer"; mount(); fireEvent.click(screen.getByRole("button", { name: "Afficher l’historique" })); await screen.findByText("Aucune passation du coffre sur cette page.");
-  expect(screen.queryByRole("button", { name: "Entrée" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Sortie" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Comptage 1" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Comptage 2" })).not.toBeInTheDocument();
 });
 it("affiche l’historique du coffre uniquement à la demande", async () => {
   mount();
@@ -92,18 +93,18 @@ it("charge le jour choisi du coffre et efface le filtre", async () => {
 
 it("garde un coffre unique même si l’ancienne option du PDV était active", async () => {
   state.two = true; state.isAdmin = true; state.role = "admin"; state.save.mockResolvedValue({}); mount();
-  await waitFor(() => expect(screen.getByRole("button", { name: "Entrée" })).toBeEnabled());
-  expect(screen.getByRole("button", { name: "Sortie" })).toBeEnabled();
+  await waitFor(() => expect(screen.getByRole("button", { name: "Comptage 1" })).toBeEnabled());
+  expect(screen.getByRole("button", { name: "Comptage 2" })).toBeEnabled();
   expect(screen.queryByRole("button", { name: "Emporter" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Salle" })).not.toBeInTheDocument();
   expect(screen.queryByRole("switch")).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Entrée" }));
+  fireEvent.click(screen.getByRole("button", { name: "Comptage 1" }));
   fireEvent.change(screen.getByLabelText("Manager qui prend le coffre *"), { target: { value: "Manager B" } });
   fireEvent.click(screen.getByRole("button", { name: "Enregistrer le coffre" }));
   await waitFor(() => expect(state.save).toHaveBeenCalledWith("pdv-a", "user-a", expect.objectContaining({ count_type: "arrival", cash_register: null })));
 });
 it("propose la saisie du coffre aux comptes opérateur du PDV", async () => {
   state.role = "operator"; mount();
-  await waitFor(() => expect(screen.getByRole("button", { name: "Entrée" })).toBeEnabled());
-  expect(screen.getByRole("button", { name: "Sortie" })).toBeEnabled();
+  await waitFor(() => expect(screen.getByRole("button", { name: "Comptage 1" })).toBeEnabled());
+  expect(screen.getByRole("button", { name: "Comptage 2" })).toBeEnabled();
 });
