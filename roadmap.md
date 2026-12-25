@@ -249,3 +249,5 @@
 - [x] Un bouton portant le nom et le signal de chaque alerte remplace Afficher séparé ; ouverture/fermeture indépendante, 10 tests réussis, ordinateur et téléphone vérifiés avec données simulées, non publié.
 
 - [x] Alertes en petits boutons/cartes en grille comme les produits Étiquettes, signal en haut et nom dessous, détail sous la grille au clic ; 10 tests réussis et ordinateur/téléphone vérifiés avec données simulées, non publié.
+
+- [x] Photos illustratives IA sur les boutons d’alerte ; signal et détail au clic conservés, photos chargées sur ordinateur/téléphone avec données simulées, 10 tests réussis, non publié.

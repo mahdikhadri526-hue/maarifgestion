@@ -32,7 +32,7 @@ describe("Accès à la passation sans tableau de bord", () => {
   it("ouvre la table Passation sans droit tableau de bord et conserve l’accès à l’historique", async () => {
     const { rerender } = render(<Index />);
     fireEvent.click(await screen.findByRole("button", { name: "Passation du PDV" }));
-    expect(screen.getByRole("button", { name: "Nouvelle passation" })).toBeVisible();
+    expect(await screen.findByRole("button", { name: "Nouvelle passation" })).toBeVisible();
     auth.pdvId = "pdv-db";
     rerender(<Index />);
     fireEvent.click(screen.getByRole("button", { name: "Passation du PDV" }));
