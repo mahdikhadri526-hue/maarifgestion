@@ -8,6 +8,14 @@ vi.mock("@/lib/roster", () => ({ useManagers: () => ["Manager A", "Manager B"] }
 vi.mock("@/lib/cashHandovers", async (original) => ({ ...await original<typeof import("@/lib/cashHandovers")>(), loadCashHandovers: async () => [], loadDailyCashHandovers: async () => state.daily, saveCashHandover: (...args: unknown[]) => state.save(...args) }));
 const mount = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><CashHandoverCard /></QueryClientProvider>);
 afterEach(() => { state.role = "manager"; state.daily = []; vi.clearAllMocks(); });
+it("renseigne le nom depuis les managers déjà enregistrés", async () => {
+  mount();
+  await waitFor(() => expect(screen.getByRole("button", { name: "Entrée" })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "Entrée" }));
+  fireEvent.click(screen.getByRole("button", { name: "Managers enregistrés du PDV" }));
+  fireEvent.click(screen.getByRole("button", { name: "Manager B" }));
+  expect(screen.getByLabelText("Manager qui prend le coffre *")).toHaveValue("Manager B");
+});
 it("bloque un crédit sans désignation puis enregistre le manager et le comptage du PDV", async () => {
   state.save.mockResolvedValue({}); mount();
   await waitFor(() => expect(screen.getByRole("button", { name: "Entrée" })).toBeEnabled());
