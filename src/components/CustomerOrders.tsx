@@ -45,10 +45,10 @@ export function CustomerOrders() {
   const patch = (values: Partial<CustomerOrderInput>) => setForm((current) => current && ({ ...current, ...values }));
   if (!pdvId) return <p>Sélectionnez un PDV pour consulter les commandes.</p>;
   return <div className="space-y-4">
+    {canEdit && !form && <div><Button onClick={() => { setEditingId(undefined); setForm(emptyOrder()); }}><Plus className="h-4 w-4" />Nouvelle commande</Button></div>}
     <Tabs value={status} onValueChange={(value) => { changeParams({ customer_order_status: value, customer_order_page: "" }); setForm(null); setEditingId(undefined); }}>
       <TabsList className="h-auto flex flex-wrap justify-start"><TabsTrigger value="current">Commandes en cours</TabsTrigger><TabsTrigger value="history">Historique des commandes</TabsTrigger></TabsList>
     </Tabs>
-    {canEdit && !form && <div><Button onClick={() => { setEditingId(undefined); setForm(emptyOrder()); }}><Plus className="h-4 w-4" />Nouvelle commande</Button></div>}
     {form && canEdit && <form aria-label="Saisie de commande" className="rounded-xl border bg-card p-4 space-y-4" onSubmit={(e) => { e.preventDefault(); const invalid = validateCustomerOrder(form); if (invalid) toast.error(invalid); else mutation.mutate(); }}>
       <h2 className="font-semibold">{editingId ? "Modifier la commande" : "Nouvelle commande"}</h2>
       <fieldset disabled={mutation.isPending} className="space-y-4">
