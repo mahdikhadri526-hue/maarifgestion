@@ -24,6 +24,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { HandoverManagerInput } from "@/components/HandoverManagerInput";
 
 const dateTimeFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" });
 const durationFormat = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
@@ -240,17 +241,7 @@ export function PdvHandoverCard() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="handover-manager">Manager *</Label>
-                <Input
-                  id="handover-manager"
-                  list="handover-manager-list"
-                  value={managerName}
-                  onChange={(event) => setManagerName(event.target.value)}
-                  placeholder="Choisir dans la liste du PDV ou écrire le nom"
-                  autoComplete="off"
-                />
-                <datalist id="handover-manager-list">
-                  {managers.map((manager) => <option key={manager} value={manager} />)}
-                </datalist>
+                <HandoverManagerInput id="handover-manager" value={managerName} onChange={setManagerName} managers={managers} />
                 {managers.length === 0 && <p className="text-xs text-muted-foreground">Aucun nom dans la liste de ce PDV : écrivez le nom du manager.</p>}
               </div>
               <div className="space-y-2">

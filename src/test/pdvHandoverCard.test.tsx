@@ -130,4 +130,12 @@ describe("Carte Passation du PDV", () => {
     expect(screen.getByRole("button", { name: "Écrire" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByLabelText("Consignes et informations à transmettre *")).toBeVisible();
   });
+  it("ouvre les managers directement depuis le champ du nom", async () => {
+    loadPdvHandovers.mockResolvedValue([]);
+    render(<PdvHandoverCard />);
+    fireEvent.click(screen.getByRole("button", { name: "Écrire" }));
+    fireEvent.click(screen.getByLabelText("Manager *"));
+    fireEvent.click(screen.getByRole("option", { name: "Manager A" }));
+    expect(screen.getByLabelText("Manager *")).toHaveValue("Manager A");
+  });
 });

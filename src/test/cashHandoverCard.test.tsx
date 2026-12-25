@@ -12,8 +12,9 @@ it("renseigne le nom depuis les managers déjà enregistrés", async () => {
   mount();
   await waitFor(() => expect(screen.getByRole("button", { name: "Entrée" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Entrée" }));
-  fireEvent.click(screen.getByRole("button", { name: "Managers enregistrés du PDV" }));
-  fireEvent.click(screen.getByRole("button", { name: "Manager B" }));
+  expect(screen.queryByRole("button", { name: "Managers enregistrés du PDV" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByLabelText("Manager qui prend le coffre *"));
+  fireEvent.click(screen.getByRole("option", { name: "Manager B" }));
   expect(screen.getByLabelText("Manager qui prend le coffre *")).toHaveValue("Manager B");
 });
 it("bloque un crédit sans désignation puis enregistre le manager et le comptage du PDV", async () => {
