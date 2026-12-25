@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { AlertTriangle, ArrowLeft, Loader2, Search, Settings2, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,11 +22,24 @@ import {
 } from "@/lib/anomalies";
 import { formatDateFR } from "@/lib/utils";
 import { toast } from "sonner";
+import { ANOMALY_TABLES, anomalyTableId, anomalyTableLabel, type AnomalyTableId } from "@/lib/anomalyPresentation";
 
 type Mode = "jour" | "mois" | "periode";
 
 export function AnomalyCenter({ onBack }: { onBack: () => void }) {
   const { pdvs, isAdmin, isRegionalAdmin } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const tableParam = params.get("anomaly_table");
+  const tableFilter = ANOMALY_TABLES.some((table) => table.id === tableParam) ? tableParam as AnomalyTableId : "all";
+  const selectTable = (id: AnomalyTableId | "all") => {
+    setParams((previous) => {
+      const next = new URLSearchParams(previous);
+      if (id === "all") next.delete("anomaly_table");
+      else next.set("anomaly_table", id);
+      return next;
+    }, { replace: true });
+    setRuleFilter(null);
+  };
   const [pdvId, setPdvId] = useState<string>("");
   const [mode, setMode] = useState<Mode>("jour");
   const [day, setDay] = useState(toISO(new Date()));
@@ -56,7 +70,7 @@ export function AnomalyCenter({ onBack }: { onBack: () => void }) {
   }
 
   const pdvName = pdvs.find((p) => p.id === pdvId)?.name ?? "";
-  const reset = () => { setRows(null); setScore(null); setRuleFilter(null); };
+  const reset = () => { setRows(null); setScore(null); selectTable("all"); };
 
   const applyRules = () => {
     const cleaned = draftRules.map((r) => ({
@@ -107,7 +121,7 @@ export function AnomalyCenter({ onBack }: { onBack: () => void }) {
       const result = await analyzePdv(pdvId, start, end);
       setRows(result.rows);
       setPostponed(result.postponedCount);
-      setRuleFilter(null);
+      selectTable("all");
       setScore(computeScore(result.rows, result.postponedCount, rules));
 
     } catch (e: any) {
@@ -117,17 +131,28 @@ export function AnomalyCenter({ onBack }: { onBack: () => void }) {
     }
   };
 
-  const counts = useMemo(() => {
-    const urgent = rows?.filter((r) => r.severity === "urgent").length ?? 0;
-    const attention = rows?.filter((r) => r.severity === "attention").length ?? 0;
-    return { urgent, attention, total: urgent + attention };
+  const tableCounts = useMemo(() => {
+    const totals = Object.fromEntries(ANOMALY_TABLES.map((table) => [table.id, 0])) as Record<AnomalyTableId, number>;
+    rows?.forEach((row) => { totals[anomalyTableId(row)] += 1; });
+    return totals;
   }, [rows]);
+
+  const tableRows = useMemo(() => {
+    return (rows ?? []).filter((row) => tableFilter === "all" || anomalyTableId(row) === tableFilter);
+  }, [rows, tableFilter]);
+  const selectedTableLabel = ANOMALY_TABLES.find((table) => table.id === tableFilter)?.label ?? "Toutes les tables";
+
+  const counts = useMemo(() => {
+    const urgent = tableRows.filter((r) => r.severity === "urgent").length;
+    const attention = tableRows.filter((r) => r.severity === "attention").length;
+    return { urgent, attention, total: urgent + attention };
+  }, [tableRows]);
 
   const activeRule = ruleFilter ? rules.find((r) => r.id === ruleFilter) ?? null : null;
 
   const filtered = useMemo(() => {
     if (!rows) return [];
-    const base = activeRule ? rowsForRule(rows, activeRule) : rows;
+    const base = activeRule ? rowsForRule(tableRows, activeRule) : tableRows;
     const q = search.trim().toLowerCase();
     return base.filter((r) => {
       if (sevFilter !== "all" && r.severity !== sevFilter) return false;
@@ -138,7 +163,7 @@ export function AnomalyCenter({ onBack }: { onBack: () => void }) {
         (r.details ?? "").toLowerCase().includes(q)
       );
     });
-  }, [rows, search, sevFilter, activeRule]);
+  }, [rows, tableRows, search, sevFilter, activeRule]);
 
 
   return (
@@ -282,7 +307,10 @@ export function AnomalyCenter({ onBack }: { onBack: () => void }) {
                     className="h-6 w-6 p-0"
                     title="Voir les anomalies"
                     disabled={l.id === "pep_postponed" || l.count === 0}
-                    onClick={() => setRuleFilter(ruleFilter === l.id ? null : l.id)}
+                    onClick={() => {
+                      selectTable("all");
+                      setRuleFilter(ruleFilter === l.id ? null : l.id);
+                    }}
                   >
                     <Eye className="h-3.5 w-3.5" />
                   </Button>
@@ -347,7 +375,27 @@ export function AnomalyCenter({ onBack }: { onBack: () => void }) {
 
 
       {rows && (
-        <div className="grid grid-cols-3 gap-3">
+        <section aria-label="Anomalies par table" className="bg-card border rounded-xl p-4 space-y-3">
+          <h3 className="font-semibold">Anomalies par table</h3>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {[{ id: "all", label: "Toutes les tables", count: rows.length }, ...ANOMALY_TABLES
+              .filter((table) => table.id !== "other" || tableCounts.other > 0)
+              .map((table) => ({ ...table, count: tableCounts[table.id] }))].map((table) => (
+              <Button key={table.id} type="button" aria-label={table.label}
+                aria-pressed={tableFilter === table.id}
+                variant={tableFilter === table.id ? "default" : "outline"}
+                className="h-auto min-h-12 justify-between gap-3 whitespace-normal text-left"
+                onClick={() => selectTable(table.id as AnomalyTableId | "all")}>
+                <span>{table.label}</span>
+                <span className="shrink-0 rounded-full bg-background/20 px-2 py-0.5 tabular-nums">{table.count}</span>
+              </Button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {rows && (
+        <div className="grid grid-cols-3 gap-3" aria-label={`Gravité — ${selectedTableLabel}`}>
           <button
             onClick={() => setSevFilter(sevFilter === "urgent" ? "all" : "urgent")}
             className={`rounded-xl border p-3 text-left transition ${sevFilter === "urgent" ? "ring-2 ring-primary" : ""}`}
@@ -374,16 +422,18 @@ export function AnomalyCenter({ onBack }: { onBack: () => void }) {
 
       {rows && (
         <div className="bg-card border rounded-xl overflow-hidden">
-          <div className="px-3 py-2 text-xs text-muted-foreground border-b bg-muted/40">
-            {pdvName} — {filtered.length} anomalie{filtered.length > 1 ? "s" : ""} affichée{filtered.length > 1 ? "s" : ""}
+          <div className="px-3 py-3 border-b bg-muted/40" aria-live="polite">
+            <h3 className="font-semibold">{selectedTableLabel}</h3>
+            <p className="text-xs text-muted-foreground mt-1">{pdvName} — {filtered.length} anomalie{filtered.length > 1 ? "s" : ""} affichée{filtered.length > 1 ? "s" : ""}</p>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm min-w-[820px]">
+            <table aria-label={`Anomalies — ${selectedTableLabel}`} className="w-full text-sm min-w-[820px]">
               <thead className="bg-muted/60">
                 <tr>
                   <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">Gravité</th>
                   <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">Date</th>
                   <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">Heure</th>
+                  {tableFilter === "all" && <th className="text-left px-3 py-2 font-semibold">Table</th>}
                   <th className="text-left px-3 py-2 font-semibold">Anomalie</th>
                   <th className="text-left px-3 py-2 font-semibold">Produit / Élément</th>
                   <th className="text-left px-3 py-2 font-semibold">Détails</th>
@@ -392,7 +442,7 @@ export function AnomalyCenter({ onBack }: { onBack: () => void }) {
               <tbody>
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-3 py-8 text-center text-muted-foreground">
+                    <td colSpan={tableFilter === "all" ? 7 : 6} className="px-3 py-8 text-center text-muted-foreground">
                       Aucune anomalie pour cette sélection.
                     </td>
                   </tr>
@@ -412,6 +462,7 @@ export function AnomalyCenter({ onBack }: { onBack: () => void }) {
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap">{formatDateFR(a.date)}</td>
                     <td className="px-3 py-2 whitespace-nowrap">{a.time}</td>
+                    {tableFilter === "all" && <td className="px-3 py-2 font-medium">{anomalyTableLabel(a)}</td>}
                     <td className="px-3 py-2">{a.label}</td>
                     <td className="px-3 py-2 font-medium">{a.product ?? "—"}</td>
                     <td className="px-3 py-2 text-muted-foreground">{a.details ?? "—"}</td>

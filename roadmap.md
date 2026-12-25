@@ -226,3 +226,5 @@
 - [x] Permissions d’affichage Passation et Commande clients & traiteurs ajoutées aux listes utilisateurs/PDV ; menus, contenus et alerte respectent leurs propres droits ; 30 tests réussis, autres droits enregistrés non modifiés, sans publication.
 
 - [ ] Code indépendant commun à tous les PDV pour Passation fond de roulement uniquement : attente du code choisi via le formulaire confidentiel ; PDV, caisse et code pointage inchangés.
+
+- [x] Centre des anomalies : boutons par table avec compteurs, anomalies de la table choisie et retour Toutes les tables ; détection, note et droits inchangés, 16 tests réussis, ordinateur et téléphone vérifiés avec compte d’essai et services simulés ; aucune donnée réelle modifiée, non publié.
