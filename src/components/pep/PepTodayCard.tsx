@@ -1,3 +1,4 @@
+import { DashboardAlertDetails } from "@/components/DashboardAlertDetails";
 import { useEffect, useState } from "react";
 import { CalendarClock, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -29,6 +30,7 @@ export function PepTodayCard({ onOpen }: { onOpen: () => void }) {
   const allDone = sum.todo === 0 && sum.late === 0;
 
   return (
+    <DashboardAlertDetails title={"Agenda PEP – Aujourd’hui"} active={!allDone}>
     <div className="bg-card rounded-xl border shadow-sm p-4 mt-4">
       <div className="flex items-center justify-between gap-2 flex-wrap mb-3">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
@@ -53,6 +55,7 @@ export function PepTodayCard({ onOpen }: { onOpen: () => void }) {
         <Stat color="text-green-700" bg="bg-green-50 border-green-200" label="🟢 Réalisées" value={sum.done} />
       </div>
     </div>
+    </DashboardAlertDetails>
   );
 }
 

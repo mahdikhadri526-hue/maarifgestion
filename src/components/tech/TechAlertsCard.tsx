@@ -1,3 +1,4 @@
+import { DashboardAlertDetails } from "@/components/DashboardAlertDetails";
 import { useEffect, useState } from "react";
 import { Wrench, ArrowRight, AlertTriangle, Clock, XCircle, BellRing } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -68,6 +69,7 @@ export function TechAlertsCard({ onOpen }: { onOpen: () => void }) {
   const prio = (k: string) => TECH_PRIORITIES.find((p) => p.key === k);
 
   return (
+    <DashboardAlertDetails title={"Suivi Technique – Notifications"}>
     <div className="bg-card rounded-xl border border-destructive/40 shadow-sm p-4 mt-4 ring-1 ring-destructive/20">
       <div className="flex items-center justify-between gap-2 flex-wrap mb-3">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
@@ -123,6 +125,7 @@ export function TechAlertsCard({ onOpen }: { onOpen: () => void }) {
         })}
       </ul>
     </div>
+    </DashboardAlertDetails>
   );
 }
 

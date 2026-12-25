@@ -1,3 +1,4 @@
+import { DashboardAlertDetails } from "@/components/DashboardAlertDetails";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
@@ -15,12 +16,12 @@ import { formatDateFR } from "@/lib/utils";
 export function CustomerOrdersAlert({ onOpen }: { onOpen: () => void }) {
   const { pdvId, user } = useAuth();
   const query = useQuery({ queryKey: ["customer-orders-due", user?.id, pdvId], enabled: !!pdvId && !!user, queryFn: () => countDueCustomerOrders(pdvId!), refetchInterval: 60000 });
-  if (query.isError) return <p className="mt-4 text-sm text-destructive">Impossible de vérifier les commandes à remettre. <Button variant="link" onClick={() => void query.refetch()}>Réessayer</Button></p>;
+  if (query.isError) return <DashboardAlertDetails title="Impossible de vérifier les commandes à remettre"><p className="mt-4 text-sm text-destructive">Impossible de vérifier les commandes à remettre. <Button variant="link" onClick={() => void query.refetch()}>Réessayer</Button></p></DashboardAlertDetails>;
   if (!query.data) return null;
-  return <div role="alert" className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/10 p-4">
+  return <DashboardAlertDetails title={`Commandes à remettre — rappel 24 h avant (${query.data})`}><div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/10 p-4">
     <BellRing className="h-5 w-5 shrink-0 text-primary" /><div className="flex-1"><p className="font-semibold">Commandes à remettre — rappel 24 h avant</p><p className="text-sm">{query.data} commande{query.data > 1 ? "s" : ""} à remettre dans les prochaines 24 heures ou déjà en attente de remise</p></div>
     <Button size="sm" onClick={() => onOpen()}>Voir les commandes</Button>
-  </div>;
+  </div></DashboardAlertDetails>;
 }
 const emptyOrder = (): CustomerOrderInput => ({ fulfillment_method: "", order_kind: "client", pickup_date: customerOrderDay(), pickup_time: "", customer_name: "", phone: "", taken_by: "", delivered: false, paid: false, items: [{ product_name: "", quantity: 1 }] });
 export function CustomerOrders() {

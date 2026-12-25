@@ -1,3 +1,4 @@
+import { DashboardAlertDetails } from "@/components/DashboardAlertDetails";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { updateLotEntry, deleteLotEntry, LotEntry } from "@/lib/lotData";
@@ -179,6 +180,7 @@ export function PendingAutocontrolAlerts({ onOpen }: { onOpen?: () => void }) {
   if (loading || pending.length === 0) return null;
 
   return (
+    <DashboardAlertDetails title={`Autocontrôles en attente de visa manager (${pending.length})`}>
     <div className="bg-amber-500/5 border border-amber-500/30 rounded-xl p-4 animate-fade-in">
       <div className="flex items-center justify-between gap-2 mb-3">
         <div className="flex items-center gap-2">
@@ -217,6 +219,7 @@ export function PendingAutocontrolAlerts({ onOpen }: { onOpen?: () => void }) {
         )}
       </div>
     </div>
+    </DashboardAlertDetails>
   );
 }
 
@@ -236,9 +239,10 @@ export function StockOutAlerts() {
   const outOfStock = visibleProductRows(levels)
     .map((l) => ({ ...l, stockRestant: basis === "total" ? l.stockRestant + (mep[l.productId] || 0) : l.stockRestant }))
     .filter((l) => stockCategories.matches(l.productId, l.category) && l.stockRestant <= 0 && !isExcludedFromRupture(l.productName));
-  if (outOfStock.length === 0) return <AlertBasisToggle basis={basis} onChange={setBasis} />;
+  if (outOfStock.length === 0) return <DashboardAlertDetails title="Rupture de Stock — aucune alerte" active={false}><AlertBasisToggle basis={basis} onChange={setBasis} /></DashboardAlertDetails>;
 
   return (
+    <DashboardAlertDetails title={`Rupture de Stock (${outOfStock.length}) — Merci de passer votre commande`}>
     <div className="bg-destructive/5 border border-destructive/30 rounded-xl p-4 animate-fade-in">
       <div className="flex items-center gap-2 mb-3">
         <PackageX className="h-5 w-5 text-destructive" />
@@ -296,6 +300,7 @@ export function StockOutAlerts() {
         ))}
       </div>
     </div>
+    </DashboardAlertDetails>
   );
 }
 
@@ -328,9 +333,10 @@ export function LowStockAlerts() {
     const min = minStocks[l.productId] || 0;
     return min > 0 && l.stockRestant > 0 && l.stockRestant <= min;
   });
-  if (low.length === 0) return <AlertBasisToggle basis={basis} onChange={setBasis} />;
+  if (low.length === 0) return <DashboardAlertDetails title="Stock minimum — aucune alerte" active={false}><AlertBasisToggle basis={basis} onChange={setBasis} /></DashboardAlertDetails>;
 
   return (
+    <DashboardAlertDetails title={`Stock minimum atteint (${low.length}) — Anticiper la commande`}>
     <div className="bg-amber-500/5 border border-amber-500/30 rounded-xl p-4 animate-fade-in">
       <div className="flex items-center gap-2 mb-3">
         <TrendingDown className="h-5 w-5 text-amber-600 dark:text-amber-400" />
@@ -381,6 +387,7 @@ export function LowStockAlerts() {
         })}
       </div>
     </div>
+    </DashboardAlertDetails>
   );
 }
 
@@ -391,6 +398,7 @@ export function ExpiryAlerts() {
   if (loading || !expiringLots || expiringLots.length === 0) return null;
 
   return (
+    <DashboardAlertDetails title={`Alertes DLC — Expiration proche (${expiringLots.length})`}>
     <div className="bg-destructive/5 border border-destructive/20 rounded-xl p-4 animate-fade-in">
       <div className="flex items-center gap-2 mb-3">
         <AlertTriangle className="h-5 w-5 text-destructive" />
@@ -431,6 +439,7 @@ export function ExpiryAlerts() {
         })}
       </div>
     </div>
+    </DashboardAlertDetails>
   );
 }
 

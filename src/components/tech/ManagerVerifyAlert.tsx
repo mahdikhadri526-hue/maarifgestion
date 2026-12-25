@@ -1,3 +1,4 @@
+import { DashboardAlertDetails } from "@/components/DashboardAlertDetails";
 import { useEffect, useState } from "react";
 import { ArrowRight, BellRing, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -36,6 +37,7 @@ export function ManagerVerifyAlert({ onOpen }: { onOpen: () => void }) {
   if (awaiting.length === 0) return null;
 
   return (
+    <DashboardAlertDetails title={`${awaiting.length} matériel${awaiting.length > 1 ? "s" : ""} réparé${awaiting.length > 1 ? "s" : ""} à vérifier`}>
     <div className="bg-card rounded-xl border-2 border-primary shadow-sm p-4 mt-4 ring-4 ring-primary/20">
       <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-primary flex items-center gap-2">
@@ -59,5 +61,6 @@ export function ManagerVerifyAlert({ onOpen }: { onOpen: () => void }) {
         ))}
       </ul>
     </div>
+    </DashboardAlertDetails>
   );
 }

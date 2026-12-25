@@ -243,3 +243,5 @@
 - [x] Étiquettes Mise en place : Cornet, Tulipe et Gaufrette ajoutés aux catalogues PDV (copie Étiquettes préservée), conservation de 20 jours et trois photos IA sur blanc ; 63 lignes vérifiées, 70 tests réussis, affichage et chargement des photos contrôlés dans le navigateur. Lot initial « À renseigner », paramètres et autres produits inchangés, non publié.
 
 - [x] Alerte des passations PDV non lues sur la première table, compteur par compte/PDV, actualisation chaque minute et ouverture de Passation ; tests ciblés et affichage simulé, sans publication.
+
+- [x] Toutes les alertes de la première table repliées avec titre, signal et Afficher / Masquer indépendant ; 12 tests réussis, première table vérifiée sur ordinateur et téléphone avec données simulées, règles et accès conservés, non publié.
