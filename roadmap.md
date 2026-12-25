@@ -6,6 +6,7 @@
 - [x] Étiquettes : reconnexion automatique au PC Windows au moment d’imprimer (bouton actif même liaison coupée, imprimante conservée, aucun envoi si le PC reste injoignable) ; 30 tests réussis, non vérifié sur tablette/imprimante, non publié.
 - [x] Paquet serveur du 21/11/2026 : version publiée sans RH, récapitulatif intégral depuis le 30/10, recettes/liaisons/regroupements inclus ; 118 tests ciblés, imports et conflits testés sur PostgreSQL local, installateur et connexion du paquet vérifiés ; aucun accès/installation sur le serveur réel, simulation obligatoire fournie.
 # Roadmap
+- [x] Navigation tactile entre tables principales : gauche = suivante, droite = précédente ; droits, saisies, fenêtres et défilement des tableaux préservés. 13 tests réussis et gestes tactiles ordinateur/téléphone vérifiés avec services simulés ; essai sur la tablette réelle non vérifié, non publié.
 - [x] Réorganiser le Centre des anomalies : rubriques distinctes par table, lecture simple sur téléphone et détail de note à la demande ; filtres et ouverture contrôlés avec données simulées, calculs conservés, sans publication.
 - [x] Coffre : choix libre Entrée/Sortie, nom et choix obligatoires ; 18 tests réussis, contrôle d’enregistrement appliqué en base sans réécrire les comptages ; essai sur tablette non vérifié, non publié.
 - [x] Décoration : Cassate sicilienne reliée à N.F, lots propres au PDV uniquement sans repli Maarif ; validation refusée sans lot local ou avec un lot extérieur, 15 tests réussis, écran connecté non vérifié, non publié.

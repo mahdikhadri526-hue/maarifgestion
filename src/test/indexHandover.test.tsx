@@ -79,6 +79,24 @@ describe("Accès à la passation sans tableau de bord", () => {
   });
 });
 describe("Permissions propres aux tables Passation et Commande", () => {
+  it("passe à la table autorisée suivante par glissement et revient sans boucler", async () => {
+    auth.permissions = ["view_dashboard", "view_movements"];
+    render(<Index />);
+    const main = screen.getByRole("main");
+    const swipe = (from: number, to: number) => {
+      fireEvent.touchStart(main, { touches: [{ identifier: 1, clientX: from, clientY: 200 }] });
+      fireEvent.touchEnd(main, { touches: [], changedTouches: [{ identifier: 1, clientX: to, clientY: 200 }] });
+    };
+    swipe(300, 100);
+    await waitFor(() => expect(screen.getByText("Historique autorisé")).toBeVisible());
+    expect(screen.queryByRole("button", { name: /^Passation$/ })).not.toBeInTheDocument();
+    swipe(300, 100);
+    expect(screen.getByText("Historique autorisé")).toBeVisible();
+    swipe(100, 300);
+    expect(await screen.findByText("Bienvenue sur votre espace de gestion")).toBeVisible();
+    swipe(100, 300);
+    expect(screen.getByText("Bienvenue sur votre espace de gestion")).toBeVisible();
+  });
   it("affiche l’alerte passation seulement avec son droit et ouvre Passation", async () => {
     auth.permissions = ["view_dashboard"];
     const { rerender } = render(<Index />);

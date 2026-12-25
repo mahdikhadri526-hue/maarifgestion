@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { CustomerOrdersAlert } from "@/components/CustomerOrders";
 import { PdvHandoverAlert } from "@/components/PdvHandoverAlert";
 import { loadProductCatalog } from "@/lib/productCatalog";
@@ -42,6 +42,7 @@ import { KioskToggle } from "@/components/KioskToggle";
 import { VoiceGuideManager } from "@/components/VoiceGuideManager";
 import { PageTitle } from "@/components/PageTitle";
 import { useSharedCatalogRevision } from "@/hooks/useSharedCatalogRevision";
+import { useTableSwipe } from "@/hooks/useTableSwipe";
 
 type Tab = "commandes-clients" | "dashboard" | "passation" | "rh" | "planning" | "stock-initial" | "mouvements" | "historique" | "produit" | "requisition" | "lots" | "autocontrole" | "stuffs-glace" | "hebdo" | "temperatures" | "recettes" | "etiquettes" | "reclamations" | "nettoyage" | "ecarts" | "ecarts-matieres" | "pep" | "tech" | "pointage";
 
@@ -117,6 +118,11 @@ const Index = () => {
   const tabs = allTabs.filter(
     (t) => ((t.id === "passation" || t.id === "commandes-clients") ? !!pdvId && !isTechAccount && can(t.perm) : (can(t.perm) || ("alt" in t && typeof t.alt === "string" && can(t.alt)))) && (t.id !== "tech" || TECH_ENABLED) && (t.id !== "pointage" || ATTENDANCE_ENABLED) && (t.id !== "rh" || ATTENDANCE_ENABLED) && (t.id !== "planning" || ATTENDANCE_ENABLED)
   );
+  const swipe = useTableSwipe<Tab>(tabs.map((t) => t.id), tab, setTab, !showAdmin && !showAnomalies && tab !== "pointage");
+  const activeTabButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    activeTabButton.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [tab]);
   const pageTitles: Partial<Record<Tab, string>> = {
     "commandes-clients": "Commande clients & traiteurs",
     passation: "Passation",
@@ -209,7 +215,9 @@ const Index = () => {
           {tabs.map((t) => (
             <button
               key={t.id}
-              aria-label={t.id === "passation" || t.id === "commandes-clients" ? t.label : undefined}
+              ref={tab === t.id ? activeTabButton : undefined}
+              aria-label={t.label}
+              aria-current={tab === t.id ? "page" : undefined}
               onClick={() => setTab(t.id)}
               className={`flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
                 tab === t.id
@@ -224,7 +232,13 @@ const Index = () => {
         </div>
       </nav>
 
-      <main data-voice-guide-scope className="max-w-7xl mx-auto px-4 py-6 space-y-6 overflow-x-hidden min-w-0">
+      <main {...swipe} data-voice-guide-scope className="max-w-7xl mx-auto px-4 py-6 space-y-6 overflow-x-hidden min-w-0">
+        {tabs.length > 1 && tab !== "pointage" && (
+          <p className="text-xs text-muted-foreground flex items-center gap-2">
+            <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            Glissez à gauche ou à droite pour changer de table.
+          </p>
+        )}
         <VoiceGuideManager moduleKey={tab} />
         {tabs.length === 0 && (
           <div className="bg-card border rounded-xl p-8 text-center">
