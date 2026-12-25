@@ -743,6 +743,13 @@
       "when": 1798159647895,
       "tag": "0105_separate_till_handovers_and_admin_cashiers",
       "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1798160334391,
+      "tag": "0106_till_handover_periods",
+      "breakpoints": true
     }
   ]
 }

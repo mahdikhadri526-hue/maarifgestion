@@ -3209,6 +3209,7 @@ export type Database = {
           large_notes_amount: number
           occurred_at: string
           pdv_id: string
+          period: string | null
         }
         ComputedFields: never
         Insert: {
@@ -3225,6 +3226,7 @@ export type Database = {
           large_notes_amount?: number
           occurred_at: string
           pdv_id: string
+          period?: string | null
         }
         Update: {
           cashier_id?: string
@@ -3240,6 +3242,7 @@ export type Database = {
           large_notes_amount?: number
           occurred_at?: string
           pdv_id?: string
+          period?: string | null
         }
         Relationships: [
           {

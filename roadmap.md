@@ -209,3 +209,5 @@
 - [x] Passations : managers ajoutés depuis Listes de noms disponibles dans les deux champs au clic ; 23 tests réussis, ajout réel dans Californie et apparition sur un deuxième écran téléphone vérifiés, noms et droits temporaires retirés ; isolation PDV conservée, non publié.
 
 - [x] Passation caisse : troisième choix indépendant, mêmes comptages que le coffre et liste caissiers admin par PDV ; 36 tests réussis, ajout admin et trois saisies réelles vérifiés, historique séparé du coffre, affichage téléphone et refus réel d’ajout opérateur vérifiés ; données d’essai retirées, non publié.
+
+- [x] Passation caisse : Matin/Intermédiaire/Soir et Fond de caisse ; 38 tests réussis, trois enregistrements réels et historique vérifiés avec compte d’essai puis supprimés, coffre inchangé, non publié.

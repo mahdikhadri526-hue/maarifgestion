@@ -4,6 +4,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { validateCashHandover, type CashHandover, type CashHandoverInput } from "@/lib/cashHandovers";
 
+export const TILL_PERIODS = ["morning", "intermediate", "evening"] as const;
+export type TillPeriod = typeof TILL_PERIODS[number];
+export type TillHandoverInput = CashHandoverInput & { period: TillPeriod | null };
+export type TillHandover = CashHandover & { period: TillPeriod | null };
+export const tillPeriodLabel = (period?: TillPeriod | null) => period === "morning" ? "Matin" : period === "intermediate" ? "Intermédiaire" : period === "evening" ? "Soir" : "";
+export const tillLegacyCountType = (period: TillPeriod) => period === "evening" ? "departure" as const : "arrival" as const;
 export type TillCashier = { id: string; pdv_id: string; name: string; active: boolean };
 export function useTillCashiers(enabled = true) {
   const { pdvId, user } = useAuth();
@@ -37,28 +43,29 @@ export async function setTillCashierActive(pdvId: string, id: string, active: bo
   const { error } = await supabase.from("till_cashiers").update({ active }).eq("pdv_id", pdvId).eq("id", id);
   if (error) throw error;
 }
-export function validateTillHandover(input: CashHandoverInput, cashierId: string, cashiers: TillCashier[]) {
+export function validateTillHandover(input: TillHandoverInput, cashierId: string, cashiers: TillCashier[]) {
+  if (!input.period || !TILL_PERIODS.includes(input.period)) return "Choisissez Matin, Intermédiaire ou Soir.";
   const cashier = cashiers.find(row => row.id === cashierId && row.active);
   if (!cashier) return "Choisissez un caissier actif ajouté par l’administrateur pour ce PDV.";
-  return validateCashHandover({ ...input, incoming_manager: cashier.name });
+  return validateCashHandover({ ...input, count_type: tillLegacyCountType(input.period), incoming_manager: cashier.name });
 }
 export async function loadTillHandovers(pdvId: string, page: number, day?: string) {
   let query = supabase.from("till_handovers").select("*").eq("pdv_id", pdvId);
   if (day) query = query.eq("count_day", day);
   const { data, error } = await query.order("created_at", { ascending: false }).order("id", { ascending: false }).range(page * 20, page * 20 + 19);
   if (error) throw error;
-  return (data ?? []) as unknown as CashHandover[];
+  return (data ?? []) as unknown as TillHandover[];
 }
-export async function saveTillHandover(pdvId: string, userId: string, input: CashHandoverInput, cashierId: string, cashiers: TillCashier[]) {
+export async function saveTillHandover(pdvId: string, userId: string, input: TillHandoverInput, cashierId: string, cashiers: TillCashier[]) {
   const scopedCashiers = cashiers.filter(row => row.pdv_id === pdvId);
   const invalid = validateTillHandover(input, cashierId, scopedCashiers);
   if (invalid) throw new Error(invalid);
   const { data, error } = await supabase.from("till_handovers").insert({
     pdv_id: pdvId, created_by: userId, cashier_id: cashierId, incoming_manager: scopedCashiers.find(row => row.id === cashierId)!.name,
-    count_type: input.count_type!, occurred_at: new Date(input.occurred_at).toISOString(), denominations: input.denominations,
+    period: input.period!, count_type: tillLegacyCountType(input.period!), occurred_at: new Date(input.occurred_at).toISOString(), denominations: input.denominations,
     denominations_in_dirhams: true, large_notes_amount: input.large_notes_amount,
     credits: input.credits.map(c => ({ ...c, designation: c.designation.trim(), recipient: c.recipient!.trim() })),
   }).select("*").single();
   if (error) throw error;
-  return data as unknown as CashHandover;
+  return data as unknown as TillHandover;
 }
