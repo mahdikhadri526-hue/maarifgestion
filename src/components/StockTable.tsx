@@ -271,11 +271,13 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
   const operatorOptions = useOperators();
   const [showRefColsRaw, setShowRefCols] = useState<boolean>(false);
   const [showMepColsRaw, setShowMepCols] = useState<boolean>(false);
+  const [showMepCountColsRaw, setShowMepCountCols] = useState<boolean>(false);
   // Permission unique : affichage Stock mise en place / Stock total / Sorties
   // total + boutons « Colonnes Réf. » et « Mise en place / total ».
   const canToggleExtraCols = can("toggle_stock_extra_cols");
   const canEditCapacity = isAdmin || can("edit_storage_capacity");
   const showRefCols = canToggleExtraCols && showRefColsRaw;
+  const showMepCountCols = canToggleExtraCols && showMepCountColsRaw;
   const [adjustOpen, setAdjustOpen] = useState(false);
   const [adjustData, setAdjustData] = useState<{
     productId: string;
@@ -1727,6 +1729,10 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
                   {showMepCols ? "Masquer mise en place / total" : "Afficher mise en place / total"}
                 </Button>
               )}
+              <Button size="sm" variant="outline" aria-pressed={showMepCountCols} onClick={() => setShowMepCountCols((s) => !s)}>
+                {showMepCountCols ? <EyeOff className="h-4 w-4 mr-1" /> : <Eye className="h-4 w-4 mr-1" />}
+                {showMepCountCols ? "Masquer comptage mise en place" : "Afficher comptage mise en place"}
+              </Button>
             </div>
           )}
           {variant !== "order" && (
@@ -1927,7 +1933,7 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
             <thead>
               <tr className="border-b bg-muted/50">
                 <th className="text-left p-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider bg-muted border-r stock-sticky-column stock-sticky-head" style={{ position: "sticky", left: 0, zIndex: 45 }}>Produit</th>
-                <StockColumnHeaders showRefCols={showRefCols} showMepCols={showMepCols} />
+                <StockColumnHeaders showRefCols={showRefCols} showMepCols={showMepCols} showMepCountCols={showMepCountCols} />
 
               </tr>
             </thead>
@@ -2100,7 +2106,7 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
                       {renderReference("stockRestant", v.stockRestant)}
                     </td>
                   )}
-                  {showMepCols && (
+                  {(showMepCols || showMepCountCols) && (
                     <>
                       <td className="p-3 text-right">
                         {level.category === "emballage" ? (
@@ -2119,7 +2125,7 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
                           <span className="text-muted-foreground">—</span>
                         )}
                       </td>
-                      <td className="p-3 text-right">
+                      {showMepCols && <td className="p-3 text-right">
                         {level.category === "emballage" ? (
                           <input
                             type="number"
@@ -2135,7 +2141,7 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
                         ) : (
                           <span className="text-muted-foreground">—</span>
                         )}
-                      </td>
+                      </td>}
                       <td className="p-3 text-right font-mono text-sm font-semibold text-primary">
                         {(() => {
                           if (level.category !== "emballage") return <span className="text-muted-foreground">—</span>;

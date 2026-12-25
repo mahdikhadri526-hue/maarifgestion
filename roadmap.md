@@ -230,3 +230,5 @@
 - [x] Centre des anomalies : boutons par table avec compteurs, anomalies de la table choisie et retour Toutes les tables ; détection, note et droits inchangés, 16 tests réussis, ordinateur et téléphone vérifiés avec compte d’essai et services simulés ; aucune donnée réelle modifiée, non publié.
 
 - [x] Stock restant : toute la ligne d’en-tête figée en haut pendant le défilement dans le tableau, avec/sans Réf., Emballage, Glaces et regroupements ; ordinateur/téléphone vérifiés avec compte et données d’essai, 47 tests de stock réussis, calculs et Commande inchangés ; aucune donnée réelle modifiée, non publié.
+
+- [x] Stock restant : bouton indépendant Comptage mise en place (MEP g, pièces et directement en pièces), Réf./totaux conservés ; affichage seul/combiné et masquage ordinateur/téléphone vérifiés avec compte et données d’essai, 35 tests réussis, données/calculs/droits inchangés, sans publication.
