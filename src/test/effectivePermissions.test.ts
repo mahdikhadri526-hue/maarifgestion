@@ -9,6 +9,14 @@ const state = (patch: Partial<PermissionState> = {}): PermissionState => ({
 });
 
 describe("permissions effectives", () => {
+  it.each(["view_handover", "view_customer_orders"])("hérite de %s, respecte les refus et conserve les autres droits", (key) => {
+    const allowed = state({ pdvPermissions: new Set(["view_recipes", key]) });
+    expect(hasEffectivePermission(allowed, key)).toBe(true);
+    expect(hasEffectivePermission({ ...allowed, individualDenied: new Set([key]) }, key)).toBe(false);
+    expect(hasEffectivePermission({ ...allowed, pdvDenied: new Set([key]) }, key)).toBe(false);
+    expect(hasEffectivePermission({ ...allowed, individualDenied: new Set([key]) }, "view_recipes")).toBe(true);
+    expect(hasEffectivePermission(state(), key)).toBe(false);
+  });
   it("autorise Étiquettes sans donner accès aux recettes et ne l'hérite pas des recettes", () => {
     const labels = state({ permissions: new Set(), pdvPermissions: new Set(["view_labels"]) });
     expect(hasEffectivePermission(labels, "view_labels")).toBe(true);

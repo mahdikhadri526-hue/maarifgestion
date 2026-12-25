@@ -88,8 +88,8 @@ const Index = () => {
 
   const allTabs = [
     { id: "dashboard" as Tab, label: "Tableau de bord", icon: LayoutDashboard, perm: "view_dashboard" },
-    { id: "commandes-clients" as Tab, label: "Commande clients & traiteurs", icon: ClipboardList, perm: "" },
-    { id: "passation" as Tab, label: "Passation", icon: ArrowLeftRight, perm: "" },
+    { id: "commandes-clients" as Tab, label: "Commande clients & traiteurs", icon: ClipboardList, perm: "view_customer_orders" },
+    { id: "passation" as Tab, label: "Passation", icon: ArrowLeftRight, perm: "view_handover" },
     { id: "stock-initial" as Tab, label: "Stock Initial", icon: Database, perm: "view_stock" },
     { id: "mouvements" as Tab, label: "Mouvements", icon: PlusCircle, perm: "edit_movements" },
     { id: "historique" as Tab, label: "Historique Mouvements", icon: History, perm: "view_movements" },
@@ -114,7 +114,7 @@ const Index = () => {
   ];
   const ATTENDANCE_ENABLED = isPreviewHost();
   const tabs = allTabs.filter(
-    (t) => ((t.id === "passation" || t.id === "commandes-clients") ? !!pdvId && !isTechAccount : (can(t.perm) || ("alt" in t && typeof t.alt === "string" && can(t.alt)))) && (t.id !== "tech" || TECH_ENABLED) && (t.id !== "pointage" || ATTENDANCE_ENABLED) && (t.id !== "rh" || ATTENDANCE_ENABLED) && (t.id !== "planning" || ATTENDANCE_ENABLED)
+    (t) => ((t.id === "passation" || t.id === "commandes-clients") ? !!pdvId && !isTechAccount && can(t.perm) : (can(t.perm) || ("alt" in t && typeof t.alt === "string" && can(t.alt)))) && (t.id !== "tech" || TECH_ENABLED) && (t.id !== "pointage" || ATTENDANCE_ENABLED) && (t.id !== "rh" || ATTENDANCE_ENABLED) && (t.id !== "planning" || ATTENDANCE_ENABLED)
   );
   const pageTitles: Partial<Record<Tab, string>> = {
     "commandes-clients": "Commande clients & traiteurs",
@@ -252,7 +252,7 @@ const Index = () => {
             </div>
 
           <div key={refreshKey}>
-            {!isTechAccount && !!pdvId && <CustomerOrdersAlert onOpen={() => setTab("commandes-clients")} />}
+            {!isTechAccount && !!pdvId && can("view_customer_orders") && <CustomerOrdersAlert onOpen={() => setTab("commandes-clients")} />}
             {/* Fiches autocontrôle en attente — masquées pour le compte technique */}
             {!isTechAccount && <PendingAutocontrolAlerts onOpen={() => setTab("autocontrole")} />}
 
@@ -329,8 +329,8 @@ const Index = () => {
           ) : null}
           <div className="page-module-content">
           <Suspense fallback={<TabFallback />}>
-            {tab === "commandes-clients" && !isTechAccount && !!pdvId && <CustomerOrders key={pdvId} />}
-            {tab === "passation" && !isTechAccount && !!pdvId && <HandoverAccess key={pdvId} />}
+            {tab === "commandes-clients" && !isTechAccount && !!pdvId && can("view_customer_orders") && <CustomerOrders key={pdvId} />}
+            {tab === "passation" && !isTechAccount && !!pdvId && can("view_handover") && <HandoverAccess key={pdvId} />}
             {tab === "stock-initial" && <InitialStockForm key={refreshKey} onUpdated={refresh} />}
             {tab === "mouvements" && (
               <div key={refreshKey} className="max-w-xl mx-auto">

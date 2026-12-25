@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import { ALL_PERMISSIONS, PERMISSION_GROUPS } from "@/contexts/AuthContext";
 
 describe("permissions des ajouts récents", () => {
+  it.each([["Passation", "view_handover"], ["Commande clients & traiteurs", "view_customer_orders"]])("propose une case indépendante pour %s", (title, key) => {
+    expect(PERMISSION_GROUPS.find(group => group.title === title)?.keys).toEqual([key]);
+    expect(ALL_PERMISSIONS.filter(permission => permission.key === key)).toHaveLength(1);
+    expect(PERMISSION_GROUPS.find(group => group.title === "Tableau de bord")?.keys).toEqual(["view_dashboard"]);
+  });
   it("propose un droit Étiquettes indépendant des recettes dans les permissions", () => {
     expect(PERMISSION_GROUPS.find(group => group.title === "Étiquettes")?.keys).toEqual(["view_labels"]);
     expect(ALL_PERMISSIONS.find(permission => permission.key === "view_labels")?.label).toBe("Voir / imprimer les étiquettes");

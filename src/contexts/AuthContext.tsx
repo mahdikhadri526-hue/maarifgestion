@@ -27,6 +27,8 @@ export const ROLE_ORDER: AppRole[] = ["admin", "regional_admin", "manager", "ope
 // Liste complète des permissions, regroupées par tableau / module de l'application.
 export const PERMISSION_GROUPS: { title: string; keys: string[] }[] = [
   { title: "Tableau de bord", keys: ["view_dashboard"] },
+  { title: "Passation", keys: ["view_handover"] },
+  { title: "Commande clients & traiteurs", keys: ["view_customer_orders"] },
   { title: "Stock initial", keys: ["view_stock", "delete_stock"] },
   { title: "Stock restant, mise en place & regroupements", keys: ["view_reports", "edit_stock", "edit_remaining_stock", "toggle_stock_extra_cols", "edit_storage_capacity"] },
   { title: "Mouvements", keys: ["view_movements", "edit_movements", "delete_movements"] },
@@ -69,6 +71,8 @@ export function publishedPermissionGroups(): { title: string; keys: string[] }[]
 
 export const ALL_PERMISSIONS = [
   { key: "view_dashboard", label: "Voir le tableau de bord" },
+  { key: "view_handover", label: "Voir la table Passation" },
+  { key: "view_customer_orders", label: "Voir les commandes clients & traiteurs" },
   { key: "view_stock", label: "Voir le stock initial" },
   { key: "edit_stock", label: "Modifier le stock initial / mise en place, conversions Réf. et regroupements (export vers Recettes / Écarts ingrédients)" },
   { key: "delete_stock", label: "Supprimer du stock initial" },

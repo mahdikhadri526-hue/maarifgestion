@@ -222,3 +222,5 @@
 - [x] Commandes : filtre par date de récupération retiré du haut de la page ; 25 tests réussis, alerte du tableau de bord ouvrant la liste complète vérifiée avec un compte d'essai, données d'essai supprimées, non publié.
 
 - [x] Commandes : cases obligatoires avant enregistrement, noms/téléphones rappelés depuis les commandes du PDV par type ; 41 tests réussis et blocage de chaque case/sélection client et traiteur vérifiés à l’écran avec compte temporaire et services simulés ; aucune commande réelle créée, non publié.
+
+- [x] Permissions d’affichage Passation et Commande clients & traiteurs ajoutées aux listes utilisateurs/PDV ; menus, contenus et alerte respectent leurs propres droits ; 30 tests réussis, autres droits enregistrés non modifiés, sans publication.

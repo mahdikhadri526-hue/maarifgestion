@@ -20,6 +20,7 @@ const PDV_ROLE_PRESETS: Record<AppRole, string[]> = {
   admin: ALL_PERMISSIONS.map((p) => p.key),
   regional_admin: ALL_PERMISSIONS.map((p) => p.key),
   manager: [
+    "view_handover", "view_customer_orders",
     "view_dashboard", "view_stock", "edit_stock",
     "view_movements", "edit_movements", "delete_movements",
     "view_requisitions", "edit_requisitions", "delete_requisitions",
@@ -35,6 +36,7 @@ const PDV_ROLE_PRESETS: Record<AppRole, string[]> = {
     "view_planning", "manage_planning",
   ],
   operator: [
+    "view_handover", "view_customer_orders",
     "view_dashboard", "view_movements", "edit_movements",
     "view_requisitions", "edit_requisitions",
     "view_lots", "edit_lots",
@@ -46,7 +48,7 @@ const PDV_ROLE_PRESETS: Record<AppRole, string[]> = {
     "view_cleaning", "edit_cleaning",
     "view_planning",
   ],
-  viewer: ["view_dashboard", "view_stock", "view_movements", "view_requisitions", "view_lots", "view_reports"],
+  viewer: ["view_dashboard", "view_stock", "view_movements", "view_requisitions", "view_lots", "view_reports", "view_handover", "view_customer_orders"],
 };
 
 export function PdvManagement({ onChanged }: { onChanged?: () => void }) {
