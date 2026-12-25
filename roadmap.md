@@ -228,3 +228,5 @@
 - [ ] Code indépendant commun à tous les PDV pour Passation fond de roulement uniquement : attente du code choisi via le formulaire confidentiel ; PDV, caisse et code pointage inchangés.
 
 - [x] Centre des anomalies : boutons par table avec compteurs, anomalies de la table choisie et retour Toutes les tables ; détection, note et droits inchangés, 16 tests réussis, ordinateur et téléphone vérifiés avec compte d’essai et services simulés ; aucune donnée réelle modifiée, non publié.
+
+- [x] Stock restant : toute la ligne d’en-tête figée en haut pendant le défilement dans le tableau, avec/sans Réf., Emballage, Glaces et regroupements ; ordinateur/téléphone vérifiés avec compte et données d’essai, 47 tests de stock réussis, calculs et Commande inchangés ; aucune donnée réelle modifiée, non publié.

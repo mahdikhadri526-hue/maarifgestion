@@ -214,6 +214,19 @@
     z-index: 45 !important;
   }
 
+  /* Stock restant only: keep the complete heading row visible vertically. */
+  .remaining-stock-header-table > thead > tr > th {
+    position: sticky !important;
+    top: 0;
+    background-color: hsl(var(--muted));
+    z-index: 35;
+    box-shadow: 0 1px 0 hsl(var(--border));
+  }
+
+  .remaining-stock-header-table > thead > tr > th:first-child {
+    z-index: 45 !important;
+  }
+
   /* Tableau des rapports RH : colonnes Date / Employé / PDV figées */
   .hr-sticky-table {
     width: max-content !important;

@@ -25,7 +25,7 @@ export function WeeklyStockColumns({ rows, categoryLabel, showRefCols, showMepCo
   };
   const cell = "p-3 text-right font-mono text-sm";
   const sum = (field: keyof Omit<Row, "article">) => roundStockQuantity(rows.reduce((total, row) => total + row[field], 0));
-  return <table className="weekly-sticky-table text-sm w-max min-w-full border-separate border-spacing-0">
+  return <table className="weekly-sticky-table remaining-stock-header-table text-sm w-max min-w-full border-separate border-spacing-0">
     <thead className="bg-muted sticky top-0 z-30"><tr className="border-b bg-muted/50">
       <th className="text-left p-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider weekly-sticky-column weekly-sticky-head bg-muted border-r w-[140px] min-w-[140px] sticky left-0 z-40">Article</th>
       <StockColumnHeaders showRefCols={showRefCols} showMepCols={showMepCols} showPackagingCols={false} />

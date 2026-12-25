@@ -1850,7 +1850,7 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
           )}
         </div>
       ) : isWeeklyCat ? (
-        <div className="bg-card rounded-lg border overflow-x-auto max-w-full">
+        <div className="bg-card rounded-lg border overflow-auto max-h-[70vh] max-w-full">
           <WeeklyStockColumns
             rows={stockWeeklyRows.filter(row => row.article.toLowerCase().includes(search.toLowerCase()))}
             categoryLabel={customFollowup ? customFollowup.name : category === "tarte" ? "Tartes" : category === "fruits" ? "Fruits" : category === "nettoyant" ? "Nettoyants" : category === "glace" ? "Glaces" : "Crème fraîche"}
@@ -1922,8 +1922,8 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
         </div>
       ) : (
         <>
-        <div className="overflow-x-auto max-w-full">
-          <table className="stock-sticky-table text-sm" style={{ borderCollapse: "separate", borderSpacing: 0, width: "max-content", minWidth: "100%", overflow: "visible" }}>
+        <div className="overflow-auto max-h-[70vh] max-w-full">
+          <table className="stock-sticky-table remaining-stock-header-table text-sm" style={{ borderCollapse: "separate", borderSpacing: 0, width: "max-content", minWidth: "100%", overflow: "visible" }}>
             <thead>
               <tr className="border-b bg-muted/50">
                 <th className="text-left p-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider bg-muted border-r stock-sticky-column stock-sticky-head" style={{ position: "sticky", left: 0, zIndex: 45 }}>Produit</th>
