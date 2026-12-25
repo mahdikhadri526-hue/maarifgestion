@@ -7,8 +7,6 @@ export type CashCountType = "arrival" | "departure";
 export type CashRegister = "emporter" | "salle";
 export const cashRegisterLabel = (register?: CashRegister | null) => register === "emporter" ? "Emporter" : register === "salle" ? "Salle" : "";
 export const cashCountLabel = (type?: CashCountType | null) => type === "arrival" ? "Entrée" : type === "departure" ? "Sortie" : "Ancienne passation";
-export const nextCashCountType = (saved: readonly CashCountType[]): CashCountType | null =>
-  !saved.includes("arrival") ? "arrival" : !saved.includes("departure") ? "departure" : null;
 export type CashHandoverInput = {
   count_type: CashCountType | null;
   cash_register?: CashRegister | null;
@@ -52,14 +50,6 @@ export async function loadCashHandovers(pdvId: string, page: number, day?: strin
   if (error) throw error;
   return (data ?? []) as unknown as CashHandover[];
 }
-/** Daily counts of the single safe; old per-register records remain in history. */
-export async function loadDailyCashHandovers(pdvId: string, day: string) {
-  const query = supabase.from("cash_handovers").select("count_type")
-    .eq("pdv_id", pdvId).eq("count_day", day).not("count_type", "is", null).is("cash_register", null);
-  const { data, error } = await query.order("id");
-  if (error) throw error;
-  return (data ?? []).map((row) => row.count_type as CashCountType);
-}
 export async function saveCashHandover(pdvId: string, userId: string, input: CashHandoverInput) {
   const invalid = validateCashHandover(input);
   if (invalid) throw new Error(invalid);
@@ -69,7 +59,6 @@ export async function saveCashHandover(pdvId: string, userId: string, input: Cas
     occurred_at: new Date(input.occurred_at).toISOString(),
     credits: input.credits.map((c) => ({ ...c, designation: c.designation.trim(), recipient: c.recipient!.trim() })),
   }).select("*").single();
-  if (error?.code === "23505") throw new Error("Ce comptage du coffre est déjà enregistré pour ce jour.");
   if (error) throw error;
   return data as unknown as CashHandover;
 }

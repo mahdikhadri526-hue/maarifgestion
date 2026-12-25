@@ -51,21 +51,20 @@ it("permet de choisir la sortie avant l’entrée", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Enregistrer le coffre" }));
   await waitFor(() => expect(state.save).toHaveBeenCalledWith("pdv-a", "user-a", expect.objectContaining({ count_type: "departure" })));
 });
-it("bloque le troisième comptage et recommence par l’entrée pour un autre jour", async () => {
-  mount();
-  await waitFor(() => expect(screen.getByRole("button", { name: "Entrée" })).toBeEnabled());
-  fireEvent.click(screen.getByRole("button", { name: "Entrée" }));
+it("permet plus de deux passations du coffre le même jour, y compris du même type", async () => {
   state.daily = ["arrival", "departure"];
-  fireEvent.change(screen.getByLabelText("Date et heure du coffre *"), { target: { value: "2026-12-02T10:00" } });
-  await screen.findByText("Ce comptage du coffre est déjà enregistré pour ce jour.");
-  expect(screen.getByRole("button", { name: "Enregistrer le coffre" })).toBeDisabled();
-  expect(screen.getByRole("button", { name: "Entrée" })).toBeDisabled();
-  expect(screen.getByRole("button", { name: "Sortie" })).toBeDisabled();
-  state.daily = [];
-  fireEvent.change(screen.getByLabelText("Date et heure du coffre *"), { target: { value: "2026-12-01T10:00" } });
-  await screen.findByText("Comptage : Entrée");
-  fireEvent.change(screen.getByLabelText("Manager qui prend le coffre *"), { target: { value: "Manager B" } });
-  expect(screen.getByRole("button", { name: "Enregistrer le coffre" })).toBeEnabled();
+  state.save.mockResolvedValue({}); mount();
+  for (const [label, type] of [["Entrée", "arrival"], ["Sortie", "departure"], ["Entrée", "arrival"], ["Entrée", "arrival"]]) {
+    await waitFor(() => expect(screen.getByRole("button", { name: label })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: label }));
+    expect(screen.getByRole("button", { name: "Enregistrer le coffre" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Manager qui prend le coffre *"), { target: { value: "Manager B" } });
+    fireEvent.change(screen.getByLabelText("Date et heure du coffre *"), { target: { value: "2026-12-25T10:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer le coffre" }));
+    await waitFor(() => expect(state.save).toHaveBeenLastCalledWith("pdv-a", "user-a", expect.objectContaining({ count_type: type, occurred_at: "2026-12-25T10:00" })));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Enregistrer le coffre" })).not.toBeInTheDocument());
+  }
+  expect(state.save).toHaveBeenCalledTimes(4);
 });
 it("ne propose pas la saisie aux lecteurs", async () => {
   state.role = "viewer"; mount(); fireEvent.click(screen.getByRole("button", { name: "Afficher l’historique" })); await screen.findByText("Aucune passation du coffre sur cette page.");
@@ -98,7 +97,6 @@ it("garde un coffre unique même si l’ancienne option du PDV était active", a
   expect(screen.queryByRole("button", { name: "Emporter" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Salle" })).not.toBeInTheDocument();
   expect(screen.queryByRole("switch")).not.toBeInTheDocument();
-  expect(state.dailyArgs).toHaveBeenLastCalledWith("pdv-a", expect.any(String));
   fireEvent.click(screen.getByRole("button", { name: "Entrée" }));
   fireEvent.change(screen.getByLabelText("Manager qui prend le coffre *"), { target: { value: "Manager B" } });
   fireEvent.click(screen.getByRole("button", { name: "Enregistrer le coffre" }));

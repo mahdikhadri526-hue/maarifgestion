@@ -203,3 +203,5 @@
 - [x] Coffre : option admin par PDV « deux caisses » (Emporter / Salle), Entrée et Sortie par caisse ; 33 tests réussis, affichage téléphone vérifié avec données simulées ; enregistrement réel à deux caisses non vérifié, non publié.
 
 - [x] Coffre : option Salle/Emporter retirée, coffre unique Entrée/Sortie ; anciens comptages conservés, 26 tests réussis et écran téléphone vérifié avec compte/données d’essai, aucun comptage réel créé, non publié.
+
+- [x] Coffre : plusieurs passations par jour, y compris du même type ; 25 tests réussis, quatre enregistrements réels et relecture après actualisation vérifiés avec un compte temporaire, données et accès d’essai retirés ; nom/choix obligatoires et droits conservés, non publié.

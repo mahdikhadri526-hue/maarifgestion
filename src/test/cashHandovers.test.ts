@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
-import { cashCountLabel, nextCashCountType, cashHandoverTotals, emptyCashCounts, validateCashHandover, type CashHandoverInput } from "@/lib/cashHandovers";
+import { cashCountLabel, cashHandoverTotals, emptyCashCounts, validateCashHandover, type CashHandoverInput } from "@/lib/cashHandovers";
 const input = (): CashHandoverInput => ({ count_type: "arrival", incoming_manager: "Manager B", occurred_at: "2026-12-24T22:00", denominations: emptyCashCounts(), denominations_in_dirhams: true, large_notes_amount: 0, credits: [] });
 describe("Passation du coffre", () => {
   it("distingue arrivée et sortie et conserve les anciennes passations", () => {
@@ -14,9 +14,6 @@ describe("Passation du coffre", () => {
     expect(validateCashHandover(row)).toBe("Choisissez Entrée ou Sortie.");
   });
   it("refuse un comptage sans choix explicite", () => { const row = input(); row.count_type = null; expect(validateCashHandover(row)).toBe("Choisissez Entrée ou Sortie."); });
-  it("attribue le premier comptage à l’entrée", () => { expect(nextCashCountType([])).toBe("arrival"); });
-  it("attribue le deuxième comptage à la sortie", () => { expect(nextCashCountType(["arrival"])).toBe("departure"); });
-  it("ne propose pas un troisième comptage du jour", () => { expect(nextCashCountType(["departure", "arrival"])).toBeNull(); });
   it("considère 100 dans les pièces de 2 comme 100 DH", () => {
     const row = input(); row.denominations[2] = 100;
     expect(cashHandoverTotals(row).cash).toBe(100);
