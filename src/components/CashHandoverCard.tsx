@@ -30,7 +30,7 @@ export function CashHandoverCard() {
   const [large, setLarge] = useState("");
   const [credits, setCredits] = useState<{ designation: string; amount: string; recipient: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const canSave = Boolean(user) && ["admin", "regional_admin", "manager"].includes(role ?? "");
+  const canSave = Boolean(user) && ["admin", "regional_admin", "manager", "operator"].includes(role ?? "");
   const query = useQuery({ queryKey: ["cash-handovers", pdvId, "history", historyDay, page], queryFn: () => loadCashHandovers(pdvId!, page, historyDay || undefined), enabled: !!pdvId });
   const day = at.slice(0, 10);
   const option = useQuery({ queryKey: ["cash-two-registers", pdvId], queryFn: () => loadCashTwoRegisters(pdvId!), enabled: !!pdvId });

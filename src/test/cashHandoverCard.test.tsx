@@ -119,3 +119,8 @@ it("laisse l’admin activer les deux caisses du PDV", async () => {
   await waitFor(() => expect(state.setTwo).toHaveBeenCalledWith("pdv-a", true));
   expect(await screen.findByRole("button", { name: "Emporter" })).toBeVisible();
 });
+it("propose la saisie du coffre aux comptes opérateur du PDV", async () => {
+  state.role = "operator"; mount();
+  await waitFor(() => expect(screen.getByRole("button", { name: "Entrée" })).toBeEnabled());
+  expect(screen.getByRole("button", { name: "Sortie" })).toBeEnabled();
+});

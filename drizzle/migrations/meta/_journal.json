@@ -708,6 +708,13 @@
       "when": 1798158192179,
       "tag": "0100_cash_two_registers",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1798158605687,
+      "tag": "0101_cash_handovers_operator_insert",
+      "breakpoints": true
     }
   ]
 }
