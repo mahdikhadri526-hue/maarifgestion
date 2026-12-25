@@ -2,7 +2,7 @@ import { applyLabelLayout, normalizeLabelLayout, type LabelLayout } from "@/lib/
 import { renderLabelTemplate, validateLabel, type LabelFields } from "@/lib/labelPrinting";
 import { isTartesCategory } from "@/lib/labelProducts";
 import { supabase } from "@/lib/db";
-import idprtLogo from "@/assets/oliveri-idprt-logo.png.asset.json";
+import idprtLogo from "@/assets/oliveri-idprt-logo-bw.png.asset.json";
 
 // Second printer (iDPRT, network) reached through the tablet's own Android print window.
 // Nothing here goes through QZ Tray: the Datamax path and its settings stay untouched.
@@ -68,8 +68,9 @@ function roundFactor(value: number): number {
 /** Printed area of a label inside its own layout, in mm (text and logo only). */
 export type LabelContentBox = { x: number; y: number; w: number; h: number; nameShift?: number; lineShifts?: Record<string, number> };
 const CONTENT_MARGIN_MM = 2;
-// Print-only branding: no product or PDV setting is rewritten.
-const LOGO_BAND_MM = 6;
+// Print-only monochrome branding: compact logo in safe top-left inset + bottom margin so lower lines never clip.
+const LOGO_BAND_MM = 5.5;
+const BOTTOM_MARGIN_MM = 5.5;
 
 function renderJob(job: AndroidLabelJob, template: string, tag: string) {
   const layout = normalizeLabelLayout(job.layout);
@@ -106,7 +107,7 @@ export function buildAndroidLabelPrint(
     : idprt.rotation === 180 ? `transform:translate(${IDPRT_LABEL_WIDTH_MM}mm,${IDPRT_LABEL_HEIGHT_MM}mm) rotate(180deg);`
     : idprt.rotation === 270 ? `transform:translate(0mm,${IDPRT_LABEL_WIDTH_MM}mm) rotate(270deg);`
     : "";
-  let css = `@media screen{#${ROOT_ID}{display:none}}@media print{html,body{margin:0!important;padding:0!important;background:#fff!important}body>*:not(#${ROOT_ID}){display:none!important}}`;
+  let css = `@page{size:${pageW}mm ${pageH}mm;margin:0}@media screen{#${ROOT_ID}{display:none}}@media print{html,body{margin:0!important;padding:0!important;background:#fff!important}body>*:not(#${ROOT_ID}){display:none!important}}`;
   let html = "";
   let pages = 0;
   jobs.forEach((job, index) => {
@@ -116,8 +117,8 @@ export function buildAndroidLabelPrint(
     const measured = contentBoxes?.[index] ?? null;
     const box = measured ?? { x: 0, y: 0, w: layout.width, h: layout.height };
     const margin = measured ? CONTENT_MARGIN_MM : 0;
-    const contentHeight = IDPRT_LABEL_HEIGHT_MM - LOGO_BAND_MM;
-    const fit = Math.min((IDPRT_LABEL_WIDTH_MM - 2 * margin) / box.w, (contentHeight - 2 * margin) / box.h);
+    const usableHeight = IDPRT_LABEL_HEIGHT_MM - LOGO_BAND_MM - (measured ? BOTTOM_MARGIN_MM : 0);
+    const fit = Math.min((IDPRT_LABEL_WIDTH_MM - 2 * margin) / box.w, usableHeight / box.h);
     // Tartes print smaller on the iDPRT roll only; every other category keeps the shared iDPRT size,
     // and the Datamax path never reads these values.
     const isTarte = isTartesCategory(job.category);
@@ -126,14 +127,14 @@ export function buildAndroidLabelPrint(
     // shrinking only when a label would otherwise overflow the 58x40mm roll.
     const factor = roundFactor(measured ? Math.min(fit, scale / 100) : Math.min(fit, fit * (scale / 100)));
     const tx = roundMm((IDPRT_LABEL_WIDTH_MM - box.w * factor) / 2 - box.x * factor);
-    // Start Tartes at the top inset rather than reserving half the unused height above them.
-    // The measured area includes every printed line, so lower writings remain inside the roll.
-    const topInset = LOGO_BAND_MM + (isTarte ? margin : (contentHeight - box.h * factor) / 2);
+    // Start text right below the logo band so lower lines (collaborator, traceability, address)
+    // keep a clear bottom safety margin on the 58x40mm roll.
+    const topInset = LOGO_BAND_MM;
     const ty = roundMm(topInset - box.y * factor);
     css += style.replace(/@page\{[^}]*\}/, `@page lbl${index}{size:${pageW}mm ${pageH}mm;margin:0}`)
       + `.lbl-page-${index}{position:relative;width:${pageW}mm;height:${pageH}mm;overflow:hidden;page:lbl${index};break-after:page;page-break-after:always;background:#fff;color:#000}`
       + `.lbl-rot-${index}{position:absolute;top:0;left:0;width:${IDPRT_LABEL_WIDTH_MM}mm;height:${IDPRT_LABEL_HEIGHT_MM}mm;transform-origin:top left;${rot}}`
-      + `.lbl-page-${index} .idprt-brand-logo{position:absolute;left:2mm;top:2mm;width:16mm;height:4.4mm;object-fit:contain;object-position:left top;margin:0;z-index:1}`
+      + `.lbl-page-${index} .idprt-brand-logo{position:absolute;left:4mm;top:1.5mm;width:11mm;height:3mm;object-fit:contain;object-position:left top;margin:0;z-index:1}`
       + `.lbl-page-${index} .lbl-frame-${index}{position:absolute;top:0;left:0;overflow:visible;transform:translate(${tx}mm,${ty}mm) scale(${factor});transform-origin:top left;color:#000}`
       + Object.entries(measured?.lineShifts ?? { nom: measured?.nameShift ?? 0 })
         .map(([id, shift]) => `.lbl-page-${index} [data-label-line="${id}"]{transform:translateX(${roundMm(shift)}mm)}`).join("");
