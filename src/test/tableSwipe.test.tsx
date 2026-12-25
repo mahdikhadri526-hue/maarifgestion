@@ -17,9 +17,35 @@ describe("Navigation tactile entre tables", () => {
     gesture(screen.getByText("Zone tactile")); expect(change).toHaveBeenLastCalledWith("third");
     gesture(screen.getByText("Zone tactile"), 160); expect(change).toHaveBeenLastCalledWith("first");
   });
+  it("accepte un geste naturel légèrement diagonal et plus court", () => {
+    const change = vi.fn(); render(<Harness change={change} />);
+    gesture(screen.getByText("Zone tactile"), -110, 40);
+    expect(change).toHaveBeenLastCalledWith("third");
+    gesture(screen.getByText("Zone tactile"), 60, 15);
+    expect(change).toHaveBeenLastCalledWith("first");
+  });
+  it("accepte un glissement posé de plus de 600 ms", () => {
+    const clock = vi.spyOn(Date, "now");
+    const change = vi.fn(); render(<Harness change={change} />);
+    clock.mockReturnValueOnce(1000).mockReturnValueOnce(1900);
+    gesture(screen.getByText("Zone tactile"));
+    expect(change).toHaveBeenCalledWith("third");
+    clock.mockRestore();
+  });
+  it("réserve le geste horizontal sans bloquer le défilement vertical", () => {
+    const change = vi.fn(); render(<Harness change={change} />);
+    const target = screen.getByText("Zone tactile");
+    fireEvent.touchStart(target, { touches: [{ identifier: 0, clientX: 250, clientY: 200 }] });
+    expect(fireEvent.touchMove(target, { touches: [{ identifier: 0, clientX: 210, clientY: 205 }] })).toBe(false);
+    fireEvent.touchCancel(target);
+    fireEvent.touchStart(target, { touches: [{ identifier: 0, clientX: 250, clientY: 200 }] });
+    expect(fireEvent.touchMove(target, { touches: [{ identifier: 0, clientX: 245, clientY: 250 }] })).toBe(true);
+    fireEvent.touchEnd(target, { touches: [], changedTouches: [{ identifier: 0, clientX: 150, clientY: 250 }] });
+    expect(change).not.toHaveBeenCalled();
+  });
   it("ignore défilement vertical, petits gestes et plusieurs doigts", () => {
     const change = vi.fn(); render(<Harness change={change} />);
-    gesture(screen.getByText("Zone tactile"), -160, 100);
+    gesture(screen.getByText("Zone tactile"), -40, 100);
     gesture(screen.getByText("Zone tactile"), -40);
     gesture(screen.getByText("Zone tactile"), -160, 0, 2);
     expect(change).not.toHaveBeenCalled();
