@@ -62,3 +62,8 @@ export async function saveCustomerOrder(pdvId: string, input: CustomerOrderInput
   if (error) throw error;
   return data;
 }
+export async function markCustomerOrderHandedOver(pdvId: string, id: string) {
+  const { data, error } = await supabase.from("customer_orders").update({ delivered: true }).eq("pdv_id", pdvId).eq("id", id).select("id").single();
+  if (error) throw error;
+  return data;
+}

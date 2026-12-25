@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { customerOrderDay, canManageCustomerOrders, countDueCustomerOrders, loadCustomerOrders, saveCustomerOrder, validateCustomerOrder, type CustomerOrderInput, type CustomerOrder } from "@/lib/customerOrders";
+import { customerOrderDay, canManageCustomerOrders, countDueCustomerOrders, loadCustomerOrders, saveCustomerOrder, markCustomerOrderHandedOver, validateCustomerOrder, type CustomerOrderInput, type CustomerOrder } from "@/lib/customerOrders";
 import { formatDateFR } from "@/lib/utils";
 
 function useOrderDay() {
@@ -41,6 +41,7 @@ export function CustomerOrders() {
   const [editingId, setEditingId] = useState<string>();
   const query = useQuery({ queryKey: ["customer-orders", user?.id, pdvId, page, status], enabled: !!pdvId && !!user, queryFn: () => loadCustomerOrders(pdvId!, page, "", status) });
   const mutation = useMutation({ mutationFn: () => saveCustomerOrder(pdvId!, form!, editingId), onSuccess: async () => { setForm(null); setEditingId(undefined); await Promise.all([client.invalidateQueries({ queryKey: ["customer-orders"] }), client.invalidateQueries({ queryKey: ["customer-orders-due"] })]); toast.success("Commande enregistrée"); }, onError: (error: Error) => toast.error(error.message) });
+  const handover = useMutation({ mutationFn: (order: CustomerOrder) => markCustomerOrderHandedOver(pdvId!, order.id), onSuccess: async (_, order) => { if (editingId === order.id) { setForm(null); setEditingId(undefined); } await Promise.all([client.invalidateQueries({ queryKey: ["customer-orders"] }), client.invalidateQueries({ queryKey: ["customer-orders-due"] })]); toast.success(order.fulfillment_method === "delivery" ? "Commande livrée" : "Commande récupérée"); }, onError: (error: Error) => toast.error(error.message) });
   const edit = (order: CustomerOrder) => { setEditingId(order.id); setForm({ ...order, items: order.items.map((item) => ({ ...item })) }); };
   const patch = (values: Partial<CustomerOrderInput>) => setForm((current) => current && ({ ...current, ...values }));
   if (!pdvId) return <p>Sélectionnez un PDV pour consulter les commandes.</p>;
@@ -79,6 +80,7 @@ export function CustomerOrders() {
         <ul className="divide-y rounded-lg border px-3">{order.items.map((item, i) => <li key={i} className="flex justify-between gap-2 py-2 text-sm"><span>{item.product_name}</span><strong>× {item.quantity}</strong></li>)}</ul>
         <div className="flex flex-wrap gap-2 text-xs"><span className={`rounded-full px-2 py-1 ${order.delivered ? "bg-success/10 text-success" : "bg-muted text-foreground"}`}>{order.fulfillment_method === "pickup" ? (order.delivered ? "Récupéré" : "Non récupéré") : (order.delivered ? "Livré" : "Non livré")}</span><span className={`rounded-full px-2 py-1 ${order.paid ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}`}>{order.paid ? "Payé" : "Pas encore payé"}</span></div>
         <p className="text-sm text-muted-foreground">Commande prise par : <span className="font-medium text-foreground">{order.taken_by}</span></p>
+        {canEdit && status === "current" && !order.delivered && <Button disabled={handover.isPending || mutation.isPending} onClick={() => handover.mutate(order)}>{handover.isPending && handover.variables?.id === order.id ? "Enregistrement…" : order.fulfillment_method === "delivery" ? "Marquer comme livrée" : "Marquer comme récupérée"}</Button>}
       </article>)}</div>
       <div className="flex items-center justify-between gap-2"><Button variant="outline" disabled={page === 0} onClick={() => changeParams({ customer_order_page: String(page - 1) })}>Précédent</Button><span className="text-sm">Page {page + 1}</span><Button variant="outline" disabled={(page + 1) * 20 >= query.data.total} onClick={() => changeParams({ customer_order_page: String(page + 1) })}>Suivant</Button></div>
     </>}

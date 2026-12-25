@@ -1,9 +1,25 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: vi.fn() } }));
 import { supabase } from "@/integrations/supabase/client";
-import { canManageCustomerOrders, customerOrderDay, isCustomerOrderDue, loadCustomerOrders, validateCustomerOrder, type CustomerOrderInput } from "@/lib/customerOrders";
+import { canManageCustomerOrders, customerOrderDay, isCustomerOrderDue, loadCustomerOrders, markCustomerOrderHandedOver, validateCustomerOrder, type CustomerOrderInput } from "@/lib/customerOrders";
 const valid = (): CustomerOrderInput => ({ fulfillment_method: "pickup", order_kind: "traiteur", pickup_date: "2026-12-25", customer_name: "Client essai", phone: "0600000000", taken_by: "Samir", paid: false, delivered: false, items: [{ product_name: "Cake", quantity: 3 }, { product_name: "Tarte", quantity: 2 }] });
 describe("Commandes clients et traiteurs", () => {
+  it("marque uniquement la remise de la commande ciblée sans changer le paiement ni les produits", async () => {
+    const query = { update: vi.fn(), eq: vi.fn(), select: vi.fn(), single: vi.fn().mockResolvedValue({ data: { id: "order-test" }, error: null }) };
+    query.update.mockReturnValue(query); query.eq.mockReturnValue(query); query.select.mockReturnValue(query);
+    vi.mocked(supabase.from).mockReturnValue(query as never);
+    await markCustomerOrderHandedOver("pdv-test", "order-test");
+    expect(query.update).toHaveBeenCalledWith({ delivered: true });
+    expect(query.eq.mock.calls).toEqual([["pdv_id", "pdv-test"], ["id", "order-test"]]);
+    expect(query.single).toHaveBeenCalledOnce();
+  });
+  it("signale un refus de remise au lieu d’annoncer un succès", async () => {
+    const error = new Error("Accès refusé");
+    const query = { update: vi.fn(), eq: vi.fn(), select: vi.fn(), single: vi.fn().mockResolvedValue({ data: null, error }) };
+    query.update.mockReturnValue(query); query.eq.mockReturnValue(query); query.select.mockReturnValue(query);
+    vi.mocked(supabase.from).mockReturnValue(query as never);
+    await expect(markCustomerOrderHandedOver("pdv-test", "order-test")).rejects.toThrow("Accès refusé");
+  });
   it.each([["current", false], ["history", true]] as const)("sélectionne les commandes %s selon leur remise, sans filtrer le paiement", async (status, delivered) => {
     const query = { select: vi.fn(), eq: vi.fn(), order: vi.fn(), range: vi.fn().mockResolvedValue({ data: [], count: 0, error: null }) };
     query.select.mockReturnValue(query); query.eq.mockReturnValue(query); query.order.mockReturnValue(query);
