@@ -54,15 +54,12 @@ it("revient aux tables seules après une nouvelle analyse", async () => {
   await vi.waitFor(() => expect(screen.queryByRole("region", { name: "Anomalies — Nettoyage" })).not.toBeInTheDocument());
   expect(screen.getByRole("region", { name: "Anomalies par table" })).toBeVisible();
 });
-it("conserve recherche et gravité dans la table sélectionnée et permet une table sans anomalie", async () => {
+it("conserve la recherche dans la table sélectionnée et permet une table sans anomalie", async () => {
   await open();
   fireEvent.click(screen.getByRole("button", { name: "Nettoyage" }));
   fireEvent.change(screen.getByPlaceholderText("Rechercher…"), { target: { value: "Vitrine" } });
   expect(screen.getByText("Aucune anomalie pour cette sélection.")).toBeVisible();
   fireEvent.change(screen.getByPlaceholderText("Rechercher…"), { target: { value: "" } });
-  fireEvent.click(screen.getByRole("button", { name: /Urgentes/ }));
-  expect(screen.getByText("Aucune anomalie pour cette sélection.")).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: /Total/ }));
   expect(within(screen.getByRole("region", { name: "Anomalies — Nettoyage" })).getByText("Zone laboratoire")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Agenda PEP" }));
   expect(screen.getByText("Aucune anomalie pour cette sélection.")).toBeVisible();

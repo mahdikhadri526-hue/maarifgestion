@@ -50,7 +50,6 @@ export function AnomalyCenter({ onBack }: { onBack: () => void }) {
   const [score, setScore] = useState<PdvScore | null>(null);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
-  const [sevFilter, setSevFilter] = useState<"all" | "urgent" | "attention">("all");
   const [rules, setRules] = useState<ScoreRule[]>(() => loadScoreRules());
   const [draftRules, setDraftRules] = useState<ScoreRule[]>(rules);
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -133,12 +132,6 @@ export function AnomalyCenter({ onBack }: { onBack: () => void }) {
   }, [rows, tableFilter]);
   const selectedTableLabel = ANOMALY_TABLES.find((table) => table.id === tableFilter)?.label ?? "Toutes les tables";
 
-  const counts = useMemo(() => {
-    const urgent = tableRows.filter((r) => r.severity === "urgent").length;
-    const attention = tableRows.filter((r) => r.severity === "attention").length;
-    return { urgent, attention, total: urgent + attention };
-  }, [tableRows]);
-
   const activeRule = ruleFilter ? rules.find((r) => r.id === ruleFilter) ?? null : null;
 
   const filtered = useMemo(() => {
@@ -146,7 +139,6 @@ export function AnomalyCenter({ onBack }: { onBack: () => void }) {
     const base = activeRule ? rowsForRule(tableRows, activeRule) : tableRows;
     const q = search.trim().toLowerCase();
     return base.filter((r) => {
-      if (sevFilter !== "all" && r.severity !== sevFilter) return false;
       if (!q) return true;
       return (
         r.label.toLowerCase().includes(q) ||
@@ -154,7 +146,7 @@ export function AnomalyCenter({ onBack }: { onBack: () => void }) {
         (r.details ?? "").toLowerCase().includes(q)
       );
     });
-  }, [rows, tableRows, search, sevFilter, activeRule]);
+  }, [rows, tableRows, search, activeRule]);
 
 
   if (!isAdmin && !isRegionalAdmin) {
@@ -397,32 +389,6 @@ export function AnomalyCenter({ onBack }: { onBack: () => void }) {
             ))}
           </div>
         </section>
-      )}
-
-      {rows && tableFilter !== null && (
-        <div className="grid grid-cols-3 gap-3" aria-label={`Gravité — ${selectedTableLabel}`}>
-          <button
-            onClick={() => setSevFilter(sevFilter === "urgent" ? "all" : "urgent")}
-            className={`rounded-xl border p-3 text-left transition ${sevFilter === "urgent" ? "ring-2 ring-primary" : ""}`}
-          >
-            <div className="text-xs text-muted-foreground">🔴 Urgentes</div>
-            <div className="text-2xl font-bold text-destructive">{counts.urgent}</div>
-          </button>
-          <button
-            onClick={() => setSevFilter(sevFilter === "attention" ? "all" : "attention")}
-            className={`rounded-xl border p-3 text-left transition ${sevFilter === "attention" ? "ring-2 ring-primary" : ""}`}
-          >
-            <div className="text-xs text-muted-foreground">🟠 Attention</div>
-            <div className="text-2xl font-bold text-amber-500">{counts.attention}</div>
-          </button>
-          <button
-            onClick={() => setSevFilter("all")}
-            className={`rounded-xl border p-3 text-left transition ${sevFilter === "all" ? "ring-2 ring-primary" : ""}`}
-          >
-            <div className="text-xs text-muted-foreground">Total</div>
-            <div className="text-2xl font-bold">{counts.total}</div>
-          </button>
-        </div>
       )}
 
       {rows && tableFilter !== null && (
