@@ -16,6 +16,7 @@ import { labelTraceCode } from "@/lib/labelPrinting";
 import { defaultLabelLayout } from "@/lib/labelLayout";
 import { dlcFromShelfLife } from "@/lib/labelProducts";
 beforeAll(() => {
+  Object.defineProperty(HTMLImageElement.prototype, "decode", { configurable: true, writable: true, value: vi.fn().mockResolvedValue(undefined) });
   HTMLElement.prototype.scrollIntoView = vi.fn();
   HTMLElement.prototype.hasPointerCapture = () => false;
   HTMLElement.prototype.setPointerCapture = vi.fn();
@@ -287,7 +288,7 @@ describe("Formulaire étiquettes", () => {
     const style = document.getElementById("android-label-print-style")?.textContent ?? "";
     expect(style).toContain("@page lbl0{size:40mm 58mm;margin:0}");
     expect(style).toContain("transform:translate(0mm,58mm) rotate(270deg);");
-    expect(style).toContain("scale(0.29)");
+    expect(style).toContain("scale(0.2833)");
     expect(mocks.print).not.toHaveBeenCalled();
     expect(mocks.saveLayout).not.toHaveBeenCalled();
     tabletPrint.mockRestore();

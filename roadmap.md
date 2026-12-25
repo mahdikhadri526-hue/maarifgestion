@@ -238,3 +238,4 @@
 
 - [x] Étiquettes Tarte sur iDPRT : taille propre aux Tartes (67 %) appliquée uniquement à l'iDPRT, les autres catégories et la Datamax inchangées ; vérifié avec les réglages réels du PDV (Tarte 0,67, Mise en place 1,00), 35 tests réussis, non publié.
 - [x] Écritures des Tartes remontées sur iDPRT à 2 mm du haut ; taille conservée, lignes du bas et deux copies vérifiées dans le navigateur avec données d’essai, 36 tests réussis ; Mise en place et Datamax inchangées, impression physique non vérifiée, non publié.
+- [x] Logo OLIVERI fourni ajouté en haut à gauche sur chaque copie iDPRT ; chargement réel et textes sous le logo vérifiés dans le navigateur sur Tartes/Mise en place et 3 copies, 38 tests réussis, refus si logo indisponible ; paramètres enregistrés et Datamax inchangés, impression physique non vérifiée, non publié.

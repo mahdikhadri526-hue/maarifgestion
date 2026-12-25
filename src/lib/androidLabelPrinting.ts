@@ -2,6 +2,7 @@ import { applyLabelLayout, normalizeLabelLayout, type LabelLayout } from "@/lib/
 import { renderLabelTemplate, validateLabel, type LabelFields } from "@/lib/labelPrinting";
 import { isTartesCategory } from "@/lib/labelProducts";
 import { supabase } from "@/lib/db";
+import idprtLogo from "@/assets/oliveri-idprt-logo.png.asset.json";
 
 // Second printer (iDPRT, network) reached through the tablet's own Android print window.
 // Nothing here goes through QZ Tray: the Datamax path and its settings stay untouched.
@@ -67,6 +68,8 @@ function roundFactor(value: number): number {
 /** Printed area of a label inside its own layout, in mm (text and logo only). */
 export type LabelContentBox = { x: number; y: number; w: number; h: number; nameShift?: number; lineShifts?: Record<string, number> };
 const CONTENT_MARGIN_MM = 2;
+// Print-only branding: no product or PDV setting is rewritten.
+const LOGO_BAND_MM = 6;
 
 function renderJob(job: AndroidLabelJob, template: string, tag: string) {
   const layout = normalizeLabelLayout(job.layout);
@@ -113,7 +116,8 @@ export function buildAndroidLabelPrint(
     const measured = contentBoxes?.[index] ?? null;
     const box = measured ?? { x: 0, y: 0, w: layout.width, h: layout.height };
     const margin = measured ? CONTENT_MARGIN_MM : 0;
-    const fit = Math.min((IDPRT_LABEL_WIDTH_MM - 2 * margin) / box.w, (IDPRT_LABEL_HEIGHT_MM - 2 * margin) / box.h);
+    const contentHeight = IDPRT_LABEL_HEIGHT_MM - LOGO_BAND_MM;
+    const fit = Math.min((IDPRT_LABEL_WIDTH_MM - 2 * margin) / box.w, (contentHeight - 2 * margin) / box.h);
     // Tartes print smaller on the iDPRT roll only; every other category keeps the shared iDPRT size,
     // and the Datamax path never reads these values.
     const isTarte = isTartesCategory(job.category);
@@ -124,15 +128,16 @@ export function buildAndroidLabelPrint(
     const tx = roundMm((IDPRT_LABEL_WIDTH_MM - box.w * factor) / 2 - box.x * factor);
     // Start Tartes at the top inset rather than reserving half the unused height above them.
     // The measured area includes every printed line, so lower writings remain inside the roll.
-    const topInset = isTarte ? margin : (IDPRT_LABEL_HEIGHT_MM - box.h * factor) / 2;
+    const topInset = LOGO_BAND_MM + (isTarte ? margin : (contentHeight - box.h * factor) / 2);
     const ty = roundMm(topInset - box.y * factor);
     css += style.replace(/@page\{[^}]*\}/, `@page lbl${index}{size:${pageW}mm ${pageH}mm;margin:0}`)
       + `.lbl-page-${index}{position:relative;width:${pageW}mm;height:${pageH}mm;overflow:hidden;page:lbl${index};break-after:page;page-break-after:always;background:#fff;color:#000}`
       + `.lbl-rot-${index}{position:absolute;top:0;left:0;width:${IDPRT_LABEL_WIDTH_MM}mm;height:${IDPRT_LABEL_HEIGHT_MM}mm;transform-origin:top left;${rot}}`
+      + `.lbl-page-${index} .idprt-brand-logo{position:absolute;left:2mm;top:2mm;width:16mm;height:4.4mm;object-fit:contain;object-position:left top;margin:0;z-index:1}`
       + `.lbl-page-${index} .lbl-frame-${index}{position:absolute;top:0;left:0;overflow:visible;transform:translate(${tx}mm,${ty}mm) scale(${factor});transform-origin:top left;color:#000}`
       + Object.entries(measured?.lineShifts ?? { nom: measured?.nameShift ?? 0 })
         .map(([id, shift]) => `.lbl-page-${index} [data-label-line="${id}"]{transform:translateX(${roundMm(shift)}mm)}`).join("");
-    html += `<div class="lbl-page-${index}"><div class="lbl-rot-${index}">${body}</div></div>`.repeat(job.quantity);
+    html += `<div class="lbl-page-${index}"><div class="lbl-rot-${index}"><img class="idprt-brand-logo" src="${idprtLogo.url}" alt="Logo OLIVERI" loading="eager">${body}</div></div>`.repeat(job.quantity);
     pages += job.quantity;
   });
   return { css, html, pages };
@@ -223,11 +228,11 @@ export function clearAndroidLabelPrint(): void {
 }
 
 /** Opens the tablet's print window with the labels only; the user picks the iDPRT printer there. */
-export function printLabelsWithAndroid(
+export async function printLabelsWithAndroid(
   jobs: AndroidLabelJob[],
   template: string,
   options?: Partial<IdprtPrintSettings>,
-): number {
+): Promise<number> {
   // Validates first, so an incomplete label never reaches the measuring step.
   buildAndroidLabelPrint(jobs, template, options);
   if (typeof window.print !== "function") throw new Error("Cet appareil ne propose pas de fenêtre d’impression.");
@@ -241,6 +246,13 @@ export function printLabelsWithAndroid(
   root.innerHTML = html;
   document.head.appendChild(style);
   document.body.appendChild(root);
+  try {
+    // Decode every copy before opening Android print, never send a blank logo silently.
+    await Promise.all(Array.from(root.querySelectorAll<HTMLImageElement>("img.idprt-brand-logo"), img => img.decode()));
+  } catch {
+    clearAndroidLabelPrint();
+    throw new Error("Impossible de charger le logo OLIVERI. Réessayez avant d’imprimer.");
+  }
   window.print();
   return pages;
 }

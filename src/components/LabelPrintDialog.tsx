@@ -350,7 +350,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
       const effectiveIdprt = normalizeIdprtPrintSettings({ rotation: idprtSettings.rotation, scale: idprtScaleInput === "" ? idprtSettings.scale : idprtScaleInput, tartesScale: idprtSettings.tartesScale });
       setIdprtSettings(effectiveIdprt);
       setIdprtScaleInput(String(effectiveIdprt.scale));
-      const pages = printLabelsWithAndroid(preparedItems.map(({ item, itemLayout }) => ({ fields: item.fields, quantity: item.quantity, layout: itemLayout, category: item.category })), htmlTemplate, effectiveIdprt);
+      const pages = await printLabelsWithAndroid(preparedItems.map(({ item, itemLayout }) => ({ fields: item.fields, quantity: item.quantity, layout: itemLayout, category: item.category })), htmlTemplate, effectiveIdprt);
       toast.success("Fenêtre d’impression ouverte", { description: `${pages} étiquette${pages > 1 ? "s" : ""} — choisissez l’imprimante iDPRT, puis videz les quantités une fois l’impression sortie.` });
     } catch (error) {
       toast.error("Impression iDPRT non ouverte", { description: error instanceof Error ? error.message : String(error) });
