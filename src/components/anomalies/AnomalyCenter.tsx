@@ -22,7 +22,7 @@ import {
 } from "@/lib/anomalies";
 import { formatDateFR } from "@/lib/utils";
 import { toast } from "sonner";
-import { ANOMALY_TABLES, anomalyTableId, anomalyTableLabel, type AnomalyTableId } from "@/lib/anomalyPresentation";
+import { ANOMALY_TABLES, anomalyTableId, type AnomalyTableId } from "@/lib/anomalyPresentation";
 
 type Mode = "jour" | "mois" | "periode";
 
@@ -58,16 +58,7 @@ export function AnomalyCenter({ onBack }: { onBack: () => void }) {
   const [postponed, setPostponed] = useState(0);
 
 
-  if (!isAdmin && !isRegionalAdmin) {
-    return (
-      <div className="bg-card border rounded-xl p-8 text-center">
-        <h2 className="text-lg font-semibold mb-2">Accès refusé</h2>
-        <p className="text-sm text-muted-foreground">
-          Le Centre des anomalies est réservé à l'Admin principal et aux Admin régionaux.
-        </p>
-      </div>
-    );
-  }
+
 
   const pdvName = pdvs.find((p) => p.id === pdvId)?.name ?? "";
   const reset = () => { setRows(null); setScore(null); selectTable("all"); };
@@ -165,6 +156,17 @@ export function AnomalyCenter({ onBack }: { onBack: () => void }) {
     });
   }, [rows, tableRows, search, sevFilter, activeRule]);
 
+
+  if (!isAdmin && !isRegionalAdmin) {
+    return (
+      <div className="bg-card border rounded-xl p-8 text-center">
+        <h2 className="text-lg font-semibold mb-2">Accès refusé</h2>
+        <p className="text-sm text-muted-foreground">
+          Le Centre des anomalies est réservé à l'Admin principal et aux Admin régionaux.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -283,7 +285,9 @@ export function AnomalyCenter({ onBack }: { onBack: () => void }) {
               </Button>
             </div>
           )}
-          <div className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
+          <details>
+            <summary className="cursor-pointer text-sm font-medium text-primary">Voir le détail de la note</summary>
+          <div className="mt-3 grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
             {score.lines.map((l) => (
               <div
                 key={l.id}
@@ -318,6 +322,7 @@ export function AnomalyCenter({ onBack }: { onBack: () => void }) {
               </div>
             ))}
           </div>
+          </details>
         </div>
       )}
 
@@ -421,56 +426,44 @@ export function AnomalyCenter({ onBack }: { onBack: () => void }) {
       )}
 
       {rows && (
-        <div className="bg-card border rounded-xl overflow-hidden">
-          <div className="px-3 py-3 border-b bg-muted/40" aria-live="polite">
+        <div className="space-y-4" aria-live="polite">
+          <div>
             <h3 className="font-semibold">{selectedTableLabel}</h3>
-            <p className="text-xs text-muted-foreground mt-1">{pdvName} — {filtered.length} anomalie{filtered.length > 1 ? "s" : ""} affichée{filtered.length > 1 ? "s" : ""}</p>
+            <p className="text-sm text-muted-foreground mt-1">{pdvName} — {filtered.length} anomalie{filtered.length > 1 ? "s" : ""} affichée{filtered.length > 1 ? "s" : ""}</p>
           </div>
-          <div className="overflow-x-auto">
-            <table aria-label={`Anomalies — ${selectedTableLabel}`} className="w-full text-sm min-w-[820px]">
-              <thead className="bg-muted/60">
-                <tr>
-                  <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">Gravité</th>
-                  <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">Date</th>
-                  <th className="text-left px-3 py-2 font-semibold whitespace-nowrap">Heure</th>
-                  {tableFilter === "all" && <th className="text-left px-3 py-2 font-semibold">Table</th>}
-                  <th className="text-left px-3 py-2 font-semibold">Anomalie</th>
-                  <th className="text-left px-3 py-2 font-semibold">Produit / Élément</th>
-                  <th className="text-left px-3 py-2 font-semibold">Détails</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.length === 0 && (
-                  <tr>
-                    <td colSpan={tableFilter === "all" ? 7 : 6} className="px-3 py-8 text-center text-muted-foreground">
-                      Aucune anomalie pour cette sélection.
-                    </td>
-                  </tr>
-                )}
-                {filtered.map((a) => (
-                  <tr key={a.id} className="border-t align-top">
-                    <td className="px-3 py-2 whitespace-nowrap">
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
-                          a.severity === "urgent"
-                            ? "bg-destructive/10 text-destructive"
-                            : "bg-amber-500/10 text-amber-600"
-                        }`}
-                      >
-                        {a.severity === "urgent" ? "🔴 Urgente" : "🟠 Attention"}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2 whitespace-nowrap">{formatDateFR(a.date)}</td>
-                    <td className="px-3 py-2 whitespace-nowrap">{a.time}</td>
-                    {tableFilter === "all" && <td className="px-3 py-2 font-medium">{anomalyTableLabel(a)}</td>}
-                    <td className="px-3 py-2">{a.label}</td>
-                    <td className="px-3 py-2 font-medium">{a.product ?? "—"}</td>
-                    <td className="px-3 py-2 text-muted-foreground">{a.details ?? "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {filtered.length === 0 ? (
+            <div className="bg-card border rounded-xl p-6 text-center text-muted-foreground">
+              Aucune anomalie pour cette sélection.
+            </div>
+          ) : ANOMALY_TABLES.map((table) => {
+            const anomalies = filtered.filter((row) => anomalyTableId(row) === table.id);
+            if (!anomalies.length) return null;
+            return (
+              <section key={table.id} aria-label={`Anomalies — ${table.label}`} className="bg-card border rounded-xl overflow-hidden">
+                <div className="flex items-center justify-between gap-3 border-b bg-muted/40 px-4 py-3">
+                  <h4 className="font-semibold">{table.label}</h4>
+                  <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
+                    {anomalies.length} anomalie{anomalies.length > 1 ? "s" : ""}
+                  </span>
+                </div>
+                <ul className="divide-y">
+                  {anomalies.map((a) => (
+                    <li key={a.id} className="p-4 space-y-2">
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className={`rounded-full px-2 py-1 font-medium ${a.severity === "urgent" ? "bg-destructive/10 text-destructive" : "bg-amber-500/10 text-amber-600"}`}>
+                          {a.severity === "urgent" ? "Urgente" : "Attention"}
+                        </span>
+                        <span className="text-muted-foreground">{formatDateFR(a.date)}{a.time && a.time !== "—" ? ` · ${a.time}` : ""}</span>
+                      </div>
+                      <p className="font-medium leading-relaxed">{a.label}</p>
+                      {a.product && <p className="text-sm font-semibold text-primary break-words">{a.product}</p>}
+                      {a.details && <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line break-words">{a.details}</p>}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
         </div>
       )}
     </div>
