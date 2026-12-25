@@ -61,10 +61,6 @@ describe("Passation du coffre", () => {
     }
   });
 });
-it("exige Emporter ou Salle uniquement pour un PDV à deux caisses", () => {
-  const base = { count_type: "arrival" as const, incoming_manager: "Manager B", occurred_at: "2026-12-01T10:00", denominations: emptyCashCounts(), denominations_in_dirhams: true, large_notes_amount: 0, credits: [] };
-  expect(validateCashHandover(base)).toBeNull();
-  expect(validateCashHandover(base, true)).toBe("Choisissez Emporter ou Salle.");
-  expect(validateCashHandover({ ...base, cash_register: "emporter" }, true)).toBeNull();
-  expect(validateCashHandover({ ...base, cash_register: "salle" }, true)).toBeNull();
+it("accepte le coffre unique sans choix de caisse", () => {
+  expect(validateCashHandover(input())).toBeNull();
 });

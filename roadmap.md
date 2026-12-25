@@ -201,3 +201,5 @@
 - [x] Passations : filtre par jour dans les deux historiques et effacement du filtre ; requêtes filtrées avant pagination, tests ciblés réussis et affichage téléphone vérifié avec compte/données d’essai ; aucune passation réelle modifiée, non publié.
 
 - [x] Coffre : option admin par PDV « deux caisses » (Emporter / Salle), Entrée et Sortie par caisse ; 33 tests réussis, affichage téléphone vérifié avec données simulées ; enregistrement réel à deux caisses non vérifié, non publié.
+
+- [x] Coffre : option Salle/Emporter retirée, coffre unique Entrée/Sortie ; anciens comptages conservés, 26 tests réussis et écran téléphone vérifié avec compte/données d’essai, aucun comptage réel créé, non publié.

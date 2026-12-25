@@ -715,6 +715,13 @@
       "when": 1798158605687,
       "tag": "0101_cash_handovers_operator_insert",
       "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1798158688232,
+      "tag": "0102_retire_cash_register_choice",
+      "breakpoints": true
     }
   ]
 }
