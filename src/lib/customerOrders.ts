@@ -4,6 +4,7 @@ import type { Json } from "@/integrations/supabase/types";
 
 export type CustomerOrderItem = { product_name: string; quantity: number; position?: number };
 export type CustomerOrderInput = {
+  fulfillment_method?: "delivery" | "pickup" | "" | null;
   order_kind: "client" | "traiteur"; pickup_date: string; customer_name: string;
   phone: string; taken_by: string; delivered: boolean; paid: boolean; items: CustomerOrderItem[];
 };
@@ -20,6 +21,7 @@ export function isCustomerOrderDue(order: Pick<CustomerOrderInput, "pickup_date"
   return order.pickup_date === day && !order.delivered;
 }
 export function validateCustomerOrder(input: CustomerOrderInput): string | null {
+  if (!["delivery", "pickup"].includes(input.fulfillment_method ?? "")) return "Choisissez Livraison ou Récupération sur place.";
   if (!["client", "traiteur"].includes(input.order_kind)) return "Choisissez Client ou Traiteur.";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.pickup_date) || Number.isNaN(Date.parse(input.pickup_date)) || new Date(input.pickup_date).toISOString().slice(0, 10) !== input.pickup_date) return "Renseignez la date de récupération.";
   if (!input.customer_name.trim() || input.customer_name.trim().length > 120) return "Renseignez le nom du client (120 caractères maximum).";

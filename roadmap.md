@@ -217,3 +217,5 @@
 - [x] Noms libres et choix ajoutables/retirables/restaurables par admin pour coffre et caisse ; 31 tests réussis, renommage et sauvegarde des deux parcours vérifiés sur téléphone avec compte d’essai, nom historique conservé, données d’essai retirées, non publié.
 
 - [x] Commandes clients/traiteurs : saisie et modification par PDV, produits/quantités, livraison/paiement et alerte du jour de récupération sur le tableau de bord ; 22 tests réussis, sauvegarde et relecture réelles, alerte puis retrait après livraison, téléphone et refus réel de modification lecteur vérifiés avec compte d’essai ; données et accès temporaires retirés, non publié.
+
+- [x] Commandes : choix Livraison/Récupération sur place enregistré, statuts Livré/Récupéré adaptés sans changer paiement/alerte ; 25 tests réussis, sauvegarde des deux modes et relecture après actualisation vérifiées avec compte temporaire, téléphone contrôlé, non publié.

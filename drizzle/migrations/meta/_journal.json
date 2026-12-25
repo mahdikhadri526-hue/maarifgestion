@@ -771,6 +771,13 @@
       "when": 1798162697107,
       "tag": "0109_customer_catering_orders",
       "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1798163566372,
+      "tag": "0110_customer_order_fulfillment_method",
+      "breakpoints": true
     }
   ]
 }

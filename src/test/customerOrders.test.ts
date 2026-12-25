@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 import { canManageCustomerOrders, customerOrderDay, isCustomerOrderDue, validateCustomerOrder, type CustomerOrderInput } from "@/lib/customerOrders";
-const valid = (): CustomerOrderInput => ({ order_kind: "traiteur", pickup_date: "2026-12-25", customer_name: "Client essai", phone: "0600000000", taken_by: "Samir", paid: false, delivered: false, items: [{ product_name: "Cake", quantity: 3 }, { product_name: "Tarte", quantity: 2 }] });
+const valid = (): CustomerOrderInput => ({ fulfillment_method: "pickup", order_kind: "traiteur", pickup_date: "2026-12-25", customer_name: "Client essai", phone: "0600000000", taken_by: "Samir", paid: false, delivered: false, items: [{ product_name: "Cake", quantity: 3 }, { product_name: "Tarte", quantity: 2 }] });
 describe("Commandes clients et traiteurs", () => {
+  it.each(["delivery", "pickup"] as const)("enregistre le mode %s sans modifier les statuts", (fulfillment_method) => { const order = { ...valid(), fulfillment_method }; expect(validateCustomerOrder(order)).toBeNull(); expect(order.delivered).toBe(false); expect(order.paid).toBe(false); expect(isCustomerOrderDue(order, "2026-12-25")).toBe(true); });
+  it("exige le choix du mode", () => expect(validateCustomerOrder({ ...valid(), fulfillment_method: "" })).not.toBeNull());
   it("accepte une commande complète avec plusieurs produits", () => expect(validateCustomerOrder(valid())).toBeNull());
   it.each(["customer_name", "phone", "taken_by"] as const)("exige %s", (key) => expect(validateCustomerOrder({ ...valid(), [key]: " " })).not.toBeNull());
   it("exige la date de récupération", () => expect(validateCustomerOrder({ ...valid(), pickup_date: "" })).not.toBeNull());

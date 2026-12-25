@@ -534,6 +534,7 @@ export type Database = {
           created_by: string
           customer_name: string
           delivered: boolean
+          fulfillment_method: string | null
           id: string
           order_kind: string
           paid: boolean
@@ -549,6 +550,7 @@ export type Database = {
           created_by?: string
           customer_name: string
           delivered?: boolean
+          fulfillment_method?: string | null
           id?: string
           order_kind?: string
           paid?: boolean
@@ -563,6 +565,7 @@ export type Database = {
           created_by?: string
           customer_name?: string
           delivered?: boolean
+          fulfillment_method?: string | null
           id?: string
           order_kind?: string
           paid?: boolean
