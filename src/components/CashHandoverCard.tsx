@@ -7,7 +7,7 @@ import { useManagers } from "@/lib/roster";
 import { localHandoverDateTime } from "@/lib/pdvHandovers";
 import { CASH_DENOMINATIONS, cashAmount, cashCountLabel, cashHandoverTotals, emptyCashCounts, loadCashHandovers, saveCashHandover, validateCashHandover, cashRegisterLabel, type CashCountType, type CashHandoverInput } from "@/lib/cashHandovers";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TillCashierSettings } from "@/components/TillCashierSettings";
@@ -64,7 +64,6 @@ export function CashHandoverCard({ mode = "cash" }: { mode?: "cash" | "till" } =
           <Button variant="outline" aria-pressed={countType === "arrival"} className={`h-14 min-w-0 border-2 px-4 text-base font-semibold transition-none disabled:opacity-60 ${countType === "arrival" ? "border-primary bg-primary text-primary-foreground shadow-md ring-2 ring-primary/25 ring-offset-2 hover:bg-primary/90 hover:text-primary-foreground" : "border-primary/50 bg-background text-primary shadow-sm hover:bg-primary/10 hover:text-primary"}`} disabled={!pdvId || save.isPending} onClick={() => { setCountType("arrival"); setError(null); setOpen(true); }}><ArrowDownToLine aria-hidden="true" />Entrée{countType === "arrival" && <Check aria-hidden="true" />}</Button>
           <Button variant="outline" aria-pressed={countType === "departure"} className={`h-14 min-w-0 border-2 px-4 text-base font-semibold transition-none disabled:opacity-60 ${countType === "departure" ? "border-success bg-success text-success-foreground shadow-md ring-2 ring-success/25 ring-offset-2 hover:bg-success/90 hover:text-success-foreground" : "border-success/50 bg-background text-foreground shadow-sm hover:bg-success/10 hover:text-foreground"}`} disabled={!pdvId || save.isPending} onClick={() => { setCountType("departure"); setError(null); setOpen(true); }}><ArrowUpFromLine aria-hidden="true" />Sortie{countType === "departure" && <Check aria-hidden="true" />}</Button>
         </div>}</div>}</div>
-      <CardDescription>Choisissez {choiceLabel} et {isTill ? "sélectionnez un caissier ajouté par l’admin" : "renseignez le nom du manager"}. Plusieurs passations sont possibles le même jour.</CardDescription>
     </CardHeader>
     <CardContent className="space-y-4 p-4 sm:p-5">
       {isTill && <TillCashierSettings />}

@@ -21,7 +21,7 @@ import {
 } from "@/lib/pdvHandovers";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -232,7 +232,6 @@ export function PdvHandoverCard() {
       <CardHeader className="flex flex-col gap-3 space-y-0 bg-primary/5 p-4 sm:p-5">
         <div>
           <CardTitle className="flex items-center gap-2 text-lg"><ArrowLeftRight className="h-5 w-5 text-primary" />Passation du PDV{unreadCount > 0 && <Badge variant="destructive" aria-label={`${unreadCount} passation(s) non lue(s)`}>{unreadCount} non lue{unreadCount > 1 ? "s" : ""}</Badge>}</CardTitle>
-          <CardDescription className="mt-1">Consignes entre managers{pdv?.name ? ` — ${pdv.name}` : ""}. Les audios sont supprimés après 15 jours.</CardDescription>
         </div>
         {canCreate && <div className="grid w-full grid-cols-2 gap-3" role="group" aria-label="Type de passation">
           <Button type="button" variant="outline" aria-pressed={showForm && kind === "written"} disabled={!pdvId || saving} className={`h-14 min-w-0 border-2 text-base font-semibold transition-none ${showForm && kind === "written" ? "border-primary bg-primary text-primary-foreground shadow-md ring-2 ring-primary/25 ring-offset-2 hover:bg-primary/90 hover:text-primary-foreground" : "border-primary/50 bg-background text-primary shadow-sm hover:bg-primary/10 hover:text-primary"}`} onClick={() => { if (recording) stopRecording(); setKind("written"); setShowForm(true); }}><FileText aria-hidden="true" />Écrire{showForm && kind === "written" && <Check aria-hidden="true" />}</Button>
