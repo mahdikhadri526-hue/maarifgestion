@@ -2,7 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 export const CASH_DENOMINATIONS = [1, 2, 5, 10, 20, 50] as const;
 export type CashCounts = Record<string, number>;
-export type CashCredit = { designation: string; amount: number };
+export type CashCredit = { designation: string; amount: number; recipient?: string };
 export type CashCountType = "arrival" | "departure";
 export const cashCountLabel = (type?: CashCountType | null) => type === "arrival" ? "Entrée" : type === "departure" ? "Sortie" : "Ancienne passation";
 export const nextCashCountType = (saved: readonly CashCountType[]): CashCountType | null =>
@@ -29,6 +29,7 @@ export function validateCashHandover(input: CashHandoverInput): string | null {
   }
   if (!validAmount(input.large_notes_amount)) return "Montant des grands billets invalide (deux décimales maximum).";
   if (input.credits.some((c) => !c.designation.trim())) return "Chaque crédit doit avoir une désignation.";
+  if (input.credits.some((c) => !c.recipient?.trim())) return "Chaque crédit doit indiquer la personne qui l’a pris.";
   if (input.credits.some((c) => !validAmount(c.amount) || c.amount <= 0)) return "Chaque crédit doit avoir un montant positif (deux décimales maximum).";
   return null;
 }
@@ -59,7 +60,7 @@ export async function saveCashHandover(pdvId: string, userId: string, input: Cas
     pdv_id: pdvId, created_by: userId, ...input,
     outgoing_manager: "", incoming_manager: input.incoming_manager.trim(), denominations_in_dirhams: true,
     occurred_at: new Date(input.occurred_at).toISOString(),
-    credits: input.credits.map((c) => ({ ...c, designation: c.designation.trim() })),
+    credits: input.credits.map((c) => ({ ...c, designation: c.designation.trim(), recipient: c.recipient!.trim() })),
   }).select("*").single();
   if (error?.code === "23505") throw new Error("Ce comptage du coffre est déjà enregistré pour ce jour.");
   if (error) throw error;

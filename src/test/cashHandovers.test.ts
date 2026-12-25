@@ -40,7 +40,7 @@ describe("Passation du coffre", () => {
     expect(validateCashHandover(row)).toBe("Chaque crédit doit avoir une désignation.");
   });
   it("refuse un crédit sans montant positif", () => {
-    const row = input(); row.credits = [{ designation: "Client", amount: 0 }]; expect(validateCashHandover(row)).toContain("montant positif");
+    const row = input(); row.credits = [{ designation: "Client", recipient: "Adil", amount: 0 }]; expect(validateCashHandover(row)).toContain("montant positif");
   });
   it("exige uniquement le manager qui prend le coffre", () => {
     const row = input(); row.incoming_manager = ""; expect(validateCashHandover(row)).toBe("Renseignez le manager qui prend le coffre.");
@@ -52,6 +52,12 @@ describe("Passation du coffre", () => {
     for (const value of [-1, 0.001, NaN]) { const row = input(); row.large_notes_amount = value; expect(validateCashHandover(row)).toContain("grands billets invalide"); }
   });
   it("accepte une passation avec chaque crédit désigné", () => {
-    const row = input(); row.credits = [{ designation: "Fournisseur", amount: 45.5 }]; expect(validateCashHandover(row)).toBeNull();
+    const row = input(); row.credits = [{ designation: "Fournisseur", recipient: "Adil", amount: 45.5 }]; expect(validateCashHandover(row)).toBeNull();
+  });
+  it("exige la personne qui a pris chaque nouveau crédit", () => {
+    for (const recipient of [undefined, "", "   "]) {
+      const row = input(); row.credits = [{ designation: "Achat", recipient, amount: 20 }];
+      expect(validateCashHandover(row)).toBe("Chaque crédit doit indiquer la personne qui l’a pris.");
+    }
   });
 });

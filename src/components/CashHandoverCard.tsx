@@ -25,7 +25,7 @@ export function CashHandoverCard() {
   const [at, setAt] = useState(localHandoverDateTime);
   const [counts, setCounts] = useState<Record<string, string>>({});
   const [large, setLarge] = useState("");
-  const [credits, setCredits] = useState<{ designation: string; amount: string }[]>([]);
+  const [credits, setCredits] = useState<{ designation: string; amount: string; recipient: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const canSave = Boolean(user) && ["admin", "regional_admin", "manager"].includes(role ?? "");
   const query = useQuery({ queryKey: ["cash-handovers", pdvId, page], queryFn: () => loadCashHandovers(pdvId!, page), enabled: !!pdvId });
@@ -34,7 +34,7 @@ export function CashHandoverCard() {
   const alreadySaved = countType !== null && (daily.data ?? []).includes(countType);
   const input: CashHandoverInput = { count_type: countType, incoming_manager: incoming, occurred_at: at,
     denominations_in_dirhams: true, denominations: { ...emptyCashCounts(), ...Object.fromEntries(Object.entries(counts).map(([k,v]) => [k, cashAmount(v)])) },
-    large_notes_amount: cashAmount(large), credits: credits.map((c) => ({ designation: c.designation, amount: cashAmount(c.amount) })) };
+    large_notes_amount: cashAmount(large), credits: credits.map((c) => ({ designation: c.designation, recipient: c.recipient, amount: cashAmount(c.amount) })) };
   const totals = cashHandoverTotals(input);
   const reset = () => { setOpen(false); setCountType(null); setIncoming(""); setAt(localHandoverDateTime()); setCounts({}); setLarge(""); setCredits([]); setError(null); };
   const save = useMutation({ mutationFn: () => saveCashHandover(pdvId!, user!.id, input), onSuccess: async () => {
@@ -70,10 +70,11 @@ export function CashHandoverCard() {
           <h3 className="font-semibold">Pièces et billets</h3><p className="text-sm text-muted-foreground">Indiquez le montant en dirhams pour chaque coupure.</p>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{CASH_DENOMINATIONS.map((n) => <div key={n} className="space-y-2 rounded-lg border border-primary/20 bg-accent/50 p-3"><Label htmlFor={`cash-${n}`}>Montant (DH) — {n <= 10 ? "pièces" : "billets"} de {n} DH</Label><Input id={`cash-${n}`} inputMode="decimal" placeholder="0,00" value={counts[n] ?? ""} onChange={(e) => setCounts({ ...counts, [n]: e.target.value })} /><p className="text-sm font-semibold text-primary">{money(cashAmount(counts[n] ?? ""))}</p></div>)}</div>
           <div className="space-y-1"><Label htmlFor="cash-large">Grands billets — montant total (DH)</Label><Input id="cash-large" inputMode="decimal" placeholder="0" value={large} onChange={(e) => setLarge(e.target.value)} /></div>
-          <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Crédits</h3><Button variant="outline" onClick={() => setCredits([...credits, { designation: "", amount: "" }])}><Plus />Ajouter un crédit</Button></div>
+          <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Crédits</h3><Button variant="outline" onClick={() => setCredits([...credits, { designation: "", amount: "", recipient: "" }])}><Plus />Ajouter un crédit</Button></div>
           {credits.length === 0 && <p className="text-sm text-muted-foreground">Aucun crédit.</p>}
-          {credits.map((credit, i) => <div key={i} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-[1fr_10rem_auto]">
+          {credits.map((credit, i) => <div key={i} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-2">
             <div className="space-y-1"><Label htmlFor={`credit-name-${i}`}>Désignation du crédit {i + 1} *</Label><Input id={`credit-name-${i}`} value={credit.designation} onChange={(e) => setCredits(credits.map((c, index) => index === i ? { ...c, designation: e.target.value } : c))} /></div>
+            <div className="space-y-1"><Label htmlFor={`credit-recipient-${i}`}>Personne qui a pris le crédit {i + 1} *</Label><Input id={`credit-recipient-${i}`} value={credit.recipient} onChange={(e) => setCredits(credits.map((c, index) => index === i ? { ...c, recipient: e.target.value } : c))} /></div>
             <div className="space-y-1"><Label htmlFor={`credit-amount-${i}`}>Montant du crédit {i + 1} (DH) *</Label><Input id={`credit-amount-${i}`} inputMode="decimal" value={credit.amount} onChange={(e) => setCredits(credits.map((c, index) => index === i ? { ...c, amount: e.target.value } : c))} /></div>
             <Button variant="outline" className="self-end" aria-label={`Retirer le crédit ${i + 1}`} onClick={() => setCredits(credits.filter((_, index) => index !== i))}><Trash2 /></Button>
           </div>)}
@@ -88,7 +89,7 @@ export function CashHandoverCard() {
         const total = cashHandoverTotals(row);
         const inDirhams = row.denominations_in_dirhams;
         return <article key={row.id} className={`space-y-2 rounded-lg border border-l-4 p-3 ${row.count_type === "arrival" ? "border-l-primary bg-primary/5" : row.count_type === "departure" ? "border-l-success bg-success/5" : "bg-muted/30"}`}><p className={`inline-block rounded-md px-3 py-1 text-sm font-semibold ${row.count_type === "arrival" ? "bg-primary text-primary-foreground" : row.count_type === "departure" ? "bg-success text-success-foreground" : "bg-muted text-muted-foreground"}`}>{cashCountLabel(row.count_type)}</p><div className="flex flex-wrap justify-between gap-2"><strong>{row.outgoing_manager?.trim() ? `${row.outgoing_manager} → ${row.incoming_manager}` : `Manager : ${row.incoming_manager}`}</strong><time className="text-sm text-muted-foreground">{dateFormat.format(new Date(row.occurred_at))}</time></div>
-          <details><summary className="cursor-pointer text-sm">Voir le comptage et les crédits</summary><div className="mt-2 space-y-1 text-sm">{CASH_DENOMINATIONS.map((n) => <p key={n}>{n <= 10 ? "Pièces" : "Billets"} de {n} DH : {inDirhams ? money(row.denominations[n]) : `${row.denominations[n]} — ${money(n * row.denominations[n])}`}</p>)}<p>Grands billets : {money(row.large_notes_amount)}</p>{row.credits.map((c,i) => <p key={i}>Crédit — {c.designation} : {money(c.amount)}</p>)}{row.credits.length === 0 && <p>Aucun crédit.</p>}</div></details>
+          <details><summary className="cursor-pointer text-sm">Voir le comptage et les crédits</summary><div className="mt-2 space-y-1 text-sm">{CASH_DENOMINATIONS.map((n) => <p key={n}>{n <= 10 ? "Pièces" : "Billets"} de {n} DH : {inDirhams ? money(row.denominations[n]) : `${row.denominations[n]} — ${money(n * row.denominations[n])}`}</p>)}<p>Grands billets : {money(row.large_notes_amount)}</p>{row.credits.map((c,i) => <p key={i}>Crédit — {c.designation} : {money(c.amount)} · Personne : {c.recipient?.trim() || "Non renseignée (ancien crédit)"}</p>)}{row.credits.length === 0 && <p>Aucun crédit.</p>}</div></details>
           <div className="flex flex-wrap gap-4 text-sm font-semibold"><p>Total espèces : {money(total.cash)}</p><p>Total crédits : {money(total.credits)}</p></div><p className="border-t pt-2 font-bold">Total fond de roulement : {money(total.fund)}</p></article>;
       })}
       {(page > 0 || query.data?.length === 20) && <div className="flex justify-end gap-2"><Button variant="outline" disabled={page === 0 || query.isFetching} onClick={() => setPage(page - 1)}>Coffre précédent</Button><Button variant="outline" disabled={query.data?.length !== 20 || query.isFetching} onClick={() => setPage(page + 1)}>Coffre suivant</Button></div>}

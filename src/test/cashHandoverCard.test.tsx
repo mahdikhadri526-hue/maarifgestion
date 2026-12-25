@@ -31,7 +31,11 @@ it("bloque un crédit sans désignation puis enregistre le manager et le comptag
   expect(screen.getByRole("alert")).toHaveTextContent("Chaque crédit doit avoir une désignation."); expect(state.save).not.toHaveBeenCalled();
   fireEvent.change(screen.getByLabelText("Désignation du crédit 1 *"), { target: { value: "Client A" } });
   fireEvent.click(screen.getByRole("button", { name: "Enregistrer le coffre" }));
-  await waitFor(() => expect(state.save).toHaveBeenCalledWith("pdv-a", "user-a", expect.objectContaining({ count_type: "arrival", incoming_manager: "Manager B", denominations_in_dirhams: true, denominations: expect.objectContaining({ 2: 100 }), credits: [{ designation: "Client A", amount: 25.5 }] })));
+  expect(screen.getByRole("alert")).toHaveTextContent("Chaque crédit doit indiquer la personne qui l’a pris.");
+  expect(state.save).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText("Personne qui a pris le crédit 1 *"), { target: { value: "Adil" } });
+  fireEvent.click(screen.getByRole("button", { name: "Enregistrer le coffre" }));
+  await waitFor(() => expect(state.save).toHaveBeenCalledWith("pdv-a", "user-a", expect.objectContaining({ count_type: "arrival", incoming_manager: "Manager B", denominations_in_dirhams: true, denominations: expect.objectContaining({ 2: 100 }), credits: [{ designation: "Client A", amount: 25.5, recipient: "Adil" }] })));
   await waitFor(() => expect(screen.queryByRole("button", { name: "Enregistrer le coffre" })).not.toBeInTheDocument());
 });
 it("permet de choisir la sortie avant l’entrée", async () => {
