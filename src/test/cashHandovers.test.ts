@@ -28,7 +28,12 @@ describe("Passation du coffre", () => {
   });
   it("garde les crédits séparés des espèces avec précision au centime", () => {
     const row = input(); row.credits = [{ designation: "Client A", amount: 0.1 }, { designation: "Client B", amount: 0.2 }];
-    expect(cashHandoverTotals(row)).toEqual({ cash: 0, credits: 0.3 });
+    expect(cashHandoverTotals(row)).toEqual({ cash: 0, credits: 0.3, fund: 0.3 });
+  });
+  it("additionne les espèces et les crédits pour le fond de roulement au centime", () => {
+    const row = input(); row.denominations[2] = 100.1; row.large_notes_amount = 200;
+    row.credits = [{ designation: "Client", amount: 25.2 }];
+    expect(cashHandoverTotals(row)).toEqual({ cash: 300.1, credits: 25.2, fund: 325.3 });
   });
   it("exige la désignation de chaque crédit", () => {
     const row = input(); row.credits = [{ designation: "Valide", amount: 20 }, { designation: "  ", amount: 10 }];

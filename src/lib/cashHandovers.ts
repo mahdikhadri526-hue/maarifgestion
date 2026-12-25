@@ -38,7 +38,7 @@ export function cashHandoverTotals(input: Pick<CashHandoverInput, "denominations
     return sum + (input.denominations_in_dirhams ? Math.round(value * 100) : n * value * 100);
   }, 0) + Math.round(input.large_notes_amount * 100)) / 100;
   const credits = input.credits.reduce((sum, c) => sum + Math.round(c.amount * 100), 0) / 100;
-  return { cash, credits };
+  return { cash, credits, fund: (Math.round(cash * 100) + Math.round(credits * 100)) / 100 };
 }
 export async function loadCashHandovers(pdvId: string, page: number) {
   const { data, error } = await supabase.from("cash_handovers").select("*").eq("pdv_id", pdvId)
