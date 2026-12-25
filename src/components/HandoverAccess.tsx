@@ -1,22 +1,23 @@
 import { useState } from "react";
-import { ArrowLeft, ArrowLeftRight, ArrowRight, Vault } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, ArrowRight, Vault, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PdvHandoverCard } from "@/components/PdvHandoverCard";
 import { CashHandoverCard } from "@/components/CashHandoverCard";
 
 export function HandoverAccess() {
-  const [choice, setChoice] = useState<"pdv" | "cash" | null>(null);
+  const [choice, setChoice] = useState<"pdv" | "cash" | "till" | null>(null);
 
   if (choice) {
     return <div className="space-y-4">
       <Button variant="outline" onClick={() => setChoice(null)}><ArrowLeft className="h-4 w-4" />Retour aux choix</Button>
-      {choice === "pdv" ? <PdvHandoverCard /> : <CashHandoverCard />}
+      {choice === "pdv" ? <PdvHandoverCard /> : <CashHandoverCard key={choice} mode={choice} />}
     </div>;
   }
 
-  return <div className="grid gap-4 sm:grid-cols-2">
+  return <div className="grid gap-4 sm:grid-cols-3">
     {([
       { id: "pdv", title: "Passation du PDV", description: "Consignes écrites et vocales", icon: ArrowLeftRight },
+      { id: "till", title: "Passation caisse", description: "Comptage avec les caissiers du PDV", icon: Wallet },
       { id: "cash", title: "Passation fond de roulement", description: "Comptage du coffre : entrée et sortie", icon: Vault },
     ] as const).map(({ id, title, description, icon: Icon }) => (
       <button key={id} type="button" aria-label={title} onClick={() => setChoice(id)}

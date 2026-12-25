@@ -3161,6 +3161,103 @@ export type Database = {
           },
         ]
       }
+      till_cashiers: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          name: string
+          pdv_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          name: string
+          pdv_id: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          name?: string
+          pdv_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "till_cashiers_pdv_id_fkey"
+            columns: ["pdv_id"]
+            isOneToOne: false
+            referencedRelation: "pdvs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      till_handovers: {
+        Row: {
+          cashier_id: string
+          count_day: string | null
+          count_type: string
+          created_at: string
+          created_by: string
+          credits: NonNullable<Json>
+          denominations: NonNullable<Json>
+          denominations_in_dirhams: boolean
+          id: string
+          incoming_manager: string
+          large_notes_amount: number
+          occurred_at: string
+          pdv_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          cashier_id: string
+          count_day?: never
+          count_type: string
+          created_at?: string
+          created_by: string
+          credits?: NonNullable<Json>
+          denominations: NonNullable<Json>
+          denominations_in_dirhams?: boolean
+          id?: string
+          incoming_manager: string
+          large_notes_amount?: number
+          occurred_at: string
+          pdv_id: string
+        }
+        Update: {
+          cashier_id?: string
+          count_day?: never
+          count_type?: string
+          created_at?: string
+          created_by?: string
+          credits?: NonNullable<Json>
+          denominations?: NonNullable<Json>
+          denominations_in_dirhams?: boolean
+          id?: string
+          incoming_manager?: string
+          large_notes_amount?: number
+          occurred_at?: string
+          pdv_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "till_handovers_cashier_id_fkey"
+            columns: ["cashier_id"]
+            isOneToOne: false
+            referencedRelation: "till_cashiers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "till_handovers_pdv_id_fkey"
+            columns: ["pdv_id"]
+            isOneToOne: false
+            referencedRelation: "pdvs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       transfer_locations: {
         Row: {
           created_at: string

@@ -10,7 +10,7 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({
 vi.mock("@/lib/productCatalog", () => ({ loadProductCatalog: async () => [] }));
 vi.mock("@/hooks/useSharedCatalogRevision", () => ({ useSharedCatalogRevision: () => 0 }));
 vi.mock("@/components/PdvHandoverCard", () => ({ PdvHandoverCard: () => <button>Nouvelle passation</button> }));
-vi.mock("@/components/CashHandoverCard", () => ({ CashHandoverCard: () => <div>Passation fond de roulement</div> }));
+vi.mock("@/components/CashHandoverCard", () => ({ CashHandoverCard: ({ mode }: { mode?: string }) => <div>{mode === "till" ? "Passation caisse ouverte" : "Passation fond de roulement"}</div> }));
 vi.mock("@/components/MovementHistory", () => ({ MovementHistory: () => <div>Historique autorisé</div> }));
 vi.mock("@/components/LotManagement", () => ({ ExpiryAlerts: () => null, StockOutAlerts: () => null, LowStockAlerts: () => null, PendingAutocontrolAlerts: () => null }));
 vi.mock("@/components/pep/PepTodayCard", () => ({ PepTodayCard: () => null }));
@@ -55,11 +55,14 @@ describe("Accès à la passation sans tableau de bord", () => {
     fireEvent.click(screen.getByRole("button", { name: "Tableau de bord" }));
     expect(screen.queryByRole("button", { name: "Nouvelle passation" })).not.toBeInTheDocument();
   });
-  it("propose deux choix et ouvre uniquement la passation sélectionnée", async () => {
+  it("propose trois choix et ouvre uniquement la passation sélectionnée", async () => {
     auth.permissions = [];
     render(<Index />);
     await screen.findByRole("button", { name: "Passation du PDV" });
     expect(screen.queryByRole("button", { name: "Nouvelle passation" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Passation caisse$/ }));
+    expect(screen.getByText("Passation caisse ouverte")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Retour aux choix" }));
     fireEvent.click(screen.getByRole("button", { name: "Passation fond de roulement" }));
     expect(screen.getByText("Passation fond de roulement")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Nouvelle passation" })).not.toBeInTheDocument();

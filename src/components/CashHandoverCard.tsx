@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDownToLine, ArrowUpFromLine, Check, ChevronDown, ChevronUp, Plus, Trash2, Vault } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, Check, ChevronDown, ChevronUp, Plus, Trash2, Vault, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useManagers } from "@/lib/roster";
@@ -10,12 +10,22 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { TillCashierSettings } from "@/components/TillCashierSettings";
+import { useTillCashiers, loadTillHandovers, saveTillHandover, validateTillHandover } from "@/lib/tillHandovers";
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { HandoverManagerInput } from "@/components/HandoverManagerInput";
 const money = (n: number) => `${Number.isFinite(n) ? n.toLocaleString("fr-MA", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"} DH`;
 const dateFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short" });
-export function CashHandoverCard() {
+export function CashHandoverCard({ mode = "cash" }: { mode?: "cash" | "till" } = {}) {
+  const isTill = mode === "till";
+  const scope = isTill ? "till-handovers" : "cash-handovers";
+  const subject = isTill ? "de la caisse" : "du coffre";
+  const object = isTill ? "la caisse" : "le coffre";
+  const Icon = isTill ? Wallet : Vault;
   const { pdvId, user, role } = useAuth();
   const managers = useManagers();
+  const cashiers = useTillCashiers(isTill);
+  const [cashierId, setCashierId] = useState("");
   const client = useQueryClient();
   const [page, setPage] = useState(0);
   const [showHistory, setShowHistory] = useState(false);
@@ -29,32 +39,36 @@ export function CashHandoverCard() {
   const [credits, setCredits] = useState<{ designation: string; amount: string; recipient: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const canSave = Boolean(user) && ["admin", "regional_admin", "manager", "operator"].includes(role ?? "");
-  const query = useQuery({ queryKey: ["cash-handovers", pdvId, "history", historyDay, page], queryFn: () => loadCashHandovers(pdvId!, page, historyDay || undefined), enabled: !!pdvId });
+  const query = useQuery({ queryKey: [scope, pdvId, "history", historyDay, page], queryFn: () => (isTill ? loadTillHandovers : loadCashHandovers)(pdvId!, page, historyDay || undefined), enabled: !!pdvId });
   const input: CashHandoverInput = { count_type: countType, cash_register: null, incoming_manager: incoming, occurred_at: at,
     denominations_in_dirhams: true, denominations: { ...emptyCashCounts(), ...Object.fromEntries(Object.entries(counts).map(([k,v]) => [k, cashAmount(v)])) },
     large_notes_amount: cashAmount(large), credits: credits.map((c) => ({ designation: c.designation, recipient: c.recipient, amount: cashAmount(c.amount) })) };
   const totals = cashHandoverTotals(input);
-  const reset = () => { setOpen(false); setCountType(null); setIncoming(""); setAt(localHandoverDateTime()); setCounts({}); setLarge(""); setCredits([]); setError(null); };
-  const save = useMutation({ mutationFn: () => saveCashHandover(pdvId!, user!.id, input), onSuccess: async () => {
-    reset(); setPage(0); await client.invalidateQueries({ queryKey: ["cash-handovers", pdvId] }); toast.success("Passation du coffre enregistrée.");
-  }, onError: (cause) => setError(cause instanceof Error ? cause.message : "La passation du coffre n’a pas pu être enregistrée. Réessayez.") });
-  const submit = () => { const invalid = validateCashHandover(input); setError(invalid); if (!invalid && !save.isPending && canSave && pdvId && user) save.mutate(); };
+  const reset = () => { setOpen(false); setCountType(null); setIncoming(""); setCashierId(""); setAt(localHandoverDateTime()); setCounts({}); setLarge(""); setCredits([]); setError(null); };
+  const save = useMutation({ mutationFn: () => isTill ? saveTillHandover(pdvId!, user!.id, input, cashierId, cashiers.rows) : saveCashHandover(pdvId!, user!.id, input), onSuccess: async () => {
+    reset(); setPage(0); await client.invalidateQueries({ queryKey: [scope, pdvId] }); toast.success(`Passation ${subject} enregistrée.`);
+  }, onError: (cause) => setError(cause instanceof Error ? cause.message : `La passation ${subject} n’a pas pu être enregistrée. Réessayez.`) });
+  const submit = () => { const invalid = isTill ? validateTillHandover(input, cashierId, cashiers.rows.filter(row => row.pdv_id === pdvId)) : validateCashHandover(input); setError(invalid); if (!invalid && !save.isPending && canSave && pdvId && user) save.mutate(); };
   return <Card className="overflow-hidden border-primary/20">
     <CardHeader className="space-y-3 bg-primary/5 p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3"><CardTitle className="flex items-center gap-2 text-lg"><Vault className="h-5 w-5" />Passation fond de roulement</CardTitle>
+      <div className="flex flex-wrap items-center justify-between gap-3"><CardTitle className="flex items-center gap-2 text-lg"><Icon className="h-5 w-5" />{isTill ? "Passation caisse" : "Passation fond de roulement"}</CardTitle>
         {canSave && <div className="w-full space-y-3 sm:w-auto">
-        <div className="grid w-full grid-cols-2 gap-3" role="group" aria-label="Choix du comptage du coffre">
+        <div className="grid w-full grid-cols-2 gap-3" role="group" aria-label={`Choix du comptage ${subject}`}>
           <Button variant="outline" aria-pressed={countType === "arrival"} className={`h-14 min-w-0 border-2 px-4 text-base font-semibold transition-none disabled:opacity-60 ${countType === "arrival" ? "border-primary bg-primary text-primary-foreground shadow-md ring-2 ring-primary/25 ring-offset-2 hover:bg-primary/90 hover:text-primary-foreground" : "border-primary/50 bg-background text-primary shadow-sm hover:bg-primary/10 hover:text-primary"}`} disabled={!pdvId || save.isPending} onClick={() => { setCountType("arrival"); setError(null); setOpen(true); }}><ArrowDownToLine aria-hidden="true" />Entrée{countType === "arrival" && <Check aria-hidden="true" />}</Button>
           <Button variant="outline" aria-pressed={countType === "departure"} className={`h-14 min-w-0 border-2 px-4 text-base font-semibold transition-none disabled:opacity-60 ${countType === "departure" ? "border-success bg-success text-success-foreground shadow-md ring-2 ring-success/25 ring-offset-2 hover:bg-success/90 hover:text-success-foreground" : "border-success/50 bg-background text-foreground shadow-sm hover:bg-success/10 hover:text-foreground"}`} disabled={!pdvId || save.isPending} onClick={() => { setCountType("departure"); setError(null); setOpen(true); }}><ArrowUpFromLine aria-hidden="true" />Sortie{countType === "departure" && <Check aria-hidden="true" />}</Button>
         </div></div>}</div>
-      <CardDescription>Choisissez Entrée ou Sortie et renseignez le nom du manager. Plusieurs passations sont possibles le même jour.</CardDescription>
+      <CardDescription>Choisissez Entrée ou Sortie et {isTill ? "sélectionnez un caissier ajouté par l’admin" : "renseignez le nom du manager"}. Plusieurs passations sont possibles le même jour.</CardDescription>
     </CardHeader>
     <CardContent className="space-y-4 p-4 sm:p-5">
+      {isTill && <TillCashierSettings />}
       {open && <div className="space-y-4 rounded-lg border bg-background p-4">
         <fieldset disabled={save.isPending} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1"><Label htmlFor="cash-incoming">Manager qui prend le coffre *</Label><HandoverManagerInput id="cash-incoming" value={incoming} onChange={setIncoming} managers={managers} /></div>
-            <div className="space-y-1"><Label htmlFor="cash-at">Date et heure du coffre *</Label><Input id="cash-at" type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} /></div>
+            <div className="space-y-1"><Label htmlFor="cash-incoming">{isTill ? "Caissier *" : "Manager qui prend le coffre *"}</Label>{isTill ? <>
+              <Select value={cashierId} onValueChange={id => { setCashierId(id); setIncoming(cashiers.rows.find(row => row.id === id)?.name ?? ""); }}><SelectTrigger id="cash-incoming" disabled={cashiers.isPending || cashiers.isError}><SelectValue placeholder="Choisir le caissier" /></SelectTrigger><SelectContent>{cashiers.rows.filter(row => row.active).map(row => <SelectItem key={row.id} value={row.id}>{row.name}</SelectItem>)}</SelectContent></Select>
+              {cashiers.isError ? <p role="alert">Impossible de charger les caissiers. <Button variant="outline" onClick={() => void cashiers.refetch()}>Réessayer les caissiers</Button></p> : !cashiers.isPending && !cashiers.rows.some(row => row.active) && <p className="text-sm text-muted-foreground">Aucun caissier actif : l’administrateur doit ajouter les noms pour ce PDV.</p>}
+            </> : <HandoverManagerInput id="cash-incoming" value={incoming} onChange={setIncoming} managers={managers} />}</div>
+            <div className="space-y-1"><Label htmlFor="cash-at">Date et heure {subject} *</Label><Input id="cash-at" type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} /></div>
           </div>
           <p role="status" className={`rounded-lg border-l-4 p-3 font-semibold ${countType === "arrival" ? "border-primary bg-primary/10 text-primary" : "border-success bg-success/10 text-foreground"}`}>{countType ? `Comptage : ${cashCountLabel(countType)}` : "Choisissez Entrée ou Sortie."}</p>
           <h3 className="font-semibold">Pièces et billets</h3><p className="text-sm text-muted-foreground">Indiquez le montant en dirhams pour chaque coupure.</p>
@@ -71,21 +85,21 @@ export function CashHandoverCard() {
           <div className="grid gap-3 sm:grid-cols-2 font-semibold"><p className="rounded-lg bg-primary p-4 text-primary-foreground">Total espèces : {money(totals.cash)}</p><p className="rounded-lg border border-warning/40 bg-warning/15 p-4 text-foreground">Total crédits : {money(totals.credits)}</p></div>
           <p className="rounded-lg border border-success/40 bg-success/10 p-4 text-lg font-bold">Total fond de roulement : {money(totals.fund)}</p>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          <div className="flex flex-wrap justify-end gap-2"><Button disabled={save.isPending || !pdvId || !countType || !incoming.trim()} onClick={submit}>{save.isPending ? "Enregistrement…" : "Enregistrer le coffre"}</Button></div>
+          <div className="flex flex-wrap justify-end gap-2"><Button disabled={save.isPending || !pdvId || !countType || !incoming.trim() || (isTill && !cashiers.rows.some(row => row.id === cashierId && row.active))} onClick={submit}>{save.isPending ? "Enregistrement…" : `Enregistrer ${object}`}</Button></div>
         </fieldset>
       </div>}
-      <Button type="button" variant="outline" className="w-full justify-between" aria-expanded={showHistory} aria-controls="cash-handover-history" onClick={() => setShowHistory((current) => !current)}>{showHistory ? "Masquer l’historique" : "Afficher l’historique"}{showHistory ? <ChevronUp /> : <ChevronDown />}</Button>
-      {showHistory && <div id="cash-handover-history" className="space-y-4">
-      <h3 className="font-semibold">Historique du coffre</h3>
+      <Button type="button" variant="outline" className="w-full justify-between" aria-expanded={showHistory} aria-controls={`${mode}-handover-history`} onClick={() => setShowHistory((current) => !current)}>{showHistory ? "Masquer l’historique" : "Afficher l’historique"}{showHistory ? <ChevronUp /> : <ChevronDown />}</Button>
+      {showHistory && <div id={`${mode}-handover-history`} className="space-y-4">
+      <h3 className="font-semibold">Historique {subject}</h3>
       <div className="flex flex-wrap items-end gap-2"><div className="space-y-1"><Label htmlFor="cash-history-day">Filtrer par jour</Label><Input id="cash-history-day" type="date" value={historyDay} onChange={(e) => { setHistoryDay(e.target.value); setPage(0); }} /></div>{historyDay && <Button variant="outline" onClick={() => { setHistoryDay(""); setPage(0); }}>Effacer le filtre</Button>}</div>
-      {query.isPending ? <p>Chargement du coffre…</p> : query.isError ? <div role="alert"><p>Impossible de charger les passations du coffre.</p><Button variant="outline" onClick={() => void query.refetch()}>Réessayer le coffre</Button></div> : query.data.length === 0 ? <p className="text-sm text-muted-foreground">Aucune passation du coffre sur cette page.</p> : query.data.map((row) => {
+      {query.isPending ? <p>Chargement {subject}…</p> : query.isError ? <div role="alert"><p>Impossible de charger les passations {subject}.</p><Button variant="outline" onClick={() => void query.refetch()}>Réessayer {object}</Button></div> : query.data.length === 0 ? <p className="text-sm text-muted-foreground">Aucune passation {subject} sur cette page.</p> : query.data.map((row) => {
         const total = cashHandoverTotals(row);
         const inDirhams = row.denominations_in_dirhams;
-        return <article key={row.id} className={`space-y-2 rounded-lg border border-l-4 p-3 ${row.count_type === "arrival" ? "border-l-primary bg-primary/5" : row.count_type === "departure" ? "border-l-success bg-success/5" : "bg-muted/30"}`}><p className={`inline-block rounded-md px-3 py-1 text-sm font-semibold ${row.count_type === "arrival" ? "bg-primary text-primary-foreground" : row.count_type === "departure" ? "bg-success text-success-foreground" : "bg-muted text-muted-foreground"}`}>{cashCountLabel(row.count_type)}</p>{row.cash_register && <p className="ml-2 inline-block rounded-md border border-foreground/30 bg-background px-3 py-1 text-sm font-semibold">Caisse : {cashRegisterLabel(row.cash_register)}</p>}<div className="flex flex-wrap justify-between gap-2"><strong>{row.outgoing_manager?.trim() ? `${row.outgoing_manager} → ${row.incoming_manager}` : `Manager : ${row.incoming_manager}`}</strong><time className="text-sm text-muted-foreground">{dateFormat.format(new Date(row.occurred_at))}</time></div>
+        return <article key={row.id} className={`space-y-2 rounded-lg border border-l-4 p-3 ${row.count_type === "arrival" ? "border-l-primary bg-primary/5" : row.count_type === "departure" ? "border-l-success bg-success/5" : "bg-muted/30"}`}><p className={`inline-block rounded-md px-3 py-1 text-sm font-semibold ${row.count_type === "arrival" ? "bg-primary text-primary-foreground" : row.count_type === "departure" ? "bg-success text-success-foreground" : "bg-muted text-muted-foreground"}`}>{cashCountLabel(row.count_type)}</p>{row.cash_register && <p className="ml-2 inline-block rounded-md border border-foreground/30 bg-background px-3 py-1 text-sm font-semibold">Caisse : {cashRegisterLabel(row.cash_register)}</p>}<div className="flex flex-wrap justify-between gap-2"><strong>{row.outgoing_manager?.trim() ? `${row.outgoing_manager} → ${row.incoming_manager}` : `${isTill ? "Caissier" : "Manager"} : ${row.incoming_manager}`}</strong><time className="text-sm text-muted-foreground">{dateFormat.format(new Date(row.occurred_at))}</time></div>
           <details><summary className="cursor-pointer text-sm">Voir le comptage et les crédits</summary><div className="mt-2 space-y-1 text-sm">{CASH_DENOMINATIONS.map((n) => <p key={n}>{n <= 10 ? "Pièces" : "Billets"} de {n} DH : {inDirhams ? money(row.denominations[n]) : `${row.denominations[n]} — ${money(n * row.denominations[n])}`}</p>)}<p>Grands billets : {money(row.large_notes_amount)}</p>{row.credits.map((c,i) => <p key={i}>Crédit — {c.designation} : {money(c.amount)} · Personne : {c.recipient?.trim() || "Non renseignée (ancien crédit)"}</p>)}{row.credits.length === 0 && <p>Aucun crédit.</p>}</div></details>
           <div className="flex flex-wrap gap-4 text-sm font-semibold"><p>Total espèces : {money(total.cash)}</p><p>Total crédits : {money(total.credits)}</p></div><p className="border-t pt-2 font-bold">Total fond de roulement : {money(total.fund)}</p></article>;
       })}
-      {(page > 0 || query.data?.length === 20) && <div className="flex justify-end gap-2"><Button variant="outline" disabled={page === 0 || query.isFetching} onClick={() => setPage(page - 1)}>Coffre précédent</Button><Button variant="outline" disabled={query.data?.length !== 20 || query.isFetching} onClick={() => setPage(page + 1)}>Coffre suivant</Button></div>}
+      {(page > 0 || query.data?.length === 20) && <div className="flex justify-end gap-2"><Button variant="outline" disabled={page === 0 || query.isFetching} onClick={() => setPage(page - 1)}>{isTill ? "Caisse précédente" : "Coffre précédent"}</Button><Button variant="outline" disabled={query.data?.length !== 20 || query.isFetching} onClick={() => setPage(page + 1)}>{isTill ? "Caisse suivante" : "Coffre suivant"}</Button></div>}
       </div>}
     </CardContent>
   </Card>;

@@ -1,0 +1,32 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { afterEach, expect, it, vi } from "vitest";
+HTMLElement.prototype.scrollIntoView = vi.fn();
+const state = vi.hoisted(() => ({ role: "operator", save: vi.fn(async () => ({})), add: vi.fn(async () => undefined) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ pdvId: "p1", user: { id: "u1" }, role: state.role }) }));
+vi.mock("@/lib/roster", () => ({ useManagers: () => [] }));
+vi.mock("@/lib/tillHandovers", async original => ({ ...await original<typeof import("@/lib/tillHandovers")>(),
+ useTillCashiers: () => ({ rows: [{ id: "c1", pdv_id: "p1", name: "Caissier A", active: true }], refresh: vi.fn(), isPending: false, isError: false }),
+ loadTillHandovers: async () => [], saveTillHandover: state.save, addTillCashier: state.add,
+}));
+import { CashHandoverCard } from "@/components/CashHandoverCard";
+const mount = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><CashHandoverCard mode="till" /></QueryClientProvider>);
+afterEach(() => { state.role = "operator"; vi.clearAllMocks(); });
+it("propose uniquement les caissiers enregistrés et bloque sans sélection", async () => {
+ mount(); fireEvent.click(screen.getByRole("button", { name: /^Entrée$/ }));
+ expect(screen.queryByLabelText("Manager qui prend le coffre *")).not.toBeInTheDocument();
+ expect(screen.getByRole("button", { name: "Enregistrer la caisse" })).toBeDisabled();
+ fireEvent.click(screen.getByRole("combobox", { name: "Caissier *" }));
+ fireEvent.click(await screen.findByRole("option", { name: "Caissier A" }));
+ fireEvent.click(screen.getByRole("button", { name: "Enregistrer la caisse" }));
+ await waitFor(() => expect(state.save).toHaveBeenCalledWith("p1", "u1", expect.objectContaining({ count_type: "arrival", incoming_manager: "Caissier A" }), "c1", expect.any(Array)));
+});
+it("réserve la gestion des caissiers à l’admin", () => {
+ mount(); expect(screen.queryByText("Gérer les caissiers de ce PDV")).not.toBeInTheDocument();
+});
+it("permet à l’admin d’ajouter un caissier", async () => {
+ state.role="admin"; mount(); fireEvent.click(screen.getByText("Gérer les caissiers de ce PDV"));
+ fireEvent.change(screen.getByLabelText("Nom du caissier"), { target: { value: "Caissier B" } });
+ fireEvent.click(screen.getByRole("button", { name: "Ajouter le caissier" }));
+ await waitFor(() => expect(state.add).toHaveBeenCalledWith("p1", "Caissier B"));
+});
