@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { cashAccessRequest } from "@/lib/cashAccess";
 import { Button } from "@/components/ui/button";
@@ -7,12 +7,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-export function CashCodeSettings() {
+export function CashCodeSettings({ defaultOpen = false }: { defaultOpen?: boolean }) {
   const { role } = useAuth();
-  const [open, setOpen] = useState(false);
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(defaultOpen);
   const [code, setCode] = useState("");
   const [confirmation, setConfirmation] = useState("");
-  const save = useMutation({ mutationFn: () => cashAccessRequest({ action: "set", code }), onSuccess: () => { setCode(""); setConfirmation(""); } });
+  useEffect(() => { if (defaultOpen) setOpen(true); }, [defaultOpen]);
+  const save = useMutation({
+    mutationFn: () => cashAccessRequest({ action: "set", code }),
+    onSuccess: () => { setCode(""); setConfirmation(""); void queryClient.invalidateQueries({ queryKey: ["cash-access-status"] }); },
+  });
   if (role !== "admin") return null;
   return <div className="space-y-3">
     <Button variant="outline" onClick={() => { setOpen(!open); setCode(""); setConfirmation(""); save.reset(); }}>Changer le code du fond de roulement</Button>
@@ -44,6 +49,7 @@ export function CashAccessGate({ onUnlock }: { onUnlock: (token: string, expires
         {unlock.isError && <p role="alert" className="text-destructive">{unlock.error.message}</p>}
         <Button disabled={!code || !pdvId || unlock.isPending || status.data.configured === false}>{unlock.isPending ? "Vérification…" : "Ouvrir la passation"}</Button>
       </form>
+      <CashCodeSettings defaultOpen={status.data.configured === false} />
     </>}
   </CardContent></Card>;
 }

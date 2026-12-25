@@ -70,3 +70,9 @@ it("n’ouvre pas avant la première configuration admin", async () => {
   await screen.findByText("L’administrateur doit d’abord définir le code dans les choix de Passation.");
   expect(screen.getByRole("button", { name: "Ouvrir la passation" })).toBeDisabled();
 });
+it("affiche directement les champs admin dans Passation fond de roulement si aucun code n’est encore défini", async () => {
+  state.role = "admin"; state.request.mockResolvedValue({ configured: false }); mount();
+  fireEvent.click(screen.getByRole("button", { name: "Passation fond de roulement" }));
+  expect(await screen.findByLabelText("Nouveau code")).toBeVisible();
+  expect(screen.getByLabelText("Confirmer le nouveau code")).toBeVisible();
+});
