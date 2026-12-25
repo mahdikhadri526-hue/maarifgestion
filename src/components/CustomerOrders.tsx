@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { customerOrderDay, canManageCustomerOrders, countDueCustomerOrders, loadCustomerOrders, searchCustomerOrderContacts, saveCustomerOrder, markCustomerOrderHandedOver, validateCustomerOrder, type CustomerOrderInput, type CustomerOrder } from "@/lib/customerOrders";
+import { customerOrderDay, customerOrderCountdown, canManageCustomerOrders, countDueCustomerOrders, loadCustomerOrders, searchCustomerOrderContacts, saveCustomerOrder, markCustomerOrderHandedOver, validateCustomerOrder, type CustomerOrderInput, type CustomerOrder } from "@/lib/customerOrders";
 import { formatDateFR } from "@/lib/utils";
 
 export function CustomerOrdersAlert({ onOpen }: { onOpen: () => void }) {
@@ -27,6 +27,13 @@ const emptyOrder = (): CustomerOrderInput => ({ fulfillment_method: "", order_ki
 export function CustomerOrders() {
   const { pdvId, user, role } = useAuth();
   const canEdit = canManageCustomerOrders(role);
+  const [today, setToday] = useState(() => customerOrderDay());
+  useEffect(() => {
+    const refreshDay = () => setToday(customerOrderDay());
+    const timer = window.setInterval(refreshDay, 60000);
+    window.addEventListener("focus", refreshDay);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", refreshDay); };
+  }, []);
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();
   const page = Math.max(0, Number(params.get("customer_order_page")) || 0);
@@ -85,6 +92,7 @@ export function CustomerOrders() {
       <div className="grid gap-3 lg:grid-cols-2">{query.data.rows.map((order) => <article aria-label={`Commande de ${order.customer_name}`} key={order.id} className="rounded-xl border bg-card p-4 space-y-3">
         <div className="flex items-start justify-between gap-2"><div><h2 className="font-semibold">{order.customer_name}</h2><p className="text-sm text-muted-foreground">{order.order_kind === "traiteur" ? "Traiteur" : "Client"} · {order.phone}</p></div>{canEdit && <Button variant="outline" size="sm" onClick={() => edit(order)} aria-label={`Modifier la commande de ${order.customer_name}`}><Pencil className="h-4 w-4" />Modifier</Button>}</div>
         <p className="flex items-center gap-2 text-sm"><CalendarDays className="h-4 w-4 text-primary" />{order.fulfillment_method === "delivery" ? "Livraison" : "Récupération"} : {formatDateFR(order.pickup_date)}{order.pickup_time ? ` à ${order.pickup_time.slice(0, 5)}` : " · Heure non renseignée"}</p>
+        {customerOrderCountdown(order, today) && <p className="text-sm font-bold text-destructive">{customerOrderCountdown(order, today)}</p>}
         <p className="text-sm font-medium text-primary">{order.fulfillment_method === "delivery" ? "Livraison" : order.fulfillment_method === "pickup" ? "Récupération sur place" : "Mode de remise non renseigné"}</p>
         <ul className="divide-y rounded-lg border px-3">{order.items.map((item, i) => <li key={i} className="flex justify-between gap-2 py-2 text-sm"><span>{item.product_name}</span><strong>× {item.quantity}</strong></li>)}</ul>
         <div className="flex flex-wrap gap-2 text-xs"><span className={`rounded-full px-2 py-1 ${order.delivered ? "bg-success/10 text-success" : "bg-muted text-foreground"}`}>{order.fulfillment_method === "pickup" ? (order.delivered ? "Récupéré" : "Non récupéré") : (order.delivered ? "Livré" : "Non livré")}</span><span className={`rounded-full px-2 py-1 ${order.paid ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}`}>{order.paid ? "Payé" : "Pas encore payé"}</span></div>

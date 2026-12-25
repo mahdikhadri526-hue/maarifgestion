@@ -20,6 +20,14 @@ export function canManageCustomerOrders(role: AppRole | null): boolean {
 export function isCustomerOrderDue(order: Pick<CustomerOrderInput, "pickup_date" | "delivered">, day: string) {
   return order.pickup_date === day && !order.delivered;
 }
+export function customerOrderCountdown(order: Pick<CustomerOrderInput, "pickup_date" | "delivered">, day = customerOrderDay()): string | null {
+  if (order.delivered) return null;
+  const days = (Date.parse(`${order.pickup_date}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`)) / 86400000;
+  if (days === 0) return "Aujourd’hui";
+  if (days === 1) return "Dans 1 jour";
+  if (days === 2) return "Dans 2 jours";
+  return null;
+}
 export function validateCustomerOrder(input: CustomerOrderInput): string | null {
   if (!["delivery", "pickup"].includes(input.fulfillment_method ?? "")) return "Choisissez Livraison ou Récupération sur place.";
   if (!["client", "traiteur"].includes(input.order_kind)) return "Choisissez Client ou Traiteur.";

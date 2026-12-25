@@ -1,9 +1,27 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: vi.fn(), rpc: vi.fn() } }));
 import { supabase } from "@/integrations/supabase/client";
-import { canManageCustomerOrders, countDueCustomerOrders, customerOrderDay, isCustomerOrderDue, loadCustomerOrders, markCustomerOrderHandedOver, saveCustomerOrder, searchCustomerOrderContacts, validateCustomerOrder, type CustomerOrderInput } from "@/lib/customerOrders";
+import { canManageCustomerOrders, countDueCustomerOrders, customerOrderDay, customerOrderCountdown, isCustomerOrderDue, loadCustomerOrders, markCustomerOrderHandedOver, saveCustomerOrder, searchCustomerOrderContacts, validateCustomerOrder, type CustomerOrderInput } from "@/lib/customerOrders";
 const valid = (): CustomerOrderInput => ({ fulfillment_method: "pickup", order_kind: "traiteur", pickup_date: "2026-12-25", pickup_time: "15:30", customer_name: "Client essai", phone: "0600000000", taken_by: "Samir", paid: false, delivered: false, items: [{ product_name: "Cake", quantity: 3 }, { product_name: "Tarte", quantity: 2 }] });
 describe("Commandes clients et traiteurs", () => {
+  it.each([
+    ["2026-12-27", "Dans 2 jours"],
+    ["2026-12-26", "Dans 1 jour"],
+    ["2026-12-25", "Aujourd’hui"],
+    ["2026-12-28", null],
+    ["2026-12-24", null],
+  ])("affiche le délai pour le %s", (pickup_date, expected) => {
+    expect(customerOrderCountdown({ pickup_date, delivered: false }, "2026-12-25")).toBe(expected);
+  });
+  it("calcule les jours calendaires au changement d’année", () => {
+    expect(customerOrderCountdown({ pickup_date: "2027-01-01", delivered: false }, "2026-12-30")).toBe("Dans 2 jours");
+  });
+  it("utilise le jour du Maroc même avant minuit UTC", () => {
+    expect(customerOrderCountdown(valid(), customerOrderDay(new Date("2026-12-24T23:30:00Z")))).toBe("Aujourd’hui");
+  });
+  it("ne montre plus de délai après remise", () => {
+    expect(customerOrderCountdown({ ...valid(), delivered: true }, "2026-12-25")).toBeNull();
+  });
   it.each(["", undefined, null, "24:00", "12:60", "9:00"])("refuse une heure absente ou invalide : %s", (pickup_time) => {
     expect(validateCustomerOrder({ ...valid(), pickup_time })).toBe("Renseignez l’heure de récupération.");
   });
