@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Trash2, Vault } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, Check, Plus, Trash2, Vault } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useManagers } from "@/lib/roster";
@@ -42,9 +42,9 @@ export function CashHandoverCard() {
   return <Card className="overflow-hidden border-primary/20">
     <CardHeader className="space-y-3 bg-primary/5 p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3"><CardTitle className="flex items-center gap-2 text-lg"><Vault className="h-5 w-5" />Passation fond de roulement</CardTitle>
-        {canSave && <div className="flex gap-2">
-          <Button variant="outline" aria-pressed={countType === "arrival"} className="border-primary/30 bg-primary/10 text-primary" disabled={!pdvId || save.isPending || daily.isFetching || daily.isPending || daily.isError || daily.data?.includes("arrival")} onClick={() => { setCountType("arrival"); setError(null); setOpen(true); }}>Entrée</Button>
-          <Button variant="outline" aria-pressed={countType === "departure"} className="border-success/30 bg-success/10 text-foreground" disabled={!pdvId || save.isPending || daily.isFetching || daily.isPending || daily.isError || daily.data?.includes("departure")} onClick={() => { setCountType("departure"); setError(null); setOpen(true); }}>Sortie</Button>
+        {canSave && <div className="grid w-full grid-cols-2 gap-3 sm:w-auto" role="group" aria-label="Choix du comptage du coffre">
+          <Button variant="outline" aria-pressed={countType === "arrival"} className={`h-14 min-w-0 border-2 px-4 text-base font-semibold transition-none disabled:opacity-60 ${countType === "arrival" ? "border-primary bg-primary text-primary-foreground shadow-md ring-2 ring-primary/25 ring-offset-2 hover:bg-primary/90 hover:text-primary-foreground" : "border-primary/50 bg-background text-primary shadow-sm hover:bg-primary/10 hover:text-primary"}`} disabled={!pdvId || save.isPending || daily.isFetching || daily.isPending || daily.isError || daily.data?.includes("arrival")} onClick={() => { setCountType("arrival"); setError(null); setOpen(true); }}><ArrowDownToLine aria-hidden="true" />Entrée{countType === "arrival" && <Check aria-hidden="true" />}</Button>
+          <Button variant="outline" aria-pressed={countType === "departure"} className={`h-14 min-w-0 border-2 px-4 text-base font-semibold transition-none disabled:opacity-60 ${countType === "departure" ? "border-success bg-success text-success-foreground shadow-md ring-2 ring-success/25 ring-offset-2 hover:bg-success/90 hover:text-success-foreground" : "border-success/50 bg-background text-foreground shadow-sm hover:bg-success/10 hover:text-foreground"}`} disabled={!pdvId || save.isPending || daily.isFetching || daily.isPending || daily.isError || daily.data?.includes("departure")} onClick={() => { setCountType("departure"); setError(null); setOpen(true); }}><ArrowUpFromLine aria-hidden="true" />Sortie{countType === "departure" && <Check aria-hidden="true" />}</Button>
         </div>}</div>
       <CardDescription>Choisissez Entrée ou Sortie et renseignez le nom du manager pour enregistrer le coffre.</CardDescription>
     </CardHeader>
