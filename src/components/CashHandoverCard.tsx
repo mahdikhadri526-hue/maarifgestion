@@ -19,6 +19,7 @@ export function CashHandoverCard() {
   const client = useQueryClient();
   const [page, setPage] = useState(0);
   const [showHistory, setShowHistory] = useState(false);
+  const [historyDay, setHistoryDay] = useState("");
   const [open, setOpen] = useState(false);
   const [countType, setCountType] = useState<CashCountType | null>(null);
   const [incoming, setIncoming] = useState("");
@@ -28,7 +29,7 @@ export function CashHandoverCard() {
   const [credits, setCredits] = useState<{ designation: string; amount: string; recipient: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const canSave = Boolean(user) && ["admin", "regional_admin", "manager"].includes(role ?? "");
-  const query = useQuery({ queryKey: ["cash-handovers", pdvId, page], queryFn: () => loadCashHandovers(pdvId!, page), enabled: !!pdvId });
+  const query = useQuery({ queryKey: ["cash-handovers", pdvId, "history", historyDay, page], queryFn: () => loadCashHandovers(pdvId!, page, historyDay || undefined), enabled: !!pdvId });
   const day = at.slice(0, 10);
   const daily = useQuery({ queryKey: ["cash-handovers", pdvId, "daily", day], queryFn: () => loadDailyCashHandovers(pdvId!, day), enabled: !!pdvId });
   const alreadySaved = countType !== null && (daily.data ?? []).includes(countType);
@@ -80,6 +81,7 @@ export function CashHandoverCard() {
       <Button type="button" variant="outline" className="w-full justify-between" aria-expanded={showHistory} aria-controls="cash-handover-history" onClick={() => setShowHistory((current) => !current)}>{showHistory ? "Masquer l’historique" : "Afficher l’historique"}{showHistory ? <ChevronUp /> : <ChevronDown />}</Button>
       {showHistory && <div id="cash-handover-history" className="space-y-4">
       <h3 className="font-semibold">Historique du coffre</h3>
+      <div className="flex flex-wrap items-end gap-2"><div className="space-y-1"><Label htmlFor="cash-history-day">Filtrer par jour</Label><Input id="cash-history-day" type="date" value={historyDay} onChange={(e) => { setHistoryDay(e.target.value); setPage(0); }} /></div>{historyDay && <Button variant="outline" onClick={() => { setHistoryDay(""); setPage(0); }}>Effacer le filtre</Button>}</div>
       {query.isPending ? <p>Chargement du coffre…</p> : query.isError ? <div role="alert"><p>Impossible de charger les passations du coffre.</p><Button variant="outline" onClick={() => void query.refetch()}>Réessayer le coffre</Button></div> : query.data.length === 0 ? <p className="text-sm text-muted-foreground">Aucune passation du coffre sur cette page.</p> : query.data.map((row) => {
         const total = cashHandoverTotals(row);
         const inDirhams = row.denominations_in_dirhams;

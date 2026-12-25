@@ -41,8 +41,10 @@ export function cashHandoverTotals(input: Pick<CashHandoverInput, "denominations
   const credits = input.credits.reduce((sum, c) => sum + Math.round(c.amount * 100), 0) / 100;
   return { cash, credits, fund: (Math.round(cash * 100) + Math.round(credits * 100)) / 100 };
 }
-export async function loadCashHandovers(pdvId: string, page: number) {
-  const { data, error } = await supabase.from("cash_handovers").select("*").eq("pdv_id", pdvId)
+export async function loadCashHandovers(pdvId: string, page: number, day?: string) {
+  let query = supabase.from("cash_handovers").select("*").eq("pdv_id", pdvId);
+  if (day) query = query.eq("count_day", day);
+  const { data, error } = await query
     .order("created_at", { ascending: false }).order("id", { ascending: false }).range(page * 20, page * 20 + 19);
   if (error) throw error;
   return (data ?? []) as unknown as CashHandover[];

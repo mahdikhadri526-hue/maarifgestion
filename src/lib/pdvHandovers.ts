@@ -82,14 +82,17 @@ export function validateHandoverInput(input: {
   return null;
 }
 
-export async function loadPdvHandovers(pdvId: string): Promise<PdvHandover[]> {
-  const { data, error } = await supabase
-    .from("pdv_handovers")
-    .select("*")
-    .eq("pdv_id", pdvId)
+export async function loadPdvHandovers(pdvId: string, day?: string, page = 0): Promise<PdvHandover[]> {
+  let query = supabase.from("pdv_handovers").select("*").eq("pdv_id", pdvId);
+  if (day) {
+    const start = new Date(`${day}T00:00:00`);
+    const end = new Date(start); end.setDate(end.getDate() + 1);
+    query = query.gte("occurred_at", start.toISOString()).lt("occurred_at", end.toISOString());
+  }
+  const { data, error } = await query
     .order("occurred_at", { ascending: false })
     .order("id", { ascending: false })
-    .limit(100);
+    .range(page * 100, page * 100 + 99);
   if (error) throw error;
   return (data ?? []) as PdvHandover[];
 }

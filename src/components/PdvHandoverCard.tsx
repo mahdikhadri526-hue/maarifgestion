@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeftRight, Check, ChevronDown, ChevronUp, Clock3, FileText, Loader2, Mic, RotateCcw, Square, Volume2 } from "lucide-react";
 import { toast } from "sonner";
@@ -78,6 +79,9 @@ export function PdvHandoverCard() {
   const [saving, setSaving] = useState(false);
   const [showOlder, setShowOlder] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [historyDay, setHistoryDay] = useState("");
+  const [historyPage, setHistoryPage] = useState(0);
+  const dayQuery = useQuery({ queryKey: ["pdv-handovers", pdvId, historyDay, historyPage], queryFn: () => loadPdvHandovers(pdvId!, historyDay, historyPage), enabled: !!pdvId && !!historyDay && showHistory });
   const [readIds, setReadIds] = useState<Set<string>>(() => new Set());
   const [recording, setRecording] = useState(false);
   const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
@@ -124,7 +128,7 @@ export function PdvHandoverCard() {
   };
 
   const { recent, older } = useMemo(() => splitHandoversByRecency(handovers), [handovers]);
-  const visibleHandovers = showOlder ? handovers : recent;
+  const visibleHandovers = historyDay ? dayQuery.data ?? [] : showOlder ? handovers : recent;
 
   const resetRecording = useCallback(() => {
     if (recordedUrl) URL.revokeObjectURL(recordedUrl);
@@ -213,6 +217,7 @@ export function PdvHandoverCard() {
         ? await saveWrittenPdvHandover({ pdvId, managerName, occurredAt, message, userId: user.id })
         : await saveVoicePdvHandover({ pdvId, managerName, occurredAt, blob: recordedBlob!, durationSeconds: seconds, userId: user.id });
       setHandovers((current) => [saved, ...current]);
+      if (historyDay) void dayQuery.refetch();
       toast.success(kind === "written" ? "Passation écrite enregistrée." : "Passation vocale enregistrée ; son audio sera supprimé après 15 jours.");
       closeForm();
     } catch {
@@ -284,15 +289,18 @@ export function PdvHandoverCard() {
         <div className={showForm ? "mt-5" : ""}>
           <Button type="button" variant="outline" className="w-full justify-between" aria-expanded={showHistory} aria-controls="pdv-handover-history" onClick={() => setShowHistory((current) => !current)}>{showHistory ? "Masquer l’historique" : "Afficher l’historique"}{showHistory ? <ChevronUp /> : <ChevronDown />}</Button>
           {showHistory && <div id="pdv-handover-history" className="mt-3">
-          <h4 className="mb-3 flex items-center gap-2 text-sm font-semibold"><Clock3 className="h-4 w-4 text-primary" />Passations du jour et de la veille</h4>
-          {loading ? (
+          <div className="mb-3 flex flex-wrap items-end gap-2"><div className="space-y-1"><Label htmlFor="pdv-history-day">Filtrer par jour</Label><Input id="pdv-history-day" type="date" value={historyDay} onChange={(e) => { setHistoryDay(e.target.value); setHistoryPage(0); }} /></div>{historyDay && <Button variant="outline" onClick={() => { setHistoryDay(""); setHistoryPage(0); }}>Effacer le filtre</Button>}</div>
+          <h4 className="mb-3 flex items-center gap-2 text-sm font-semibold"><Clock3 className="h-4 w-4 text-primary" />{historyDay ? "Passations du jour choisi" : "Passations du jour et de la veille"}</h4>
+          {(historyDay ? dayQuery.isPending : loading) ? (
             <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Chargement…</div>
-          ) : handovers.length === 0 ? (
+          ) : historyDay && dayQuery.isError ? (
+            <div role="alert"><p>Impossible de charger les passations du jour.</p><Button variant="outline" onClick={() => void dayQuery.refetch()}>Réessayer</Button></div>
+          ) : !historyDay && handovers.length === 0 ? (
             <p className="rounded-lg border border-dashed py-5 text-center text-sm text-muted-foreground">Aucune passation enregistrée pour ce PDV.</p>
           ) : (
             <div className="space-y-3">
               {visibleHandovers.length === 0 ? (
-                <p className="rounded-lg border border-dashed py-4 text-center text-sm text-muted-foreground">Aucune passation aujourd’hui ni hier.</p>
+                <p className="rounded-lg border border-dashed py-4 text-center text-sm text-muted-foreground">{historyDay ? "Aucune passation pour ce jour." : "Aucune passation aujourd’hui ni hier."}</p>
               ) : (
                 <div className="max-h-[32rem] space-y-3 overflow-y-auto pr-1">
                   {visibleHandovers.map((handover) => (
@@ -313,7 +321,7 @@ export function PdvHandoverCard() {
                   ))}
                 </div>
               )}
-              {older.length > 0 && (
+              {!historyDay && older.length > 0 && (
                 <div className="flex justify-center">
                   <Button type="button" variant="outline" size="sm" onClick={() => setShowOlder((current) => !current)} aria-expanded={showOlder}>
                     {showOlder ? <ChevronUp /> : <ChevronDown />}{showOlder ? "Afficher moins" : `Afficher plus (${older.length})`}
@@ -322,6 +330,7 @@ export function PdvHandoverCard() {
               )}
             </div>
           )}
+          {historyDay && (historyPage > 0 || dayQuery.data?.length === 100) && <div className="mt-3 flex justify-end gap-2"><Button variant="outline" disabled={historyPage === 0 || dayQuery.isFetching} onClick={() => setHistoryPage((p) => p - 1)}>Page précédente</Button><Button variant="outline" disabled={dayQuery.data?.length !== 100 || dayQuery.isFetching} onClick={() => setHistoryPage((p) => p + 1)}>Page suivante</Button></div>}
           </div>}
         </div>
       </CardContent>

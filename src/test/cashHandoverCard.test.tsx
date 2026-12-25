@@ -2,10 +2,10 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
 import { CashHandoverCard } from "@/components/CashHandoverCard";
-const state = vi.hoisted(() => ({ role: "manager", pdvId: "pdv-a", daily: [] as string[], save: vi.fn() }));
+const state = vi.hoisted(() => ({ role: "manager", pdvId: "pdv-a", daily: [] as string[], save: vi.fn(), history: vi.fn(async (..._args: unknown[]) => []) }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ pdvId: state.pdvId, user: { id: "user-a" }, role: state.role }) }));
 vi.mock("@/lib/roster", () => ({ useManagers: () => ["Manager A", "Manager B"] }));
-vi.mock("@/lib/cashHandovers", async (original) => ({ ...await original<typeof import("@/lib/cashHandovers")>(), loadCashHandovers: async () => [], loadDailyCashHandovers: async () => state.daily, saveCashHandover: (...args: unknown[]) => state.save(...args) }));
+vi.mock("@/lib/cashHandovers", async (original) => ({ ...await original<typeof import("@/lib/cashHandovers")>(), loadCashHandovers: (...args: unknown[]) => state.history(...args), loadDailyCashHandovers: async () => state.daily, saveCashHandover: (...args: unknown[]) => state.save(...args) }));
 const mount = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><CashHandoverCard /></QueryClientProvider>);
 afterEach(() => { state.role = "manager"; state.daily = []; vi.clearAllMocks(); });
 it("renseigne le nom depuis les managers déjà enregistrés", async () => {
@@ -79,4 +79,14 @@ it("affiche l’historique du coffre uniquement à la demande", async () => {
   expect(await screen.findByText("Aucune passation du coffre sur cette page.")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Masquer l’historique" }));
   expect(screen.queryByText("Historique du coffre")).not.toBeInTheDocument();
+});
+
+it("charge le jour choisi du coffre et efface le filtre", async () => {
+  mount();
+  fireEvent.click(screen.getByRole("button", { name: "Afficher l’historique" }));
+  await screen.findByText("Aucune passation du coffre sur cette page.");
+  fireEvent.change(screen.getByLabelText("Filtrer par jour"), { target: { value: "2026-01-01" } });
+  await waitFor(() => expect(state.history).toHaveBeenCalledWith("pdv-a", 0, "2026-01-01"));
+  fireEvent.click(screen.getByRole("button", { name: "Effacer le filtre" }));
+  expect(screen.getByLabelText("Filtrer par jour")).toHaveValue("");
 });
