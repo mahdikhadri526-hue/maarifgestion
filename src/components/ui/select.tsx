@@ -69,6 +69,7 @@ const SelectContent = React.forwardRef<
   const [search, setSearch] = React.useState("");
   const resetSearch = React.useCallback((node: HTMLInputElement | null) => { if (node) setSearch(""); }, []);
   const query = normalizeSearch(search);
+  const placement = searchable ? "popper" : position;
   return (
   <SelectPrimitive.Portal>
     <SelectPrimitive.Content
@@ -76,14 +77,15 @@ const SelectContent = React.forwardRef<
       data-radix-select-content=""
       className={cn(
         "relative z-50 max-h-96 min-w-[8rem] overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
-        position === "popper" &&
+        placement === "popper" &&
           "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
         className,
+        searchable && "group flex flex-col max-h-[min(24rem,calc(var(--radix-select-content-available-height)-8px))]",
       )}
-      position={position}
+      position={placement}
       {...props}
     >
-      {searchable && <div className="border-b p-2"><input ref={resetSearch} aria-label="Rechercher un nom" placeholder="Rechercher un nom…" value={search} onChange={event => setSearch(event.target.value)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-base outline-none focus:ring-2 focus:ring-ring" onKeyDown={event => {
+      {searchable && <div className="shrink-0 border-b bg-popover p-2 group-data-[side=top]:order-last group-data-[side=top]:border-b-0 group-data-[side=top]:border-t"><input ref={resetSearch} aria-label="Rechercher un nom" placeholder="Rechercher un nom…" value={search} onChange={event => setSearch(event.target.value)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-base outline-none focus:ring-2 focus:ring-ring" onKeyDown={event => {
         if (event.key === "Escape" || event.key === "Tab") return;
         event.stopPropagation();
         if (event.key === "ArrowDown") { event.preventDefault(); event.currentTarget.closest('[data-radix-select-content]')?.querySelector<HTMLElement>('[role="option"]:not([data-disabled])')?.focus(); }
@@ -92,8 +94,9 @@ const SelectContent = React.forwardRef<
       <SelectPrimitive.Viewport
         className={cn(
           "p-1",
-          position === "popper" &&
+          placement === "popper" &&
             "h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)]",
+          searchable && "min-h-0 flex-1 !h-auto",
         )}
       >
         <NameSearchContext.Provider value={query}>{children}</NameSearchContext.Provider>
