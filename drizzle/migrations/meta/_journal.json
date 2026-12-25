@@ -729,6 +729,13 @@
       "when": 1798159142830,
       "tag": "0103_allow_multiple_daily_cash_handovers",
       "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1798159437050,
+      "tag": "0104_sync_pdv_roster_additions",
+      "breakpoints": true
     }
   ]
 }

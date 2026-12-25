@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { OPERATORS } from "@/lib/operators";
@@ -26,28 +27,46 @@ export interface RosterName {
 // Noms personnalisés du PDV courant (table roster_names), gérables avec la
 // permission `manage_roster`.
 export function usePdvRoster() {
-  const { pdvId } = useAuth();
-  const [rows, setRows] = useState<RosterName[]>([]);
-  const [loading, setLoading] = useState(false);
-
+  const { pdvId, user } = useAuth();
+  const client = useQueryClient();
+  const queryKey = ["pdv-roster", user?.id, pdvId];
+  const query = useQuery({
+    queryKey,
+    enabled: !!pdvId && !!user,
+    queryFn: async (): Promise<RosterName[]> => {
+      const { data, error } = await supabase.from("roster_names" as any)
+        .select("id, kind, name").eq("pdv_id", pdvId!).order("name").order("id");
+      if (error) throw error;
+      return (data ?? []) as unknown as RosterName[];
+    },
+  });
   const load = useCallback(async () => {
-    if (!pdvId) {
-      setRows([]);
-      return;
-    }
-    setLoading(true);
-    const { data } = await supabase
-      .from("roster_names" as any)
-      .select("id, kind, name")
-      .eq("pdv_id", pdvId)
-      .order("name");
-    setRows(((data ?? []) as any[]).map((r) => ({ id: r.id, kind: r.kind, name: r.name })));
-    setLoading(false);
-  }, [pdvId]);
+    await client.invalidateQueries({ queryKey: ["pdv-roster", user?.id, pdvId] });
+  }, [client, user?.id, pdvId]);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    if (!pdvId || !user) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let subscribed = false;
+    const refresh = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => { void load(); }, 200);
+    };
+    const channel = supabase.channel(`pdv-roster-${pdvId}-${crypto.randomUUID()}`);
+    for (const event of ["INSERT", "UPDATE"] as const) {
+      channel.on("postgres_changes", { event, schema: "public", table: "roster_names", filter: `pdv_id=eq.${pdvId}` }, refresh);
+    }
+    channel.subscribe((status) => {
+      if (status === "SUBSCRIBED") {
+        if (subscribed) refresh();
+        subscribed = true;
+      }
+    });
+    return () => {
+      if (timer) clearTimeout(timer);
+      void supabase.removeChannel(channel);
+    };
+  }, [pdvId, user?.id, load]);
 
   const add = useCallback(
     async (kind: RosterKind, name: string) => {
@@ -73,7 +92,7 @@ export function usePdvRoster() {
     [load],
   );
 
-  return { rows, loading, reload: load, add, remove };
+  return { rows: query.data ?? [], loading: query.isFetching, error: query.error, reload: load, add, remove };
 }
 
 function useRosterList(kind: RosterKind, base: string[]): string[] {
