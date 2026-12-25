@@ -6,17 +6,17 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 export function DashboardAlertDetails({ title, active = true, children }: { title: string; active?: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
-    <Collapsible open={open} onOpenChange={setOpen} className="mt-3 rounded-xl border bg-card shadow-sm" role={active ? "alert" : undefined}>
+    <Collapsible open={open} onOpenChange={setOpen} className="contents" role={active ? "alert" : undefined}>
       <CollapsibleTrigger asChild>
-        <Button aria-label={title} variant="ghost" className="h-auto min-h-14 w-full justify-between gap-3 whitespace-normal rounded-xl p-3 text-left sm:p-4 data-[state=open]:bg-primary/5">
-          <span className="flex min-w-0 items-center gap-2 text-sm font-semibold">
-            {active ? <BellRing aria-label="Alerte" className="h-5 w-5 shrink-0 text-destructive" /> : <CheckCircle2 className="h-5 w-5 shrink-0 text-success" aria-label="Aucune alerte" />}
-            <span>{title}</span>
+        <Button aria-label={title} variant="outline" className="relative h-full min-h-32 w-full flex-col justify-start gap-0 overflow-hidden whitespace-normal rounded-md p-0 text-center shadow-sm data-[state=open]:border-primary data-[state=open]:ring-2 data-[state=open]:ring-primary">
+          <span className="flex h-16 w-full shrink-0 items-center justify-center bg-muted">
+            {active ? <BellRing aria-label="Alerte" className="h-8 w-8 text-destructive" /> : <CheckCircle2 className="h-8 w-8 text-success" aria-label="Aucune alerte" />}
           </span>
-          {open ? <ChevronUp aria-hidden="true" className="h-4 w-4 shrink-0" /> : <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0" />}
+          <span className="flex w-full flex-1 items-center justify-center px-2 py-3 text-sm font-semibold leading-snug">{title.split(" — ")[0]}</span>
+          {open ? <ChevronUp aria-hidden="true" className="absolute right-1 top-1 h-4 w-4" /> : <ChevronDown aria-hidden="true" className="absolute right-1 top-1 h-4 w-4" />}
         </Button>
       </CollapsibleTrigger>
-      <CollapsibleContent className="border-t p-3 sm:p-4 [&>div]:mt-0">
+      <CollapsibleContent className="order-last col-span-full rounded-xl border bg-card p-3 sm:p-4 [&>div]:mt-0">
         {children}
       </CollapsibleContent>
     </Collapsible>

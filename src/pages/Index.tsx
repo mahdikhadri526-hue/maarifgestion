@@ -253,6 +253,7 @@ const Index = () => {
             </div>
 
           <div key={refreshKey}>
+            <div role="group" aria-label="Alertes" className="mt-4 grid grid-cols-2 items-stretch gap-2 sm:grid-cols-3 lg:grid-cols-4">
             {!isTechAccount && !!pdvId && can("view_handover") && <PdvHandoverAlert onOpen={() => setTab("passation")} />}
             {!isTechAccount && !!pdvId && can("view_customer_orders") && <CustomerOrdersAlert onOpen={() => setTab("commandes-clients")} />}
             {/* Fiches autocontrôle en attente — masquées pour le compte technique */}
@@ -273,6 +274,7 @@ const Index = () => {
 
             {/* Expiry Alerts */}
             {!isTechAccount && <ExpiryAlerts />}
+            </div>
 
             {/* Pro navigation buttons - access to all tables */}
             <div className="bg-card rounded-xl border shadow-sm p-4 mt-4">

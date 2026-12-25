@@ -247,3 +247,5 @@
 - [x] Toutes les alertes de la première table repliées avec titre, signal et Afficher / Masquer indépendant ; 12 tests réussis, première table vérifiée sur ordinateur et téléphone avec données simulées, règles et accès conservés, non publié.
 
 - [x] Un bouton portant le nom et le signal de chaque alerte remplace Afficher séparé ; ouverture/fermeture indépendante, 10 tests réussis, ordinateur et téléphone vérifiés avec données simulées, non publié.
+
+- [x] Alertes en petits boutons/cartes en grille comme les produits Étiquettes, signal en haut et nom dessous, détail sous la grille au clic ; 10 tests réussis et ordinateur/téléphone vérifiés avec données simulées, non publié.
