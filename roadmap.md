@@ -253,3 +253,5 @@
 - [x] Photos illustratives IA sur les boutons d’alerte ; signal et détail au clic conservés, photos chargées sur ordinateur/téléphone avec données simulées, 10 tests réussis, non publié.
 
 - [x] Alertes : boutons sans photo, texte bleu lisible et couleurs sobres ; signal et ouverture indépendante conservés, 10 tests réussis, ordinateur/téléphone vérifiés avec données simulées, non publié.
+
+- [x] Alertes : informations dans une fenêtre séparée au clic, plus sous la grille ; fermeture et liens conservés, 10 tests ciblés et ordinateur/téléphone avec données simulées vérifiés, non publié.
