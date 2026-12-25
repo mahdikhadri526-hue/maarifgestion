@@ -1,14 +1,15 @@
 import { applyLabelLayout, normalizeLabelLayout, type LabelLayout } from "@/lib/labelLayout";
 import { renderLabelTemplate, validateLabel, type LabelFields } from "@/lib/labelPrinting";
+import { isTartesCategory } from "@/lib/labelProducts";
 import { supabase } from "@/lib/db";
 
 // Second printer (iDPRT, network) reached through the tablet's own Android print window.
 // Nothing here goes through QZ Tray: the Datamax path and its settings stay untouched.
-export type AndroidLabelJob = { fields: LabelFields; quantity: number; layout: LabelLayout };
+export type AndroidLabelJob = { fields: LabelFields; quantity: number; layout: LabelLayout; category?: string };
 export type IdprtRotation = 0 | 90 | 180 | 270;
-export type IdprtPrintSettings = { rotation: IdprtRotation; scale: number };
+export type IdprtPrintSettings = { rotation: IdprtRotation; scale: number; tartesScale: number };
 export const IDPRT_ROTATIONS: readonly IdprtRotation[] = [0, 90, 180, 270];
-export const defaultIdprtPrintSettings: IdprtPrintSettings = { rotation: 0, scale: 100 };
+export const defaultIdprtPrintSettings: IdprtPrintSettings = { rotation: 0, scale: 100, tartesScale: 67 };
 export const IDPRT_LABEL_WIDTH_MM = 58;
 export const IDPRT_LABEL_HEIGHT_MM = 40;
 const IDPRT_FIT = "contenu";
@@ -22,7 +23,9 @@ export function normalizeIdprtPrintSettings(input: unknown): IdprtPrintSettings 
   const rotation: IdprtRotation = rawRotation === 90 || rawRotation === 180 || rawRotation === 270 ? rawRotation : 0;
   const rawScale = Number(source.scale);
   const scale = Number.isFinite(rawScale) ? Math.round(Math.min(200, Math.max(20, rawScale))) : 100;
-  return { rotation, scale };
+  const rawTartesScale = Number(source.tartesScale);
+  const tartesScale = Number.isFinite(rawTartesScale) ? Math.round(Math.min(200, Math.max(20, rawTartesScale))) : defaultIdprtPrintSettings.tartesScale;
+  return { rotation, scale, tartesScale };
 }
 
 /** Reads only the iDPRT adjustment for this PDV without touching Datamax settings. */
@@ -111,9 +114,12 @@ export function buildAndroidLabelPrint(
     const box = measured ?? { x: 0, y: 0, w: layout.width, h: layout.height };
     const margin = measured ? CONTENT_MARGIN_MM : 0;
     const fit = Math.min((IDPRT_LABEL_WIDTH_MM - 2 * margin) / box.w, (IDPRT_LABEL_HEIGHT_MM - 2 * margin) / box.h);
+    // Tartes print smaller on the iDPRT roll only; every other category keeps the shared iDPRT size,
+    // and the Datamax path never reads these values.
+    const scale = isTartesCategory(job.category) ? idprt.tartesScale : idprt.scale;
     // Keep measured labels at their native text size (100% = same size across Mise en place and Tartes),
     // shrinking only when a label would otherwise overflow the 58x40mm roll.
-    const factor = roundFactor(measured ? Math.min(fit, idprt.scale / 100) : Math.min(fit, fit * (idprt.scale / 100)));
+    const factor = roundFactor(measured ? Math.min(fit, scale / 100) : Math.min(fit, fit * (scale / 100)));
     const tx = roundMm((IDPRT_LABEL_WIDTH_MM - box.w * factor) / 2 - box.x * factor);
     const ty = roundMm((IDPRT_LABEL_HEIGHT_MM - box.h * factor) / 2 - box.y * factor);
     css += style.replace(/@page\{[^}]*\}/, `@page lbl${index}{size:${pageW}mm ${pageH}mm;margin:0}`)

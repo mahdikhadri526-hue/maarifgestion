@@ -347,10 +347,10 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
     setBusy(true);
     try {
       const preparedItems = await prepareItems();
-      const effectiveIdprt = normalizeIdprtPrintSettings({ rotation: idprtSettings.rotation, scale: idprtScaleInput === "" ? idprtSettings.scale : idprtScaleInput });
+      const effectiveIdprt = normalizeIdprtPrintSettings({ rotation: idprtSettings.rotation, scale: idprtScaleInput === "" ? idprtSettings.scale : idprtScaleInput, tartesScale: idprtSettings.tartesScale });
       setIdprtSettings(effectiveIdprt);
       setIdprtScaleInput(String(effectiveIdprt.scale));
-      const pages = printLabelsWithAndroid(preparedItems.map(({ item, itemLayout }) => ({ fields: item.fields, quantity: item.quantity, layout: itemLayout })), htmlTemplate, effectiveIdprt);
+      const pages = printLabelsWithAndroid(preparedItems.map(({ item, itemLayout }) => ({ fields: item.fields, quantity: item.quantity, layout: itemLayout, category: item.category })), htmlTemplate, effectiveIdprt);
       toast.success("Fenêtre d’impression ouverte", { description: `${pages} étiquette${pages > 1 ? "s" : ""} — choisissez l’imprimante iDPRT, puis videz les quantités une fois l’impression sortie.` });
     } catch (error) {
       toast.error("Impression iDPRT non ouverte", { description: error instanceof Error ? error.message : String(error) });
@@ -361,7 +361,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
     if (!pdvId) return;
     setSavingIdprt(true);
     try {
-      const next = normalizeIdprtPrintSettings({ rotation: idprtSettings.rotation, scale: idprtScaleInput === "" ? idprtSettings.scale : idprtScaleInput });
+      const next = normalizeIdprtPrintSettings({ rotation: idprtSettings.rotation, scale: idprtScaleInput === "" ? idprtSettings.scale : idprtScaleInput, tartesScale: idprtSettings.tartesScale });
       const saved = await saveIdprtPrintSettings(pdvId, next);
       setIdprtSettings(saved);
       setIdprtScaleInput(String(saved.scale));
@@ -530,7 +530,7 @@ export function LabelPrintDialog({ open, onOpenChange, products, recipes, stockM
         <Button type="button" variant="outline" onClick={printWithTablet} disabled={!layoutReady || !hasCollaborator || busy || loading || !!loadError || !printItems.length || !!selectionError || !htmlTemplate.trim()}><Wifi className="h-4 w-4 mr-2" />Imprimer sur iDPRT (tablette)</Button>
         <p className="text-xs text-muted-foreground">Deuxième imprimante réseau : ouvre la fenêtre d’impression de la tablette, sans passer par le PC ni modifier la Datamax.</p>
         <details className="rounded-md border p-2 text-sm">
-          <summary className="cursor-pointer font-medium">Réglages iDPRT ({idprtSettings.rotation}°, {idprtSettings.scale} %)</summary>
+          <summary className="cursor-pointer font-medium">Réglages iDPRT ({idprtSettings.rotation}°, {idprtSettings.scale} %, Tartes {idprtSettings.tartesScale} %)</summary>
           <div className="mt-2 flex flex-wrap items-end gap-3">
             <div className="space-y-1">
               <Label>Rotation iDPRT</Label>

@@ -268,7 +268,8 @@ describe("Formulaire étiquettes", () => {
   });
   it("applique la rotation et la taille iDPRT choisies sans modifier la Datamax", async () => {
     const tabletPrint = vi.spyOn(window, "print").mockImplementation(() => undefined);
-    mocks.loadProducts.mockResolvedValue([{ id: "saved2", pdv_id: "pdv-test", name: "Crêpe", production_date: "2026-11-30", dlc: "2026-12-01", lot: "LOT30", ingredients: "Farine", allergens: "Gluten", custom_lines: "" }]);
+    mocks.loadProducts.mockResolvedValue([{ id: "saved2", pdv_id: "pdv-test", name: "Crêpe", category: "MISE EN PLACE", production_date: "2026-11-30", dlc: "2026-12-01", lot: "LOT30", ingredients: "Farine", allergens: "Gluten", custom_lines: "" }]);
+    mocks.loadCategories.mockResolvedValue([{ id: "mep", pdv_id: "pdv-test", name: "MISE EN PLACE" }]);
     render(<LabelPrintDialog embedded open onOpenChange={vi.fn()} products={[]} recipes={[]} stockMap={new Map()} />);
     fireEvent.change(await screen.findByLabelText("Nombre d’étiquettes — Crêpe"), { target: { value: "1" } });
     choose("Collaborateur du PDV", "ElMahdi Khadri");

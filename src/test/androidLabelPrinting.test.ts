@@ -83,9 +83,31 @@ describe("Impression iDPRT par la tablette", () => {
     expect(css).toContain("transform:translate(2mm,2mm) scale(1)");
   });
 
+  it("réduit seulement les Tartes sur l’iDPRT, les autres étiquettes gardent leur taille", () => {
+    const { css } = buildAndroidLabelPrint(
+      [
+        { fields: fields("Tarte citron"), quantity: 1, layout: defaultLabelLayout, category: "Tartes" },
+        { fields: fields("Miel"), quantity: 1, layout: defaultLabelLayout, category: "Mise en place" },
+      ],
+      defaultLabelTemplate, undefined, [{ x: 0, y: 0, w: 40, h: 20 }, { x: 0, y: 0, w: 40, h: 20 }],
+    );
+    // Tartes at the default 67 %: (58-40*0.67)/2 = 15.6 ; (40-20*0.67)/2 = 13.3
+    expect(css).toContain("transform:translate(15.6mm,13.3mm) scale(0.67)");
+    // Mise en place keeps 100 %: (58-40)/2 = 9 ; (40-20)/2 = 10
+    expect(css).toContain("transform:translate(9mm,10mm) scale(1)");
+  });
+
+  it("laisse la taille iDPRT des Tartes se régler sans toucher aux autres", () => {
+    const { css } = buildAndroidLabelPrint(
+      [{ fields: fields("Tarte citron"), quantity: 1, layout: defaultLabelLayout, category: "Tartes" }],
+      defaultLabelTemplate, { tartesScale: 40 }, [{ x: 0, y: 0, w: 40, h: 20 }],
+    );
+    expect(css).toContain("transform:translate(21mm,16mm) scale(0.4)");
+  });
+
   it("normalise les valeurs iDPRT et préserve les réglages Datamax et iDPRT séparément", () => {
-    expect(normalizeIdprtPrintSettings({ rotation: 45, scale: 10 })).toEqual({ rotation: 0, scale: 20 });
-    expect(normalizeIdprtPrintSettings({ rotation: 270, scale: 250 })).toEqual({ rotation: 270, scale: 200 });
+    expect(normalizeIdprtPrintSettings({ rotation: 45, scale: 10 })).toEqual({ rotation: 0, scale: 20, tartesScale: 67 });
+    expect(normalizeIdprtPrintSettings({ rotation: 270, scale: 250 })).toEqual({ rotation: 270, scale: 200, tartesScale: 67 });
     const stored = { width: 100, height: 60, idprt: { rotation: 270, scale: 55 } };
     expect(pickCategoryLayout(stored)).toEqual(defaultLabelLayout);
     const afterLegacySave = mergeCategoryLayout(stored, { ...defaultLabelLayout, width: 80 });
