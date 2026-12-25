@@ -17,7 +17,7 @@ export function HandoverManagerInput({ id, value, onChange, managers }: {
         onKeyDown={(event) => { if (event.key === "ArrowDown") { event.preventDefault(); setOpen(true); } if (event.key === "Escape") setOpen(false); }} />
       {managers.length > 0 && <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-3 h-4 w-4 text-muted-foreground" />}
     </div></Anchor>
-    <PopoverContent align="start" className="max-h-60 w-[var(--radix-popover-trigger-width)] min-w-56 overflow-y-auto p-1 animate-none" onOpenAutoFocus={(event) => event.preventDefault()} onCloseAutoFocus={(event) => event.preventDefault()}>
+    <PopoverContent align="start" className="max-h-60 w-[var(--radix-popover-trigger-width)] min-w-56 overflow-y-auto p-1 !animate-none" onOpenAutoFocus={(event) => event.preventDefault()} onCloseAutoFocus={(event) => event.preventDefault()}>
       <div id={`${id}-options`} role="listbox" aria-label="Managers du PDV">
         {managers.map((name) => <Button key={name} type="button" role="option" aria-selected={value === name} variant="ghost" className="h-auto min-h-10 w-full justify-start whitespace-normal text-left" onClick={() => { onChange(name); setOpen(false); }}>{name}</Button>)}
       </div>
