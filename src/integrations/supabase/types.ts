@@ -284,6 +284,7 @@ export type Database = {
       }
       cash_handovers: {
         Row: {
+          cash_register: string | null
           count_day: string | null
           count_type: string | null
           created_at: string
@@ -300,6 +301,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          cash_register?: string | null
           count_day?: never
           count_type?: string | null
           created_at?: string
@@ -315,6 +317,7 @@ export type Database = {
           pdv_id: string
         }
         Update: {
+          cash_register?: string | null
           count_day?: never
           count_type?: string | null
           created_at?: string

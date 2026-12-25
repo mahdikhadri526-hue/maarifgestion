@@ -199,3 +199,5 @@
 - [x] Coffre : première saisie entrée, deuxième sortie automatiques sans choix manuel ; bleu/vert et totaux contrastés, 20 tests réussis, ordinateur/téléphone vérifiés avec compte temporaire et données simulées ; aucun comptage réel créé, non publié.
 
 - [x] Passations : filtre par jour dans les deux historiques et effacement du filtre ; requêtes filtrées avant pagination, tests ciblés réussis et affichage téléphone vérifié avec compte/données d’essai ; aucune passation réelle modifiée, non publié.
+
+- [x] Coffre : option admin par PDV « deux caisses » (Emporter / Salle), Entrée et Sortie par caisse ; 33 tests réussis, affichage téléphone vérifié avec données simulées ; enregistrement réel à deux caisses non vérifié, non publié.

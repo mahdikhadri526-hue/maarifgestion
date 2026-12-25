@@ -294,7 +294,7 @@ export function PdvManagement({ onChanged }: { onChanged?: () => void }) {
               onClick={() => setEditing({ id: p.id, name: p.name })}
             >
               {canEditPerms ? <Settings2 className="h-4 w-4 mr-1" /> : <Lock className="h-4 w-4 mr-1" />}
-              Permissions ({[...(pdvPerms[p.id] ?? [])].filter((k) => !k.startsWith(CLEANING_ZONE_OFF_PREFIX) && !k.startsWith(FRIDGE_ZONE_OFF_PREFIX) && !k.startsWith("weekly_followup_off:")).length})
+              Permissions ({[...(pdvPerms[p.id] ?? [])].filter((k) => !k.startsWith(CLEANING_ZONE_OFF_PREFIX) && !k.startsWith(FRIDGE_ZONE_OFF_PREFIX) && !k.startsWith("weekly_followup_off:") && k !== "cash_two_registers").length})
             </Button>
             <Button
               variant="outline"
