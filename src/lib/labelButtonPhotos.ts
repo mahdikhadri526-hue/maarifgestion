@@ -38,9 +38,14 @@ import trancheSorbet from "@/assets/label-products/tranche-sorbet-personnel.asse
 import cornet from "@/assets/label-products/cornet.asset.json";
 import tulipe from "@/assets/label-products/tulipe.asset.json";
 import gaufrette from "@/assets/label-products/gaufrette-ronde.asset.json";
+import macaronsPrepares from "@/assets/label-products/macarons-prepares.asset.json";
+import pateCornet from "@/assets/label-products/pate-cornet.asset.json";
 
 const normalize = (name: string) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’]/g, "'").trim().toUpperCase();
 const photos: Record<string, string> = {
+  "MACARONS PREPARES": macaronsPrepares.url,
+  "MACARON PREPARE": macaronsPrepares.url,
+  "PATE A CORNET": pateCornet.url,
   "CORNET": cornet.url,
   "TULIPE": tulipe.url,
   "GAUFRETTE": gaufrette.url,
