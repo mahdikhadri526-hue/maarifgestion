@@ -120,7 +120,8 @@ export function buildAndroidLabelPrint(
     const measured = contentBoxes?.[index] ?? null;
     const box = measured ?? { x: 0, y: 0, w: layout.width, h: layout.height };
     const margin = measured ? CONTENT_MARGIN_MM : 0;
-    const usableHeight = IDPRT_LABEL_HEIGHT_MM - LOGO_BAND_MM - (measured ? BOTTOM_MARGIN_MM : 0);
+    // The bottom margin also applies when the text could not be measured, so the last line is never cut.
+    const usableHeight = IDPRT_LABEL_HEIGHT_MM - LOGO_BAND_MM - BOTTOM_MARGIN_MM;
     const fit = Math.min((IDPRT_LABEL_WIDTH_MM - 2 * margin) / box.w, usableHeight / box.h);
     // Tartes print smaller on the iDPRT roll only; every other category keeps the shared iDPRT size,
     // and the Datamax path never reads these values.

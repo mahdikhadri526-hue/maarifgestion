@@ -21,9 +21,9 @@ describe("Impression iDPRT par la tablette", () => {
     expect(css).toContain("@page{size:58mm 40mm;margin:0}");
     expect(css).toContain("@page lbl0{size:58mm 40mm;margin:0}");
     expect(css).toContain("@page lbl1{size:58mm 40mm;margin:0}");
-    // The 3.8mm logo band leaves 36.2mm; width limits both: 58/100 and 58/50.
-    expect(css).toContain("transform:translate(0mm,3.8mm) scale(0.58)");
-    expect(css).toContain("transform:translate(0mm,3.8mm) scale(1.16)");
+    // Logo band 3.8mm + bottom margin 8.5mm leave 27.7mm: 27.7/60 and 27.7/30.
+    expect(css).toContain("transform:translate(5.91mm,3.8mm) scale(0.4617)");
+    expect(css).toContain("transform:translate(5.92mm,3.8mm) scale(0.9233)");
     expect(css).toContain(".lbl-page-1{position:relative;width:58mm;height:40mm;overflow:hidden;page:lbl1;break-after:page");
     // Label dimensions must never resize the application itself.
     expect(css).not.toMatch(/html,body\{[^}]*width/);
@@ -53,10 +53,10 @@ describe("Impression iDPRT par la tablette", () => {
       { rotation: 90, scale: 50 },
     );
     expect(pages).toBe(2);
-    // Fixed 40x58mm rotated page; 100x60mm fits at 58/100 then x50%.
+    // Fixed 40x58mm rotated page; 100x60mm fits at 27.7/60 then x50%.
     expect(css).toContain("@page lbl0{size:40mm 58mm;margin:0}");
     expect(css).toContain("transform:translate(40mm,0mm) rotate(90deg);");
-    expect(css).toContain("scale(0.29)");
+    expect(css).toContain("scale(0.2308)");
     expect(html.match(/class="lbl-page-0"/g)).toHaveLength(2);
   });
 
