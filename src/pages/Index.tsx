@@ -1,4 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { CustomerOrdersAlert } from "@/components/CustomerOrders";
 import { loadProductCatalog } from "@/lib/productCatalog";
 import { ExpiryAlerts, StockOutAlerts, LowStockAlerts, PendingAutocontrolAlerts } from "@/components/LotManagement";
 // Lazy-loaded heavy tab modules — réduit le bundle initial et accélère le premier affichage.
@@ -22,6 +24,7 @@ const TechModule = lazy(() => import("@/components/tech/TechModule").then((m) =>
 const AttendanceModule = lazy(() => import("@/components/attendance/AttendanceModule").then((m) => ({ default: m.AttendanceModule })));
 const HrModule = lazy(() => import("@/components/hr/HrModule").then((m) => ({ default: m.HrModule })));
 const PlanningModule = lazy(() => import("@/components/hr/PlanningModule").then((m) => ({ default: m.PlanningModule })));
+const CustomerOrders = lazy(() => import("@/components/CustomerOrders").then((m) => ({ default: m.CustomerOrders })));
 const ClaimsReturns = lazy(() => import("@/components/ClaimsReturns").then((m) => ({ default: m.ClaimsReturns })));
 const UserManagement = lazy(() => import("@/components/auth/UserManagement").then((m) => ({ default: m.UserManagement })));
 const AnomalyCenter = lazy(() => import("@/components/anomalies/AnomalyCenter").then((m) => ({ default: m.AnomalyCenter })));
@@ -40,9 +43,10 @@ import { VoiceGuideManager } from "@/components/VoiceGuideManager";
 import { PageTitle } from "@/components/PageTitle";
 import { useSharedCatalogRevision } from "@/hooks/useSharedCatalogRevision";
 
-type Tab = "dashboard" | "passation" | "rh" | "planning" | "stock-initial" | "mouvements" | "historique" | "produit" | "requisition" | "lots" | "autocontrole" | "stuffs-glace" | "hebdo" | "temperatures" | "recettes" | "etiquettes" | "reclamations" | "nettoyage" | "ecarts" | "ecarts-matieres" | "pep" | "tech" | "pointage";
+type Tab = "commandes-clients" | "dashboard" | "passation" | "rh" | "planning" | "stock-initial" | "mouvements" | "historique" | "produit" | "requisition" | "lots" | "autocontrole" | "stuffs-glace" | "hebdo" | "temperatures" | "recettes" | "etiquettes" | "reclamations" | "nettoyage" | "ecarts" | "ecarts-matieres" | "pep" | "tech" | "pointage";
 
 const Index = () => {
+  const [, setSearchParams] = useSearchParams();
   const [tab, setTab] = useState<Tab>("dashboard");
   const [refreshKey, setRefreshKey] = useState(0);
   const [showStock, setShowStock] = useState(false);
@@ -86,6 +90,7 @@ const Index = () => {
 
   const allTabs = [
     { id: "dashboard" as Tab, label: "Tableau de bord", icon: LayoutDashboard, perm: "view_dashboard" },
+    { id: "commandes-clients" as Tab, label: "Commande clients & traiteurs", icon: ClipboardList, perm: "" },
     { id: "passation" as Tab, label: "Passation", icon: ArrowLeftRight, perm: "" },
     { id: "stock-initial" as Tab, label: "Stock Initial", icon: Database, perm: "view_stock" },
     { id: "mouvements" as Tab, label: "Mouvements", icon: PlusCircle, perm: "edit_movements" },
@@ -111,9 +116,10 @@ const Index = () => {
   ];
   const ATTENDANCE_ENABLED = isPreviewHost();
   const tabs = allTabs.filter(
-    (t) => (t.id === "passation" ? !!pdvId && !isTechAccount : (can(t.perm) || ("alt" in t && typeof t.alt === "string" && can(t.alt)))) && (t.id !== "tech" || TECH_ENABLED) && (t.id !== "pointage" || ATTENDANCE_ENABLED) && (t.id !== "rh" || ATTENDANCE_ENABLED) && (t.id !== "planning" || ATTENDANCE_ENABLED)
+    (t) => ((t.id === "passation" || t.id === "commandes-clients") ? !!pdvId && !isTechAccount : (can(t.perm) || ("alt" in t && typeof t.alt === "string" && can(t.alt)))) && (t.id !== "tech" || TECH_ENABLED) && (t.id !== "pointage" || ATTENDANCE_ENABLED) && (t.id !== "rh" || ATTENDANCE_ENABLED) && (t.id !== "planning" || ATTENDANCE_ENABLED)
   );
   const pageTitles: Partial<Record<Tab, string>> = {
+    "commandes-clients": "Commande clients & traiteurs",
     passation: "Passation",
     "stock-initial": "Stock Initial",
     mouvements: "Nouveau Mouvement",
@@ -204,7 +210,7 @@ const Index = () => {
           {tabs.map((t) => (
             <button
               key={t.id}
-              aria-label={t.id === "passation" ? "Passation" : undefined}
+              aria-label={t.id === "passation" || t.id === "commandes-clients" ? t.label : undefined}
               onClick={() => setTab(t.id)}
               className={`flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
                 tab === t.id
@@ -248,6 +254,7 @@ const Index = () => {
             </div>
 
           <div key={refreshKey}>
+            {!isTechAccount && !!pdvId && <CustomerOrdersAlert onOpen={(day) => { setSearchParams((previous) => { const next = new URLSearchParams(previous); next.set("customer_order_day", day); next.delete("customer_order_page"); return next; }); setTab("commandes-clients"); }} />}
             {/* Fiches autocontrôle en attente — masquées pour le compte technique */}
             {!isTechAccount && <PendingAutocontrolAlerts onOpen={() => setTab("autocontrole")} />}
 
@@ -324,6 +331,7 @@ const Index = () => {
           ) : null}
           <div className="page-module-content">
           <Suspense fallback={<TabFallback />}>
+            {tab === "commandes-clients" && !isTechAccount && !!pdvId && <CustomerOrders key={pdvId} />}
             {tab === "passation" && !isTechAccount && !!pdvId && <HandoverAccess key={pdvId} />}
             {tab === "stock-initial" && <InitialStockForm key={refreshKey} onUpdated={refresh} />}
             {tab === "mouvements" && (

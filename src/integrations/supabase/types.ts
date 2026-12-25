@@ -495,6 +495,93 @@ export type Database = {
           },
         ]
       }
+      customer_order_items: {
+        Row: {
+          customer_order_id: string
+          id: string
+          position: number
+          product_name: string
+          quantity: number
+        }
+        ComputedFields: never
+        Insert: {
+          customer_order_id: string
+          id?: string
+          position?: number
+          product_name: string
+          quantity: number
+        }
+        Update: {
+          customer_order_id?: string
+          id?: string
+          position?: number
+          product_name?: string
+          quantity?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_order_items_customer_order_id_fkey"
+            columns: ["customer_order_id"]
+            isOneToOne: false
+            referencedRelation: "customer_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      customer_orders: {
+        Row: {
+          created_at: string
+          created_by: string
+          customer_name: string
+          delivered: boolean
+          id: string
+          order_kind: string
+          paid: boolean
+          pdv_id: string
+          phone: string
+          pickup_date: string
+          taken_by: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string
+          customer_name: string
+          delivered?: boolean
+          id?: string
+          order_kind?: string
+          paid?: boolean
+          pdv_id: string
+          phone: string
+          pickup_date: string
+          taken_by: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          customer_name?: string
+          delivered?: boolean
+          id?: string
+          order_kind?: string
+          paid?: boolean
+          pdv_id?: string
+          phone?: string
+          pickup_date?: string
+          taken_by?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_orders_pdv_id_fkey"
+            columns: ["pdv_id"]
+            isOneToOne: false
+            referencedRelation: "pdvs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ecart_entries: {
         Row: {
           categorie: string
@@ -3789,6 +3876,10 @@ export type Database = {
         Args: { _pdv_id: string; _user_id: string }
         Returns: boolean
       }
+      can_manage_customer_orders: {
+        Args: { _pdv_id: string }
+        Returns: boolean
+      }
       can_manage_inventory: { Args: { _user_id: string }; Returns: boolean }
       can_manage_pdv_permission: {
         Args: { _pdv_id: string; _permission_key: string; _user_id: string }
@@ -3854,6 +3945,10 @@ export type Database = {
       }
       is_quality_account: { Args: { _user_id: string }; Returns: boolean }
       is_regional_admin: { Args: { _user_id: string }; Returns: boolean }
+      save_customer_order: {
+        Args: { p_input: Json; p_order_id: string; p_pdv_id: string }
+        Returns: string
+      }
       save_tarte_label_product: {
         Args: {
           p_allergens: string

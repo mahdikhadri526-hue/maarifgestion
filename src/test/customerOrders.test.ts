@@ -1,0 +1,20 @@
+import { describe, expect, it, vi } from "vitest";
+vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
+import { canManageCustomerOrders, customerOrderDay, isCustomerOrderDue, validateCustomerOrder, type CustomerOrderInput } from "@/lib/customerOrders";
+const valid = (): CustomerOrderInput => ({ order_kind: "traiteur", pickup_date: "2026-12-25", customer_name: "Client essai", phone: "0600000000", taken_by: "Samir", paid: false, delivered: false, items: [{ product_name: "Cake", quantity: 3 }, { product_name: "Tarte", quantity: 2 }] });
+describe("Commandes clients et traiteurs", () => {
+  it("accepte une commande complète avec plusieurs produits", () => expect(validateCustomerOrder(valid())).toBeNull());
+  it.each(["customer_name", "phone", "taken_by"] as const)("exige %s", (key) => expect(validateCustomerOrder({ ...valid(), [key]: " " })).not.toBeNull());
+  it("exige la date de récupération", () => expect(validateCustomerOrder({ ...valid(), pickup_date: "" })).not.toBeNull());
+  it("refuse une date inexistante", () => expect(validateCustomerOrder({ ...valid(), pickup_date: "2026-02-30" })).not.toBeNull());
+  it("exige un produit", () => expect(validateCustomerOrder({ ...valid(), items: [] })).not.toBeNull());
+  it("exige le nom de chaque produit", () => expect(validateCustomerOrder({ ...valid(), items: [{ product_name: " ", quantity: 1 }] })).not.toBeNull());
+  it.each([0, -1, Infinity, NaN])("refuse une quantité %s", (quantity) => expect(validateCustomerOrder({ ...valid(), items: [{ product_name: "Cake", quantity }] })).not.toBeNull());
+  it("alerte le jour de récupération", () => expect(isCustomerOrderDue(valid(), "2026-12-25")).toBe(true));
+  it("n’alerte pas avant ou après", () => { expect(isCustomerOrderDue(valid(), "2026-12-24")).toBe(false); expect(isCustomerOrderDue(valid(), "2026-12-26")).toBe(false); });
+  it("n’alerte plus après livraison", () => expect(isCustomerOrderDue({ ...valid(), delivered: true }, "2026-12-25")).toBe(false));
+  it("le paiement ne supprime pas l’alerte de récupération", () => expect(isCustomerOrderDue(Object.assign(valid(), { paid: true }), "2026-12-25")).toBe(true));
+  it("suit le jour du PDV au passage de minuit", () => expect(customerOrderDay(new Date("2026-12-24T23:30:00Z"))).toBe("2026-12-25"));
+  it("la consultation seule ne permet pas de saisir", () => { expect(canManageCustomerOrders("viewer")).toBe(false); expect(canManageCustomerOrders(null)).toBe(false); });
+  it.each(["admin", "regional_admin", "manager", "operator"] as const)("permet la saisie au rôle %s dans son PDV", (role) => expect(canManageCustomerOrders(role)).toBe(true));
+});

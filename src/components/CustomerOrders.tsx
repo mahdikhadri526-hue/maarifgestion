@@ -1,0 +1,83 @@
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
+import { CalendarDays, Plus, BellRing, Pencil, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { useAuth } from "@/contexts/AuthContext";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { customerOrderDay, canManageCustomerOrders, countDueCustomerOrders, loadCustomerOrders, saveCustomerOrder, validateCustomerOrder, type CustomerOrderInput, type CustomerOrder } from "@/lib/customerOrders";
+import { formatDateFR } from "@/lib/utils";
+
+function useOrderDay() {
+  const [day, setDay] = useState(customerOrderDay);
+  useEffect(() => { const timer = setInterval(() => setDay(customerOrderDay()), 30000); return () => clearInterval(timer); }, []);
+  return day;
+}
+export function CustomerOrdersAlert({ onOpen }: { onOpen: (day: string) => void }) {
+  const { pdvId, user } = useAuth();
+  const day = useOrderDay();
+  const query = useQuery({ queryKey: ["customer-orders-due", user?.id, pdvId, day], enabled: !!pdvId && !!user, queryFn: () => countDueCustomerOrders(pdvId!, day), refetchInterval: 60000 });
+  if (query.isError) return <p className="mt-4 text-sm text-destructive">Impossible de vérifier les commandes du jour. <Button variant="link" onClick={() => void query.refetch()}>Réessayer</Button></p>;
+  if (!query.data) return null;
+  return <div role="alert" className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/10 p-4">
+    <BellRing className="h-5 w-5 shrink-0 text-primary" /><div className="flex-1"><p className="font-semibold">Commandes à récupérer aujourd’hui</p><p className="text-sm">{query.data} commande{query.data > 1 ? "s" : ""} non livrée{query.data > 1 ? "s" : ""} — {formatDateFR(day)}</p></div>
+    <Button size="sm" onClick={() => onOpen(day)}>Voir les commandes du jour</Button>
+  </div>;
+}
+const emptyOrder = (): CustomerOrderInput => ({ order_kind: "client", pickup_date: customerOrderDay(), customer_name: "", phone: "", taken_by: "", delivered: false, paid: false, items: [{ product_name: "", quantity: 1 }] });
+export function CustomerOrders() {
+  const { pdvId, user, role } = useAuth();
+  const canEdit = canManageCustomerOrders(role);
+  const client = useQueryClient();
+  const [params, setParams] = useSearchParams();
+  const day = params.get("customer_order_day") ?? "";
+  const page = Math.max(0, Number(params.get("customer_order_page")) || 0);
+  const changeParams = (values: Record<string, string>) => setParams((previous) => { const next = new URLSearchParams(previous); Object.entries(values).forEach(([key, value]) => value ? next.set(key, value) : next.delete(key)); return next; });
+  const [form, setForm] = useState<CustomerOrderInput | null>(null);
+  const [editingId, setEditingId] = useState<string>();
+  const query = useQuery({ queryKey: ["customer-orders", user?.id, pdvId, day, page], enabled: !!pdvId && !!user, queryFn: () => loadCustomerOrders(pdvId!, page, day) });
+  const mutation = useMutation({ mutationFn: () => saveCustomerOrder(pdvId!, form!, editingId), onSuccess: async () => { setForm(null); setEditingId(undefined); await Promise.all([client.invalidateQueries({ queryKey: ["customer-orders"] }), client.invalidateQueries({ queryKey: ["customer-orders-due"] })]); toast.success("Commande enregistrée"); }, onError: (error: Error) => toast.error(error.message) });
+  const edit = (order: CustomerOrder) => { setEditingId(order.id); setForm({ ...order, items: order.items.map((item) => ({ ...item })) }); };
+  const patch = (values: Partial<CustomerOrderInput>) => setForm((current) => current && ({ ...current, ...values }));
+  if (!pdvId) return <p>Sélectionnez un PDV pour consulter les commandes.</p>;
+  return <div className="space-y-4">
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="space-y-1"><Label htmlFor="order-day">Date de récupération — filtre</Label><div className="flex gap-2"><Input id="order-day" type="date" value={day} onChange={(e) => changeParams({ customer_order_day: e.target.value, customer_order_page: "" })} /><Button variant="outline" onClick={() => changeParams({ customer_order_day: "", customer_order_page: "" })}>Toutes</Button></div></div>
+      {canEdit && !form && <Button onClick={() => { setEditingId(undefined); setForm(emptyOrder()); }}><Plus className="h-4 w-4" />Nouvelle commande</Button>}
+    </div>
+    {form && canEdit && <form aria-label="Saisie de commande" className="rounded-xl border bg-card p-4 space-y-4" onSubmit={(e) => { e.preventDefault(); const invalid = validateCustomerOrder(form); if (invalid) toast.error(invalid); else mutation.mutate(); }}>
+      <h2 className="font-semibold">{editingId ? "Modifier la commande" : "Nouvelle commande"}</h2>
+      <fieldset disabled={mutation.isPending} className="space-y-4">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1"><Label>Type de commande</Label><Select value={form.order_kind} onValueChange={(value: "client" | "traiteur") => patch({ order_kind: value })}><SelectTrigger aria-label="Type de commande"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="client">Client</SelectItem><SelectItem value="traiteur">Traiteur</SelectItem></SelectContent></Select></div>
+          <div className="space-y-1"><Label htmlFor="pickup-date">Date de récupération</Label><Input id="pickup-date" type="date" required value={form.pickup_date} onChange={(e) => patch({ pickup_date: e.target.value })} /></div>
+          <div className="space-y-1"><Label htmlFor="customer-name">Nom du client</Label><Input id="customer-name" required maxLength={120} value={form.customer_name} onChange={(e) => patch({ customer_name: e.target.value })} /></div>
+          <div className="space-y-1"><Label htmlFor="customer-phone">Numéro de téléphone</Label><Input id="customer-phone" type="tel" required maxLength={40} value={form.phone} onChange={(e) => patch({ phone: e.target.value })} /></div>
+          <div className="space-y-1 sm:col-span-2"><Label htmlFor="taken-by">Personne qui a pris la commande</Label><Input id="taken-by" required maxLength={120} value={form.taken_by} onChange={(e) => patch({ taken_by: e.target.value })} /></div>
+        </div>
+        <div className="space-y-2"><h3 className="text-sm font-semibold">Produits et nombres</h3>{form.items.map((item, index) => <div key={index} className="flex items-end gap-2">
+          <div className="min-w-0 flex-1 space-y-1"><Label htmlFor={`order-product-${index}`}>Produit {index + 1}</Label><Input id={`order-product-${index}`} required maxLength={160} value={item.product_name} onChange={(e) => patch({ items: form.items.map((row, i) => i === index ? { ...row, product_name: e.target.value } : row) })} /></div>
+          <div className="w-24 space-y-1"><Label htmlFor={`order-quantity-${index}`}>Nombre {index + 1}</Label><Input id={`order-quantity-${index}`} type="number" min="0.001" max="1000000" step="any" required value={item.quantity || ""} onChange={(e) => patch({ items: form.items.map((row, i) => i === index ? { ...row, quantity: Number(e.target.value) } : row) })} /></div>
+          <Button type="button" variant="outline" size="icon" aria-label={`Retirer le produit ${index + 1}`} disabled={form.items.length === 1} onClick={() => patch({ items: form.items.filter((_, i) => i !== index) })}><Trash2 className="h-4 w-4" /></Button>
+        </div>)}<Button type="button" variant="outline" disabled={form.items.length >= 100} onClick={() => patch({ items: [...form.items, { product_name: "", quantity: 1 }] })}><Plus className="h-4 w-4" />Ajouter un produit</Button></div>
+        <div className="grid gap-3 sm:grid-cols-2">{([{ key: "delivered", label: "Livré", yes: "Oui, livré", no: "Non, pas encore livré" }, { key: "paid", label: "Payé", yes: "Oui, payé", no: "Non, pas encore payé" }] as const).map(({ key, label, yes, no }) => <div key={key} className="space-y-1"><Label>{label}</Label><Select value={String(form[key])} onValueChange={(value) => patch({ [key]: value === "true" })}><SelectTrigger aria-label={label}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="false">{no}</SelectItem><SelectItem value="true">{yes}</SelectItem></SelectContent></Select></div>)}</div>
+        <div className="flex gap-2"><Button type="submit">{mutation.isPending ? "Enregistrement…" : "Enregistrer la commande"}</Button><Button type="button" variant="outline" onClick={() => setForm(null)}>Annuler</Button></div>
+      </fieldset>
+    </form>}
+    {query.isPending ? <p className="text-muted-foreground">Chargement des commandes…</p> : query.isError ? <div role="alert" className="text-destructive">Impossible de charger les commandes. <Button variant="outline" onClick={() => void query.refetch()}>Réessayer</Button></div> : <>
+      <p className="text-sm text-muted-foreground">{query.data.total} commande{query.data.total > 1 ? "s" : ""}</p>
+      {!query.data.rows.length && <p className="rounded-xl border bg-card p-6 text-center text-muted-foreground">Aucune commande pour ce filtre.</p>}
+      <div className="grid gap-3 lg:grid-cols-2">{query.data.rows.map((order) => <article aria-label={`Commande de ${order.customer_name}`} key={order.id} className="rounded-xl border bg-card p-4 space-y-3">
+        <div className="flex items-start justify-between gap-2"><div><h2 className="font-semibold">{order.customer_name}</h2><p className="text-sm text-muted-foreground">{order.order_kind === "traiteur" ? "Traiteur" : "Client"} · {order.phone}</p></div>{canEdit && <Button variant="outline" size="sm" onClick={() => edit(order)} aria-label={`Modifier la commande de ${order.customer_name}`}><Pencil className="h-4 w-4" />Modifier</Button>}</div>
+        <p className="flex items-center gap-2 text-sm"><CalendarDays className="h-4 w-4 text-primary" />Récupération : {formatDateFR(order.pickup_date)}</p>
+        <ul className="divide-y rounded-lg border px-3">{order.items.map((item, i) => <li key={i} className="flex justify-between gap-2 py-2 text-sm"><span>{item.product_name}</span><strong>× {item.quantity}</strong></li>)}</ul>
+        <div className="flex flex-wrap gap-2 text-xs"><span className={`rounded-full px-2 py-1 ${order.delivered ? "bg-success/10 text-success" : "bg-muted text-foreground"}`}>{order.delivered ? "Livré" : "Non livré"}</span><span className={`rounded-full px-2 py-1 ${order.paid ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}`}>{order.paid ? "Payé" : "Pas encore payé"}</span></div>
+        <p className="text-sm text-muted-foreground">Commande prise par : <span className="font-medium text-foreground">{order.taken_by}</span></p>
+      </article>)}</div>
+      <div className="flex items-center justify-between gap-2"><Button variant="outline" disabled={page === 0} onClick={() => changeParams({ customer_order_page: String(page - 1) })}>Précédent</Button><span className="text-sm">Page {page + 1}</span><Button variant="outline" disabled={(page + 1) * 20 >= query.data.total} onClick={() => changeParams({ customer_order_page: String(page + 1) })}>Suivant</Button></div>
+    </>}
+  </div>;
+}

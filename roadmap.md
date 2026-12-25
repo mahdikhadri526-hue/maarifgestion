@@ -215,3 +215,5 @@
 - [x] Coffre : boutons Comptage 1/2 et comptages supplémentaires configurables par PDV uniquement par admin ; 33 tests réussis ; ajout, sauvegarde et retrait testés sur téléphone avec compte d’essai, refus opérateur vérifié, données et accès d’essai retirés, historique conservé, non publié.
 
 - [x] Noms libres et choix ajoutables/retirables/restaurables par admin pour coffre et caisse ; 31 tests réussis, renommage et sauvegarde des deux parcours vérifiés sur téléphone avec compte d’essai, nom historique conservé, données d’essai retirées, non publié.
+
+- [x] Commandes clients/traiteurs : saisie et modification par PDV, produits/quantités, livraison/paiement et alerte du jour de récupération sur le tableau de bord ; 22 tests réussis, sauvegarde et relecture réelles, alerte puis retrait après livraison, téléphone et refus réel de modification lecteur vérifiés avec compte d’essai ; données et accès temporaires retirés, non publié.
