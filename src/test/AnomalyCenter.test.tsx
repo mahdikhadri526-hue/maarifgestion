@@ -30,6 +30,10 @@ async function open() {
 }
 it("affiche uniquement les anomalies de la table choisie sans recalculer la note", async () => {
   await open();
+  expect(screen.queryByRole("region", { name: "Anomalies — Nettoyage" })).not.toBeInTheDocument();
+  expect(screen.queryByText("Température non saisie")).not.toBeInTheDocument();
+  expect(screen.queryByText("Note du PDV")).not.toBeInTheDocument();
+  expect(screen.queryByPlaceholderText("Rechercher…")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Nettoyage" }));
   const table = screen.getByRole("region", { name: "Anomalies — Nettoyage" });
   expect(within(table).getByText("Zone laboratoire")).toBeVisible();
@@ -40,6 +44,15 @@ it("affiche uniquement les anomalies de la table choisie sans recalculer la note
   expect(within(screen.getByRole("region", { name: "Anomalies — Températures frigos" })).getByText("Température non saisie")).toBeVisible();
   expect(within(screen.getByRole("region", { name: "Anomalies — Autocontrôle" })).getByText("Autocontrôle — Pâtes")).toBeVisible();
   expect(state.analyze).toHaveBeenCalledTimes(1);
+});
+it("revient aux tables seules après une nouvelle analyse", async () => {
+  await open();
+  fireEvent.click(screen.getByRole("button", { name: "Nettoyage" }));
+  expect(screen.getByRole("region", { name: "Anomalies — Nettoyage" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Analyser" }));
+  await screen.findByRole("button", { name: "Analyser" });
+  await vi.waitFor(() => expect(screen.queryByRole("region", { name: "Anomalies — Nettoyage" })).not.toBeInTheDocument());
+  expect(screen.getByRole("region", { name: "Anomalies par table" })).toBeVisible();
 });
 it("conserve recherche et gravité dans la table sélectionnée et permet une table sans anomalie", async () => {
   await open();

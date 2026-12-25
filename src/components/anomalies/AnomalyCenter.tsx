@@ -30,11 +30,11 @@ export function AnomalyCenter({ onBack }: { onBack: () => void }) {
   const { pdvs, isAdmin, isRegionalAdmin } = useAuth();
   const [params, setParams] = useSearchParams();
   const tableParam = params.get("anomaly_table");
-  const tableFilter = ANOMALY_TABLES.some((table) => table.id === tableParam) ? tableParam as AnomalyTableId : "all";
-  const selectTable = (id: AnomalyTableId | "all") => {
+  const tableFilter = tableParam === "all" ? "all" : ANOMALY_TABLES.some((table) => table.id === tableParam) ? tableParam as AnomalyTableId : null;
+  const selectTable = (id: AnomalyTableId | "all" | null) => {
     setParams((previous) => {
       const next = new URLSearchParams(previous);
-      if (id === "all") next.delete("anomaly_table");
+      if (id === null) next.delete("anomaly_table");
       else next.set("anomaly_table", id);
       return next;
     }, { replace: true });
@@ -61,7 +61,7 @@ export function AnomalyCenter({ onBack }: { onBack: () => void }) {
 
 
   const pdvName = pdvs.find((p) => p.id === pdvId)?.name ?? "";
-  const reset = () => { setRows(null); setScore(null); selectTable("all"); };
+  const reset = () => { setRows(null); setScore(null); selectTable(null); };
 
   const applyRules = () => {
     const cleaned = draftRules.map((r) => ({
@@ -112,7 +112,7 @@ export function AnomalyCenter({ onBack }: { onBack: () => void }) {
       const result = await analyzePdv(pdvId, start, end);
       setRows(result.rows);
       setPostponed(result.postponedCount);
-      selectTable("all");
+      selectTable(null);
       setScore(computeScore(result.rows, result.postponedCount, rules));
 
     } catch (e: any) {
@@ -241,7 +241,7 @@ export function AnomalyCenter({ onBack }: { onBack: () => void }) {
           >
             <Settings2 className="h-4 w-4 mr-2" /> Barème de notation
           </Button>
-          {rows && (
+          {rows && tableFilter !== null && (
             <Input
               placeholder="Rechercher…"
               value={search}
@@ -252,7 +252,7 @@ export function AnomalyCenter({ onBack }: { onBack: () => void }) {
         </div>
       </div>
 
-      {rows && score && (
+      {rows && score && tableFilter !== null && (
         <div className="bg-card border rounded-xl p-4 space-y-3">
           <div className="flex flex-wrap items-center gap-4">
             <div className="flex items-baseline gap-2">
@@ -399,7 +399,7 @@ export function AnomalyCenter({ onBack }: { onBack: () => void }) {
         </section>
       )}
 
-      {rows && (
+      {rows && tableFilter !== null && (
         <div className="grid grid-cols-3 gap-3" aria-label={`Gravité — ${selectedTableLabel}`}>
           <button
             onClick={() => setSevFilter(sevFilter === "urgent" ? "all" : "urgent")}
@@ -425,7 +425,7 @@ export function AnomalyCenter({ onBack }: { onBack: () => void }) {
         </div>
       )}
 
-      {rows && (
+      {rows && tableFilter !== null && (
         <div className="space-y-4" aria-live="polite">
           <div>
             <h3 className="font-semibold">{selectedTableLabel}</h3>
