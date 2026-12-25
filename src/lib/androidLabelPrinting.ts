@@ -85,6 +85,9 @@ function renderJob(job: AndroidLabelJob, template: string, tag: string) {
   // Android inflates the text of longer labels (Tartes) at print time unless told not to, which
   // made them print far larger than measured. The traceability code stays on the right.
   const nameStyle = `.lbl-frame-${tag},.lbl-frame-${tag} *{-webkit-text-size-adjust:100%!important;text-size-adjust:100%!important;max-height:999999px}`
+    // Strengthen thin glyphs for Android's thermal rasterization, in both measurement and print.
+    // This print-only override never changes the saved typography or the Datamax renderer.
+    + `.lbl-content-${tag} [data-label-line]:not([data-label-line="logo"]),.lbl-content-${tag} [data-label-line]:not([data-label-line="logo"]) *{color:#000!important;-webkit-text-fill-color:#000!important;font-weight:700!important;opacity:1!important;text-shadow:none!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}`
     + `.lbl-content-${tag} [data-label-line]:not([data-label-line="logo"]){left:0!important;text-align:center!important;overflow-wrap:anywhere;white-space:normal}`
     + `.lbl-content-${tag} [data-label-line="tracabilite"]{text-align:right!important}`;
   return { layout, style: scope(style).replace(/html,body\{[^}]*\}/, "") + nameStyle, body: scope(body) };
