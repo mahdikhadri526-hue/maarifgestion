@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { customerOrderDay, canManageCustomerOrders, countDueCustomerOrders, loadCustomerOrders, saveCustomerOrder, markCustomerOrderHandedOver, validateCustomerOrder, type CustomerOrderInput, type CustomerOrder } from "@/lib/customerOrders";
+import { customerOrderDay, canManageCustomerOrders, countDueCustomerOrders, loadCustomerOrders, searchCustomerOrderContacts, saveCustomerOrder, markCustomerOrderHandedOver, validateCustomerOrder, type CustomerOrderInput, type CustomerOrder } from "@/lib/customerOrders";
 import { formatDateFR } from "@/lib/utils";
 
 function useOrderDay() {
@@ -39,8 +39,13 @@ export function CustomerOrders() {
   const changeParams = (values: Record<string, string>) => setParams((previous) => { const next = new URLSearchParams(previous); Object.entries(values).forEach(([key, value]) => value ? next.set(key, value) : next.delete(key)); return next; });
   const [form, setForm] = useState<CustomerOrderInput | null>(null);
   const [editingId, setEditingId] = useState<string>();
+  const [contactsOpen, setContactsOpen] = useState(false);
+  const [contactSearch, setContactSearch] = useState("");
+  useEffect(() => { const timer = setTimeout(() => setContactSearch(form?.customer_name ?? ""), 200); return () => clearTimeout(timer); }, [form?.customer_name]);
+  useEffect(() => { setContactsOpen(false); }, [pdvId, form?.order_kind, !!form]);
+  const contacts = useQuery({ queryKey: ["customer-order-contacts", user?.id, pdvId, form?.order_kind, contactSearch], enabled: !!pdvId && !!user && !!form && contactsOpen, queryFn: () => searchCustomerOrderContacts(pdvId!, form!.order_kind, contactSearch) });
   const query = useQuery({ queryKey: ["customer-orders", user?.id, pdvId, page, status], enabled: !!pdvId && !!user, queryFn: () => loadCustomerOrders(pdvId!, page, "", status) });
-  const mutation = useMutation({ mutationFn: () => saveCustomerOrder(pdvId!, form!, editingId), onSuccess: async () => { setForm(null); setEditingId(undefined); await Promise.all([client.invalidateQueries({ queryKey: ["customer-orders"] }), client.invalidateQueries({ queryKey: ["customer-orders-due"] })]); toast.success("Commande enregistrée"); }, onError: (error: Error) => toast.error(error.message) });
+  const mutation = useMutation({ mutationFn: () => saveCustomerOrder(pdvId!, form!, editingId), onSuccess: async () => { setForm(null); setEditingId(undefined); await Promise.all([client.invalidateQueries({ queryKey: ["customer-orders"] }), client.invalidateQueries({ queryKey: ["customer-orders-due"] }), client.invalidateQueries({ queryKey: ["customer-order-contacts"] })]); toast.success("Commande enregistrée"); }, onError: (error: Error) => toast.error(error.message) });
   const handover = useMutation({ mutationFn: (order: CustomerOrder) => markCustomerOrderHandedOver(pdvId!, order.id), onSuccess: async (_, order) => { if (editingId === order.id) { setForm(null); setEditingId(undefined); } await Promise.all([client.invalidateQueries({ queryKey: ["customer-orders"] }), client.invalidateQueries({ queryKey: ["customer-orders-due"] })]); toast.success(order.fulfillment_method === "delivery" ? "Commande livrée" : "Commande récupérée"); }, onError: (error: Error) => toast.error(error.message) });
   const edit = (order: CustomerOrder) => { setEditingId(order.id); setForm({ ...order, items: order.items.map((item) => ({ ...item })) }); };
   const patch = (values: Partial<CustomerOrderInput>) => setForm((current) => current && ({ ...current, ...values }));
@@ -55,7 +60,12 @@ export function CustomerOrders() {
       <fieldset disabled={mutation.isPending} className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1"><Label>Type de commande</Label><Select value={form.order_kind} onValueChange={(value: "client" | "traiteur") => patch({ order_kind: value })}><SelectTrigger aria-label="Type de commande"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="client">Client</SelectItem><SelectItem value="traiteur">Traiteur</SelectItem></SelectContent></Select></div>
-          <div className="space-y-1"><Label htmlFor="customer-name">Nom du client</Label><Input id="customer-name" required maxLength={120} value={form.customer_name} onChange={(e) => patch({ customer_name: e.target.value })} /></div>
+          <div className="space-y-1" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setContactsOpen(false); }}>
+            <Label htmlFor="customer-name">Nom du client</Label><Input id="customer-name" required maxLength={120} autoComplete="off" aria-expanded={contactsOpen} aria-controls={contactsOpen ? "order-contacts" : undefined} value={form.customer_name} onFocus={() => setContactsOpen(true)} onClick={() => setContactsOpen(true)} onKeyDown={(e) => { if (e.key === "Escape") setContactsOpen(false); }} onChange={(e) => { patch({ customer_name: e.target.value }); setContactsOpen(true); }} />
+            {contactsOpen && <div id="order-contacts" className="max-h-48 overflow-y-auto rounded-md border bg-popover p-1">
+              {contacts.isPending ? <p className="p-2 text-sm text-muted-foreground">Chargement des noms…</p> : contacts.isError ? <p className="p-2 text-sm text-destructive">Impossible de charger les noms. <Button type="button" variant="link" onClick={() => void contacts.refetch()}>Réessayer</Button></p> : contacts.data?.length ? <ul aria-label="Clients et traiteurs enregistrés">{contacts.data.map((contact) => <li key={JSON.stringify([contact.customer_name, contact.phone])}><Button type="button" variant="ghost" className="h-auto w-full justify-start whitespace-normal text-left" onClick={() => { patch({ customer_name: contact.customer_name, phone: contact.phone }); setContactsOpen(false); }}><span>{contact.customer_name} · {contact.phone}</span></Button></li>)}</ul> : <p className="p-2 text-sm text-muted-foreground">Aucun nom enregistré correspondant. Vous pouvez saisir un nouveau client.</p>}
+            </div>}
+          </div>
           <div className="space-y-1"><Label>Livraison ou récupération sur place</Label><Select value={form.fulfillment_method ?? ""} onValueChange={(value: "delivery" | "pickup") => patch({ fulfillment_method: value })}><SelectTrigger aria-label="Livraison ou récupération sur place"><SelectValue placeholder="Choisir le mode" /></SelectTrigger><SelectContent><SelectItem value="delivery">Livraison</SelectItem><SelectItem value="pickup">Récupération sur place</SelectItem></SelectContent></Select></div>
           <div className="space-y-1"><Label htmlFor="pickup-date">Date de récupération</Label><Input id="pickup-date" type="date" required value={form.pickup_date} onChange={(e) => patch({ pickup_date: e.target.value })} /></div>
           <div className="space-y-1"><Label htmlFor="taken-by">Personne qui a pris la commande</Label><Input id="taken-by" required maxLength={120} value={form.taken_by} onChange={(e) => patch({ taken_by: e.target.value })} /></div>
@@ -67,7 +77,8 @@ export function CustomerOrders() {
           <Button type="button" variant="outline" size="icon" aria-label={`Retirer le produit ${index + 1}`} disabled={form.items.length === 1} onClick={() => patch({ items: form.items.filter((_, i) => i !== index) })}><Trash2 className="h-4 w-4" /></Button>
         </div>)}<Button type="button" variant="outline" disabled={form.items.length >= 100} onClick={() => patch({ items: [...form.items, { product_name: "", quantity: 1 }] })}><Plus className="h-4 w-4" />Ajouter un produit</Button></div>
         <div className="grid gap-3 sm:grid-cols-2">{([{ key: "delivered", label: "Commande remise", yes: "Oui, commande remise", no: "Non, en attente de remise" }, { key: "paid", label: "Payé", yes: "Oui, payé", no: "Non, pas encore payé" }] as const).map(({ key, label, yes, no }) => <div key={key} className="space-y-1"><Label>{label}</Label><Select value={String(form[key])} onValueChange={(value) => patch({ [key]: value === "true" })}><SelectTrigger aria-label={label}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="false">{no}</SelectItem><SelectItem value="true">{yes}</SelectItem></SelectContent></Select></div>)}</div>
-        <div className="flex gap-2"><Button type="submit">{mutation.isPending ? "Enregistrement…" : "Enregistrer la commande"}</Button><Button type="button" variant="outline" onClick={() => setForm(null)}>Annuler</Button></div>
+        {validateCustomerOrder(form) && <p className="text-sm text-muted-foreground">Toutes les cases doivent être remplies. {validateCustomerOrder(form)}</p>}
+        <div className="flex gap-2"><Button type="submit" disabled={mutation.isPending || !!validateCustomerOrder(form)}>{mutation.isPending ? "Enregistrement…" : "Enregistrer la commande"}</Button><Button type="button" variant="outline" onClick={() => setForm(null)}>Annuler</Button></div>
       </fieldset>
     </form>}
     {query.isPending ? <p className="text-muted-foreground">Chargement des commandes…</p> : query.isError ? <div role="alert" className="text-destructive">Impossible de charger les commandes. <Button variant="outline" onClick={() => void query.refetch()}>Réessayer</Button></div> : <>

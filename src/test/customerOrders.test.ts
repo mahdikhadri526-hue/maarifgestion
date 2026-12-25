@@ -1,9 +1,30 @@
 import { describe, expect, it, vi } from "vitest";
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: vi.fn() } }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: vi.fn(), rpc: vi.fn() } }));
 import { supabase } from "@/integrations/supabase/client";
-import { canManageCustomerOrders, customerOrderDay, isCustomerOrderDue, loadCustomerOrders, markCustomerOrderHandedOver, validateCustomerOrder, type CustomerOrderInput } from "@/lib/customerOrders";
+import { canManageCustomerOrders, customerOrderDay, isCustomerOrderDue, loadCustomerOrders, markCustomerOrderHandedOver, saveCustomerOrder, searchCustomerOrderContacts, validateCustomerOrder, type CustomerOrderInput } from "@/lib/customerOrders";
 const valid = (): CustomerOrderInput => ({ fulfillment_method: "pickup", order_kind: "traiteur", pickup_date: "2026-12-25", customer_name: "Client essai", phone: "0600000000", taken_by: "Samir", paid: false, delivered: false, items: [{ product_name: "Cake", quantity: 3 }, { product_name: "Tarte", quantity: 2 }] });
 describe("Commandes clients et traiteurs", () => {
+  it.each(["fulfillment_method", "order_kind", "pickup_date", "customer_name", "phone", "taken_by"] as const)("ne lance aucune sauvegarde si %s est vide", async (key) => {
+    vi.mocked(supabase.rpc).mockClear();
+    await expect(saveCustomerOrder("pdv-test", { ...valid(), [key]: "" } as CustomerOrderInput)).rejects.toThrow();
+    expect(supabase.rpc).not.toHaveBeenCalled();
+  });
+  it.each(["delivered", "paid"] as const)("refuse le statut %s manquant", (key) => expect(validateCustomerOrder({ ...valid(), [key]: undefined })).not.toBeNull());
+  it("ne sauvegarde pas une ligne produit incomplète", async () => {
+    vi.mocked(supabase.rpc).mockClear();
+    await expect(saveCustomerOrder("pdv-test", { ...valid(), items: [{ product_name: "", quantity: 1 }] })).rejects.toThrow();
+    expect(supabase.rpc).not.toHaveBeenCalled();
+  });
+  it.each(["client", "traiteur"] as const)("retrouve les noms et téléphones %s uniquement dans le PDV demandé", async (kind) => {
+    const contact = { customer_name: "Client essai", phone: "0600000000" };
+    vi.mocked(supabase.rpc).mockResolvedValue({ data: [contact], error: null } as never);
+    expect(await searchCustomerOrderContacts("pdv-test", kind, " Client ")).toEqual([contact]);
+    expect(supabase.rpc).toHaveBeenLastCalledWith("search_customer_order_contacts", { p_pdv_id: "pdv-test", p_order_kind: kind, p_search: "Client" });
+  });
+  it("signale un échec de lecture des clients", async () => {
+    vi.mocked(supabase.rpc).mockResolvedValue({ data: null, error: new Error("Accès refusé") } as never);
+    await expect(searchCustomerOrderContacts("pdv-test", "client", "")).rejects.toThrow("Accès refusé");
+  });
   it("marque uniquement la remise de la commande ciblée sans changer le paiement ni les produits", async () => {
     const query = { update: vi.fn(), eq: vi.fn(), select: vi.fn(), single: vi.fn().mockResolvedValue({ data: { id: "order-test" }, error: null }) };
     query.update.mockReturnValue(query); query.eq.mockReturnValue(query); query.select.mockReturnValue(query);

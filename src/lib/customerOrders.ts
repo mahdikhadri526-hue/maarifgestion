@@ -27,6 +27,7 @@ export function validateCustomerOrder(input: CustomerOrderInput): string | null 
   if (!input.customer_name.trim() || input.customer_name.trim().length > 120) return "Renseignez le nom du client (120 caractères maximum).";
   if (!input.phone.trim() || input.phone.trim().length > 40) return "Renseignez le numéro de téléphone (40 caractères maximum).";
   if (!input.taken_by.trim() || input.taken_by.trim().length > 120) return "Renseignez la personne qui a pris la commande (120 caractères maximum).";
+  if (typeof input.delivered !== "boolean" || typeof input.paid !== "boolean") return "Renseignez les statuts de remise et de paiement.";
   if (!input.items.length || input.items.length > 100) return "Ajoutez au moins un produit (100 maximum).";
   if (input.items.some((item) => !item.product_name.trim() || item.product_name.trim().length > 160)) return "Renseignez chaque produit (160 caractères maximum).";
   if (input.items.some((item) => !Number.isFinite(item.quantity) || item.quantity <= 0 || item.quantity > 1000000)) return "Chaque quantité doit être positive (1 000 000 maximum).";
@@ -54,6 +55,11 @@ export async function countDueCustomerOrders(pdvId: string, day: string) {
   const { error, count } = await supabase.from("customer_orders").select("id", { count: "exact", head: true }).eq("pdv_id", pdvId).eq("pickup_date", day).eq("delivered", false);
   if (error) throw error;
   return count ?? 0;
+}
+export async function searchCustomerOrderContacts(pdvId: string, kind: CustomerOrderInput["order_kind"], search: string) {
+  const { data, error } = await supabase.rpc("search_customer_order_contacts", { p_pdv_id: pdvId, p_order_kind: kind, p_search: search.trim() });
+  if (error) throw error;
+  return data ?? [];
 }
 export async function saveCustomerOrder(pdvId: string, input: CustomerOrderInput, id?: string) {
   const invalid = validateCustomerOrder(input);

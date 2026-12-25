@@ -3991,6 +3991,13 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      search_customer_order_contacts: {
+        Args: { p_order_kind: string; p_pdv_id: string; p_search?: string }
+        Returns: {
+          customer_name: string
+          phone: string
+        }[]
+      }
       set_cleaning_quality: {
         Args: { _log_id: string; _task: string; _value: string }
         Returns: undefined
