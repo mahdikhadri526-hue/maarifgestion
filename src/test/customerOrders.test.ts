@@ -1,10 +1,30 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: vi.fn(), rpc: vi.fn() } }));
 import { supabase } from "@/integrations/supabase/client";
-import { canManageCustomerOrders, customerOrderDay, isCustomerOrderDue, loadCustomerOrders, markCustomerOrderHandedOver, saveCustomerOrder, searchCustomerOrderContacts, validateCustomerOrder, type CustomerOrderInput } from "@/lib/customerOrders";
-const valid = (): CustomerOrderInput => ({ fulfillment_method: "pickup", order_kind: "traiteur", pickup_date: "2026-12-25", customer_name: "Client essai", phone: "0600000000", taken_by: "Samir", paid: false, delivered: false, items: [{ product_name: "Cake", quantity: 3 }, { product_name: "Tarte", quantity: 2 }] });
+import { canManageCustomerOrders, countDueCustomerOrders, customerOrderDay, isCustomerOrderDue, loadCustomerOrders, markCustomerOrderHandedOver, saveCustomerOrder, searchCustomerOrderContacts, validateCustomerOrder, type CustomerOrderInput } from "@/lib/customerOrders";
+const valid = (): CustomerOrderInput => ({ fulfillment_method: "pickup", order_kind: "traiteur", pickup_date: "2026-12-25", pickup_time: "15:30", customer_name: "Client essai", phone: "0600000000", taken_by: "Samir", paid: false, delivered: false, items: [{ product_name: "Cake", quantity: 3 }, { product_name: "Tarte", quantity: 2 }] });
 describe("Commandes clients et traiteurs", () => {
-  it.each(["fulfillment_method", "order_kind", "pickup_date", "customer_name", "phone", "taken_by"] as const)("ne lance aucune sauvegarde si %s est vide", async (key) => {
+  it.each(["", undefined, null, "24:00", "12:60", "9:00"])("refuse une heure absente ou invalide : %s", (pickup_time) => {
+    expect(validateCustomerOrder({ ...valid(), pickup_time })).toBe("Renseignez l’heure de récupération.");
+  });
+  it.each(["00:00", "23:59", "15:30:00"])("accepte l’heure %s", (pickup_time) => {
+    expect(validateCustomerOrder({ ...valid(), pickup_time })).toBeNull();
+  });
+  it("enregistre l’heure choisie sans changer la date", async () => {
+    vi.mocked(supabase.rpc).mockResolvedValue({ data: "order-test", error: null } as never);
+    await saveCustomerOrder("pdv-test", valid());
+    expect(supabase.rpc).toHaveBeenLastCalledWith("save_customer_order", expect.objectContaining({ p_input: expect.objectContaining({ pickup_date: "2026-12-25", pickup_time: "15:30" }) }));
+  });
+  it("charge le rappel calculé à 24 h pour le PDV sélectionné", async () => {
+    vi.mocked(supabase.rpc).mockResolvedValue({ data: 3, error: null } as never);
+    expect(await countDueCustomerOrders("pdv-test")).toBe(3);
+    expect(supabase.rpc).toHaveBeenLastCalledWith("count_due_customer_orders", { p_pdv_id: "pdv-test" });
+  });
+  it("signale un échec du rappel", async () => {
+    vi.mocked(supabase.rpc).mockResolvedValue({ data: null, error: new Error("Lecture refusée") } as never);
+    await expect(countDueCustomerOrders("pdv-test")).rejects.toThrow("Lecture refusée");
+  });
+  it.each(["fulfillment_method", "order_kind", "pickup_date", "pickup_time", "customer_name", "phone", "taken_by"] as const)("ne lance aucune sauvegarde si %s est vide", async (key) => {
     vi.mocked(supabase.rpc).mockClear();
     await expect(saveCustomerOrder("pdv-test", { ...valid(), [key]: "" } as CustomerOrderInput)).rejects.toThrow();
     expect(supabase.rpc).not.toHaveBeenCalled();

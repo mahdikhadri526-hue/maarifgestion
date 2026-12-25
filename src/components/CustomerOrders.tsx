@@ -12,23 +12,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { customerOrderDay, canManageCustomerOrders, countDueCustomerOrders, loadCustomerOrders, searchCustomerOrderContacts, saveCustomerOrder, markCustomerOrderHandedOver, validateCustomerOrder, type CustomerOrderInput, type CustomerOrder } from "@/lib/customerOrders";
 import { formatDateFR } from "@/lib/utils";
 
-function useOrderDay() {
-  const [day, setDay] = useState(customerOrderDay);
-  useEffect(() => { const timer = setInterval(() => setDay(customerOrderDay()), 30000); return () => clearInterval(timer); }, []);
-  return day;
-}
 export function CustomerOrdersAlert({ onOpen }: { onOpen: () => void }) {
   const { pdvId, user } = useAuth();
-  const day = useOrderDay();
-  const query = useQuery({ queryKey: ["customer-orders-due", user?.id, pdvId, day], enabled: !!pdvId && !!user, queryFn: () => countDueCustomerOrders(pdvId!, day), refetchInterval: 60000 });
-  if (query.isError) return <p className="mt-4 text-sm text-destructive">Impossible de vérifier les commandes du jour. <Button variant="link" onClick={() => void query.refetch()}>Réessayer</Button></p>;
+  const query = useQuery({ queryKey: ["customer-orders-due", user?.id, pdvId], enabled: !!pdvId && !!user, queryFn: () => countDueCustomerOrders(pdvId!), refetchInterval: 60000 });
+  if (query.isError) return <p className="mt-4 text-sm text-destructive">Impossible de vérifier les commandes à remettre. <Button variant="link" onClick={() => void query.refetch()}>Réessayer</Button></p>;
   if (!query.data) return null;
   return <div role="alert" className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary/10 p-4">
-    <BellRing className="h-5 w-5 shrink-0 text-primary" /><div className="flex-1"><p className="font-semibold">Commandes à remettre aujourd’hui</p><p className="text-sm">{query.data} commande{query.data > 1 ? "s" : ""} en attente de remise — {formatDateFR(day)}</p></div>
-    <Button size="sm" onClick={() => onOpen()}>Voir les commandes du jour</Button>
+    <BellRing className="h-5 w-5 shrink-0 text-primary" /><div className="flex-1"><p className="font-semibold">Commandes à remettre — rappel 24 h avant</p><p className="text-sm">{query.data} commande{query.data > 1 ? "s" : ""} à remettre dans les prochaines 24 heures ou déjà en attente de remise</p></div>
+    <Button size="sm" onClick={() => onOpen()}>Voir les commandes</Button>
   </div>;
 }
-const emptyOrder = (): CustomerOrderInput => ({ fulfillment_method: "", order_kind: "client", pickup_date: customerOrderDay(), customer_name: "", phone: "", taken_by: "", delivered: false, paid: false, items: [{ product_name: "", quantity: 1 }] });
+const emptyOrder = (): CustomerOrderInput => ({ fulfillment_method: "", order_kind: "client", pickup_date: customerOrderDay(), pickup_time: "", customer_name: "", phone: "", taken_by: "", delivered: false, paid: false, items: [{ product_name: "", quantity: 1 }] });
 export function CustomerOrders() {
   const { pdvId, user, role } = useAuth();
   const canEdit = canManageCustomerOrders(role);
@@ -68,6 +62,7 @@ export function CustomerOrders() {
           </div>
           <div className="space-y-1"><Label>Livraison ou récupération sur place</Label><Select value={form.fulfillment_method ?? ""} onValueChange={(value: "delivery" | "pickup") => patch({ fulfillment_method: value })}><SelectTrigger aria-label="Livraison ou récupération sur place"><SelectValue placeholder="Choisir le mode" /></SelectTrigger><SelectContent><SelectItem value="delivery">Livraison</SelectItem><SelectItem value="pickup">Récupération sur place</SelectItem></SelectContent></Select></div>
           <div className="space-y-1"><Label htmlFor="pickup-date">Date de récupération</Label><Input id="pickup-date" type="date" required value={form.pickup_date} onChange={(e) => patch({ pickup_date: e.target.value })} /></div>
+          <div className="space-y-1"><Label htmlFor="pickup-time">Heure de récupération</Label><Input id="pickup-time" type="time" required value={form.pickup_time?.slice(0, 5) ?? ""} onChange={(e) => patch({ pickup_time: e.target.value })} /></div>
           <div className="space-y-1"><Label htmlFor="taken-by">Personne qui a pris la commande</Label><Input id="taken-by" required maxLength={120} value={form.taken_by} onChange={(e) => patch({ taken_by: e.target.value })} /></div>
           <div className="space-y-1"><Label htmlFor="customer-phone">Numéro de téléphone</Label><Input id="customer-phone" type="tel" required maxLength={40} value={form.phone} onChange={(e) => patch({ phone: e.target.value })} /></div>
         </div>
@@ -86,7 +81,7 @@ export function CustomerOrders() {
       {!query.data.rows.length && <p className="rounded-xl border bg-card p-6 text-center text-muted-foreground">{status === "history" ? "Aucune commande dans l’historique." : "Aucune commande en cours."}</p>}
       <div className="grid gap-3 lg:grid-cols-2">{query.data.rows.map((order) => <article aria-label={`Commande de ${order.customer_name}`} key={order.id} className="rounded-xl border bg-card p-4 space-y-3">
         <div className="flex items-start justify-between gap-2"><div><h2 className="font-semibold">{order.customer_name}</h2><p className="text-sm text-muted-foreground">{order.order_kind === "traiteur" ? "Traiteur" : "Client"} · {order.phone}</p></div>{canEdit && <Button variant="outline" size="sm" onClick={() => edit(order)} aria-label={`Modifier la commande de ${order.customer_name}`}><Pencil className="h-4 w-4" />Modifier</Button>}</div>
-        <p className="flex items-center gap-2 text-sm"><CalendarDays className="h-4 w-4 text-primary" />{order.fulfillment_method === "delivery" ? "Livraison" : "Récupération"} : {formatDateFR(order.pickup_date)}</p>
+        <p className="flex items-center gap-2 text-sm"><CalendarDays className="h-4 w-4 text-primary" />{order.fulfillment_method === "delivery" ? "Livraison" : "Récupération"} : {formatDateFR(order.pickup_date)}{order.pickup_time ? ` à ${order.pickup_time.slice(0, 5)}` : " · Heure non renseignée"}</p>
         <p className="text-sm font-medium text-primary">{order.fulfillment_method === "delivery" ? "Livraison" : order.fulfillment_method === "pickup" ? "Récupération sur place" : "Mode de remise non renseigné"}</p>
         <ul className="divide-y rounded-lg border px-3">{order.items.map((item, i) => <li key={i} className="flex justify-between gap-2 py-2 text-sm"><span>{item.product_name}</span><strong>× {item.quantity}</strong></li>)}</ul>
         <div className="flex flex-wrap gap-2 text-xs"><span className={`rounded-full px-2 py-1 ${order.delivered ? "bg-success/10 text-success" : "bg-muted text-foreground"}`}>{order.fulfillment_method === "pickup" ? (order.delivered ? "Récupéré" : "Non récupéré") : (order.delivered ? "Livré" : "Non livré")}</span><span className={`rounded-full px-2 py-1 ${order.paid ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"}`}>{order.paid ? "Payé" : "Pas encore payé"}</span></div>

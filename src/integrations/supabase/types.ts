@@ -615,6 +615,7 @@ export type Database = {
           pdv_id: string
           phone: string
           pickup_date: string
+          pickup_time: string | null
           taken_by: string
           updated_at: string
         }
@@ -631,6 +632,7 @@ export type Database = {
           pdv_id: string
           phone: string
           pickup_date: string
+          pickup_time?: string | null
           taken_by: string
           updated_at?: string
         }
@@ -646,6 +648,7 @@ export type Database = {
           pdv_id?: string
           phone?: string
           pickup_date?: string
+          pickup_time?: string | null
           taken_by?: string
           updated_at?: string
         }
@@ -3973,6 +3976,16 @@ export type Database = {
       correct_tech_deadline: {
         Args: { _deadline: string; _issue_id: string }
         Returns: undefined
+      }
+      count_due_customer_orders: { Args: { p_pdv_id: string }; Returns: number }
+      customer_order_alert_due: {
+        Args: {
+          p_date: string
+          p_delivered: boolean
+          p_now?: string
+          p_time: string
+        }
+        Returns: boolean
       }
       extend_tech_deadline: {
         Args: { _deadline: string; _issue_id: string }

@@ -31,5 +31,10 @@ describe("Formulaire commande client / traiteur", () => {
     fireEvent.click(screen.getByRole("button", { name: /Nouvelle commande/i }));
     expect(screen.queryByLabelText("Commande remise")).toBeNull();
     expect(screen.getByLabelText("Payé")).toBeTruthy();
+    const time = screen.getByLabelText("Heure de récupération") as HTMLInputElement;
+    expect(time.type).toBe("time");
+    expect(time.required).toBe(true);
+    fireEvent.change(time, { target: { value: "15:30" } });
+    expect(time.value).toBe("15:30");
   });
 });

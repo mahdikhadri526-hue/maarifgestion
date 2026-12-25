@@ -5,7 +5,7 @@ import type { Json } from "@/integrations/supabase/types";
 export type CustomerOrderItem = { product_name: string; quantity: number; position?: number };
 export type CustomerOrderInput = {
   fulfillment_method?: "delivery" | "pickup" | "" | null;
-  order_kind: "client" | "traiteur"; pickup_date: string; customer_name: string;
+  order_kind: "client" | "traiteur"; pickup_date: string; pickup_time?: string | null; customer_name: string;
   phone: string; taken_by: string; delivered: boolean; paid: boolean; items: CustomerOrderItem[];
 };
 export type CustomerOrder = CustomerOrderInput & { id: string; pdv_id: string; created_at: string };
@@ -24,6 +24,7 @@ export function validateCustomerOrder(input: CustomerOrderInput): string | null 
   if (!["delivery", "pickup"].includes(input.fulfillment_method ?? "")) return "Choisissez Livraison ou Récupération sur place.";
   if (!["client", "traiteur"].includes(input.order_kind)) return "Choisissez Client ou Traiteur.";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.pickup_date) || Number.isNaN(Date.parse(input.pickup_date)) || new Date(input.pickup_date).toISOString().slice(0, 10) !== input.pickup_date) return "Renseignez la date de récupération.";
+  if (!/^([01]\d|2[0-3]):[0-5]\d(:00)?$/.test(input.pickup_time ?? "")) return "Renseignez l’heure de récupération.";
   if (!input.customer_name.trim() || input.customer_name.trim().length > 120) return "Renseignez le nom du client (120 caractères maximum).";
   if (!input.phone.trim() || input.phone.trim().length > 40) return "Renseignez le numéro de téléphone (40 caractères maximum).";
   if (!input.taken_by.trim() || input.taken_by.trim().length > 120) return "Renseignez la personne qui a pris la commande (120 caractères maximum).";
@@ -51,10 +52,10 @@ export async function loadCustomerOrders(pdvId: string, page: number, day: strin
   }
   return { rows, total };
 }
-export async function countDueCustomerOrders(pdvId: string, day: string) {
-  const { error, count } = await supabase.from("customer_orders").select("id", { count: "exact", head: true }).eq("pdv_id", pdvId).eq("pickup_date", day).eq("delivered", false);
+export async function countDueCustomerOrders(pdvId: string) {
+  const { error, data } = await supabase.rpc("count_due_customer_orders", { p_pdv_id: pdvId });
   if (error) throw error;
-  return count ?? 0;
+  return Number(data ?? 0);
 }
 export async function searchCustomerOrderContacts(pdvId: string, kind: CustomerOrderInput["order_kind"], search: string) {
   const { data, error } = await supabase.rpc("search_customer_order_contacts", { p_pdv_id: pdvId, p_order_kind: kind, p_search: search.trim() });

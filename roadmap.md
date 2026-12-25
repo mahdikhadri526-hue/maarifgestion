@@ -233,3 +233,5 @@
 - [x] Stock restant : toute la ligne d’en-tête figée en haut pendant le défilement dans le tableau, avec/sans Réf., Emballage, Glaces et regroupements ; ordinateur/téléphone vérifiés avec compte et données d’essai, 47 tests de stock réussis, calculs et Commande inchangés ; aucune donnée réelle modifiée, non publié.
 
 - [x] Stock restant : bouton indépendant Comptage mise en place (MEP g, pièces et directement en pièces), Réf./totaux conservés ; affichage seul/combiné et masquage ordinateur/téléphone vérifiés avec compte et données d’essai, 35 tests réussis, données/calculs/droits inchangés, sans publication.
+
+- [x] Commandes clients/traiteurs : heure de récupération obligatoire à la saisie et affichée dans les commandes ; alerte sur la première table 24 h avant, heure du Maroc, maintenue jusqu’à remise. Anciennes commandes sans heure préservées avec alerte du jour ; 55 tests réussis, 8 cas réels du calcul dont seuil exact et Ramadan vérifiés avec compte temporaire, formulaire ordinateur/téléphone et ouverture depuis l’alerte contrôlés avec données simulées ; aucune commande réelle modifiée, non publié.
