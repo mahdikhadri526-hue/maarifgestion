@@ -252,4 +252,4 @@
 
 - [x] Photos illustratives IA sur les boutons d’alerte ; signal et détail au clic conservés, photos chargées sur ordinateur/téléphone avec données simulées, 10 tests réussis, non publié.
 
-- [ ] Remplacer les photos des alertes par des visuels professionnels du métier de glacier, conserver les boutons et leurs informations.
+- [x] Alertes : boutons sans photo, texte bleu lisible et couleurs sobres ; signal et ouverture indépendante conservés, 10 tests réussis, ordinateur/téléphone vérifiés avec données simulées, non publié.
