@@ -26,21 +26,23 @@ afterEach(() => { auth.permissions = ["view_movements"]; auth.pdvId = "pdv-calif
 describe("Accès à la passation sans tableau de bord", () => {
   it("ouvre la table Passation sans droit tableau de bord et conserve l’accès à l’historique", async () => {
     const { rerender } = render(<Index />);
-    await screen.findByRole("button", { name: "Nouvelle passation" });
+    fireEvent.click(await screen.findByRole("button", { name: "Passation du PDV" }));
     expect(screen.getByRole("button", { name: "Nouvelle passation" })).toBeVisible();
     auth.pdvId = "pdv-db";
     rerender(<Index />);
+    fireEvent.click(screen.getByRole("button", { name: "Passation du PDV" }));
     expect(screen.getAllByRole("button", { name: "Nouvelle passation" })).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Historique Mouvements" }));
     await screen.findByText("Historique autorisé");
     expect(screen.queryByRole("button", { name: "Nouvelle passation" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^Passation$/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Passation du PDV" }));
     expect(screen.getByRole("button", { name: "Nouvelle passation" })).toBeVisible();
   });
   it("garde la passation même sans accès à une autre rubrique", async () => {
     auth.permissions = [];
     render(<Index />);
-    await screen.findByRole("button", { name: "Nouvelle passation" });
+    await screen.findByRole("button", { name: "Passation du PDV" });
     expect(screen.queryByText("Aucune permission")).not.toBeInTheDocument();
   });
   it("déplace le volet du tableau de bord dans Passation sans doublon", async () => {
@@ -48,8 +50,23 @@ describe("Accès à la passation sans tableau de bord", () => {
     render(<Index />);
     expect(screen.queryByRole("button", { name: "Nouvelle passation" })).not.toBeInTheDocument();
     fireEvent.click(within(screen.getByRole("navigation")).getByRole("button", { name: /^Passation$/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Passation du PDV" }));
     await waitFor(() => expect(screen.getAllByRole("button", { name: "Nouvelle passation" })).toHaveLength(1));
     fireEvent.click(screen.getByRole("button", { name: "Tableau de bord" }));
     expect(screen.queryByRole("button", { name: "Nouvelle passation" })).not.toBeInTheDocument();
+  });
+  it("propose deux choix et ouvre uniquement la passation sélectionnée", async () => {
+    auth.permissions = [];
+    render(<Index />);
+    await screen.findByRole("button", { name: "Passation du PDV" });
+    expect(screen.queryByRole("button", { name: "Nouvelle passation" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Passation fond de roulement" }));
+    expect(screen.getByText("Passation fond de roulement")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Nouvelle passation" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retour aux choix" }));
+    expect(screen.queryByText("Passation fond de roulement", { selector: "div" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Passation du PDV" }));
+    expect(screen.getByRole("button", { name: "Nouvelle passation" })).toBeVisible();
+    expect(screen.queryByText("Passation fond de roulement")).not.toBeInTheDocument();
   });
 });
