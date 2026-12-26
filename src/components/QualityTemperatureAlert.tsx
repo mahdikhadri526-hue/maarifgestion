@@ -29,6 +29,7 @@ export function QualityTemperatureAlert() {
     },
     refetchInterval: 15000,
     refetchOnMount: "always",
+    placeholderData: previous => previous,
   });
   if (!isQuality) return null;
   if (query.isError) return <DashboardAlertDetails title="Impossible de vérifier les températures produits"><p className="text-destructive">Impossible de vérifier les températures produits.</p><Button onClick={() => void query.refetch()}>Réessayer</Button></DashboardAlertDetails>;

@@ -19,6 +19,8 @@ it("ouvre les cinq informations demandées et consulte la page suivante", async 
   expect(within(dialog).getByRole("article", { name: "Maarif — Vitrine glace" })).toBeVisible();
   fireEvent.click(within(dialog).getByRole("button", { name: "Suivant" }));
   await vi.waitFor(() => expect(state.rpc).toHaveBeenCalledWith("quality_temperature_alerts", { _offset: 25 }));
+  expect(await screen.findByText("Page 2 / 2")).toBeVisible();
+  expect(screen.getByRole("dialog")).toBeVisible();
 });
 it("ne consulte pas les alertes pour un autre compte", () => {
   state.email = "manager@oliveri.com"; open();
