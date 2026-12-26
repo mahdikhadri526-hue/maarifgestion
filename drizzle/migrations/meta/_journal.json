@@ -820,6 +820,13 @@
       "when": 1798236377812,
       "tag": "0116_pdv_handover_photo_cleanup_access",
       "breakpoints": true
+    },
+    {
+      "idx": 117,
+      "version": "7",
+      "when": 1798249921072,
+      "tag": "0117_quality_product_temperature_alerts",
+      "breakpoints": true
     }
   ]
 }
