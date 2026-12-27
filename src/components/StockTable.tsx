@@ -1,4 +1,5 @@
 import { NameSelect } from "@/components/ui/name-select";
+import { canEditStockDate, canEditPiecesPerKg, stockCurrentDay } from "@/lib/stockEditRules";
 import { useStockCategories } from "@/hooks/useStockCategories";
 import { useGlaceGrammages } from "@/hooks/useGlaceGrammages";
 import { useState, useEffect, useDeferredValue, useMemo, useRef } from "react";
@@ -207,8 +208,8 @@ function buildWeeklyOrderRows(
 }
 
 type FilterMode = "all" | "day" | "month" | "period";
-const todayISO = () => new Date().toISOString().split("T")[0];
-const currentMonthISO = () => new Date().toISOString().slice(0, 7);
+const todayISO = stockCurrentDay;
+const currentMonthISO = () => todayISO().slice(0, 7);
 const monthEndISO = (month: string) => {
   if (!month) return "";
   const [year, monthNumber] = month.split("-").map(Number);
@@ -292,8 +293,17 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
   const [adjustPerformedBy, setAdjustPerformedBy] = useState<string>("");
   const [adjustSaving, setAdjustSaving] = useState(false);
 
-  const canEditStock = can("edit_stock");
-  const canEditRemaining = can("edit_remaining_stock");
+  const [currentDay, setCurrentDay] = useState(todayISO);
+  useEffect(() => {
+    const update = () => setCurrentDay(todayISO());
+    const timer = window.setInterval(update, 60_000);
+    window.addEventListener("focus", update);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", update); };
+  }, []);
+  const dateEditable = variant !== "stock" || canEditStockDate(mode, day, isAdmin, new Date(`${currentDay}T12:00:00Z`));
+  const canEditStock = can("edit_stock") && dateEditable;
+  const canEditRemaining = can("edit_remaining_stock") && dateEditable;
+  const piecesPerKgEditable = canEditPiecesPerKg(isAdmin, canEditStock);
   // Shared stock rows also identify packaging entries in the daily MEP view.
   const { data: levels, loading, refresh } = useStockLevels();
   // Semaine sélectionnée pour la colonne « Stock mise en place » (lundi ISO).
@@ -312,7 +322,11 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
   const mepDailyKey = mode === "day" && day ? day : undefined;
   const mepLegacyFallback = mepDailyKey && mepDailyKey === formatISODate(mepInventoryDay) && mepDailyKey !== mepWeek ? mepWeek : undefined;
   const mepStorageKey = mepDailyKey ?? mepWeek;
-  const { map: mepMapRaw, save: saveMep, packagingInputs } = useMiseEnPlace(mepStorageKey, mepDailyKey, mepLegacyFallback);
+  const { map: mepMapRaw, save: saveMepRaw, packagingInputs } = useMiseEnPlace(mepStorageKey, mepDailyKey, mepLegacyFallback);
+  const saveMep = async (productId: string, value: number, inputs?: PackagingMepInputs) => {
+    if (!canEditRemaining || (variant === "stock" && !canEditStockDate(mode, day, isAdmin))) return;
+    await saveMepRaw(productId, value, inputs);
+  };
   // Les colonnes Mise en place / Sorties total / Stock total ne s'affichent
   // que si le jour de comptage tombe dans le filtre affiché (lecture seule,
   // sans aucun impact sur les données du tableau).
@@ -431,6 +445,11 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
     return await supabase.from("stock_ref_conversions").upsert(payload, { onConflict: "product_id" });
   }), []);
   const commitReference = async (productId: string, patch: StockReferencePatch) => {
+    if (patch.piecesPerKg !== undefined && !piecesPerKgEditable) {
+      const { piecesPerKg: _locked, ...allowed } = patch;
+      if (Object.keys(allowed).length) await commitReference(productId, allowed);
+      return;
+    }
     try {
       await saveReference(productId, patch);
       const pending = pendingRefs.current[productId];
@@ -527,6 +546,9 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
       try {
         const saved = JSON.parse(localStorage.getItem(pendingRefKey) ?? "{}") as Record<string, StockReferencePatch>;
         pendingRefs.current = { ...saved, ...pendingRefs.current };
+        if (!piecesPerKgEditable) {
+          for (const patch of Object.values(pendingRefs.current)) delete patch.piecesPerKg;
+        }
       } catch {}
       for (const [id, patch] of Object.entries(pendingRefs.current)) {
         next[id] = { conversion: "", unitRef: "", mepGrams: "", piecesPerKg: "", mepDirectPieces: "", ...next[id], ...patch };
@@ -564,10 +586,10 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
       cancelled = true;
       supabase.removeChannel(ch);
     };
-  }, [pendingRefKey, canEditStock]);
+  }, [pendingRefKey, canEditStock, piecesPerKgEditable]);
 
   const updateRef = (productId: string, patch: Partial<RefRow>) => {
-    if (!canEditStock) {
+    if (!canEditStock || (patch.piecesPerKg !== undefined && !piecesPerKgEditable)) {
       toast.error("Opération non autorisée");
       return;
     }
@@ -582,12 +604,13 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
   };
 
   const getPackagingInputs = (productId: string): PackagingMepInputs => {
-    if (mode !== "day" || !packagingMepEditable) return { mepGrams: "", mepDirectPieces: "" };
+    if (mode !== "day") return { mepGrams: "", mepDirectPieces: "" };
     return (packagingInputDraftRef.current.week === mepStorageKey ? packagingInputDraftRef.current.values[productId] : undefined)
       ?? packagingInputs[productId] ?? { mepGrams: "", mepDirectPieces: "" };
   };
   const updateEmballageMep = (productId: string, patch: Partial<RefRow>) => {
     if (!canEditStock || !canEditRemaining || !packagingMepEditable) return;
+    if (patch.piecesPerKg !== undefined && !piecesPerKgEditable) return;
     const inputs = { ...getPackagingInputs(productId), ...patch };
     const next = { week: mepStorageKey, values: { ...(packagingInputDraftRef.current.week === mepStorageKey ? packagingInputDraftRef.current.values : {}), [productId]: inputs } };
     packagingInputDraftRef.current = next;
@@ -607,7 +630,7 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
     const inputs = getPackagingInputs(productId);
     const piecesPerKg = pendingRefs.current[productId]?.piecesPerKg ?? refMap[productId]?.piecesPerKg ?? "";
     try {
-      await saveReference(productId, { piecesPerKg });
+      if (piecesPerKgEditable) await saveReference(productId, { piecesPerKg });
       await saveMep(productId, emballageMepTotal(inputs.mepGrams, piecesPerKg, inputs.mepDirectPieces), inputs);
     } catch {
       toast.error("Mise en place non enregistrée : réessayez.");
@@ -626,7 +649,7 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
   };
 
   const openStockAdjustment = (level: typeof filtered[number], currentRestant: number) => {
-    if (!can("edit_remaining_stock")) return;
+    if (!canEditRemaining) return;
     setAdjustData({
       productId: level.productId,
       productName: level.productName,
@@ -641,7 +664,7 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
   };
 
   const confirmAdjust = async () => {
-    if (!can("edit_remaining_stock")) {
+    if (!canEditRemaining || (variant === "stock" && !canEditStockDate(mode, day, isAdmin))) {
       toast.error("Modification du stock restant non autorisée");
       return;
     }
@@ -1688,7 +1711,7 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
             <Button size="sm" variant={mode === "period" ? "default" : "outline"} onClick={() => setMode("period")}>Période</Button>
           </div>
           {mode === "day" && (
-            <Input type="date" value={day} onChange={(e) => setDay(e.target.value)} className="w-full sm:w-48" />
+            <Input type="date" aria-label="Jour du stock" value={day} onChange={(e) => setDay(e.target.value)} className="w-full sm:w-48" />
           )}
           {mode === "month" && (
             <Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="w-full sm:w-48" />
@@ -1998,8 +2021,9 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
                       variant="outline"
                       size="sm"
                       aria-label={`Unité ${level.productName}`}
+                      disabled={!canEditStock}
                       onClick={() => {
-                        if (can("edit_stock")) {
+                        if (canEditStock) {
                           cycleUnit(level.productId, level.unit);
                         } else {
                           toast.error("Opération non autorisée");
@@ -2017,6 +2041,7 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
                       type="number"
                       step="any"
                       aria-label={`Conversion ${level.productName}`}
+                      disabled={!canEditStock}
                       value={refMap[level.productId]?.conversion ?? ""}
                       onChange={(e) => updateRef(level.productId, { conversion: e.target.value })}
                       placeholder="—"
@@ -2026,6 +2051,7 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
                   <td className="p-3">
                     <select
                       aria-label={`Unité Réf. ${level.productName}`}
+                      disabled={!canEditStock}
                       value={refMap[level.productId]?.unitRef ?? ""}
                       onChange={(e) => updateRef(level.productId, { unitRef: e.target.value })}
                       className="w-24 bg-background border rounded px-2 py-1 text-xs"
@@ -2091,6 +2117,7 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
                   }`}>
                     <button
                       type="button"
+                      aria-label={`Modifier le stock restant ${level.productName}`}
                       disabled={!canEditRemaining || isReadOnlyAggId(level.productId)}
                       onClick={() => {
                         if (isReadOnlyAggId(level.productId)) return;
@@ -2132,8 +2159,9 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
                             type="number"
                             step="any"
                             value={refMap[level.productId]?.piecesPerKg ?? ""}
+                            aria-label={`Pièces / 1000 g ${level.productName}`}
                             onChange={(e) => updateEmballageMep(level.productId, { piecesPerKg: e.target.value })}
-                            disabled={!canEditStock || !canEditRemaining || !packagingMepEditable}
+                            disabled={!piecesPerKgEditable || !canEditRemaining || !packagingMepEditable}
                             onBlur={() => { void saveEmballageMep(level.productId); }}
                             placeholder="—"
                             title="Nombre de pièces pour 1000 g"
@@ -2435,7 +2463,7 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
     </Dialog>
 
     <StockTotalOpeningDialog key={openingTarget ? `${pdvId}:${openingTarget.productId}:${openingTarget.date}` : "closed"}
-      target={openingTarget} operators={operatorOptions} canEdit={canEditRemaining && variant === "stock"}
+      target={openingTarget} operators={operatorOptions} canEdit={canEditRemaining && variant === "stock"} isAdmin={isAdmin}
       onClose={() => setOpeningTarget(null)} onSaved={opening => {
         setStockOpenings(rows => [...rows.filter(row => row.product_id !== opening.product_id), opening]);
         setOpeningRevision(value => value + 1);

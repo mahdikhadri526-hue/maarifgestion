@@ -6,14 +6,16 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { saveStockTotalOpening, validateStockTotalOpening, type StockTotalOpening } from "@/lib/stockTotalOpening";
 import { toast } from "sonner";
 import { formatDateFR } from "@/lib/utils";
+import { canEditStockDate } from "@/lib/stockEditRules";
 
 export type StockTotalOpeningTarget = {
   productId: string; name: string; category: "alimentaire" | "emballage";
   date: string; current?: number; unit: string; existing?: boolean;
 };
 
-export function StockTotalOpeningDialog({ target, operators, canEdit, onClose, onSaved }: {
+export function StockTotalOpeningDialog({ target, operators, canEdit, isAdmin = false, onClose, onSaved }: {
   target: StockTotalOpeningTarget | null; operators: string[]; canEdit: boolean;
+  isAdmin?: boolean;
   onClose: () => void; onSaved: (opening: StockTotalOpening) => void;
 }) {
   const [quantity, setQuantity] = useState(target?.existing ? String(target.current ?? "") : "");
@@ -22,6 +24,10 @@ export function StockTotalOpeningDialog({ target, operators, canEdit, onClose, o
   const [saving, setSaving] = useState(false);
   const save = async () => {
     if (!target || !canEdit || saving) return;
+    if (!canEditStockDate("day", date, isAdmin)) {
+      toast.error("Seul l’administrateur peut modifier un autre jour.");
+      return;
+    }
     try {
       const value = validateStockTotalOpening(quantity, operator, date);
       setSaving(true);
@@ -61,7 +67,7 @@ export function StockTotalOpeningDialog({ target, operators, canEdit, onClose, o
         <p className="text-xs text-muted-foreground">Stock de départ modifiable pour cet article et ce PDV. Les mouvements et l’historique antérieurs restent conservés.</p>
       </div>}
       <DialogFooter><Button variant="outline" disabled={saving} onClick={onClose}>Annuler</Button>
-        <Button disabled={!canEdit || saving || !date || !quantity.trim() || !operator.trim()} onClick={() => void save()}>
+        <Button disabled={!canEdit || !canEditStockDate("day", date, isAdmin) || saving || !date || !quantity.trim() || !operator.trim()} onClick={() => void save()}>
           {saving ? "Enregistrement…" : "Confirmer le stock de départ"}
         </Button></DialogFooter>
     </DialogContent>

@@ -827,6 +827,13 @@
       "when": 1798249921072,
       "tag": "0117_quality_product_temperature_alerts",
       "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1798360056559,
+      "tag": "0118_guard_stock_current_day_and_packaging_factor",
+      "breakpoints": true
     }
   ]
 }
