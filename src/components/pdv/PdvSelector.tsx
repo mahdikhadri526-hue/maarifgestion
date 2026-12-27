@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, Pdv } from "@/contexts/AuthContext";
 import { SupplierClaims } from "@/components/SupplierClaims";
+import { QualityTemperatureAlert } from "@/components/QualityTemperatureAlert";
 import { QUALITY_ACCOUNT_EMAIL } from "@/lib/cleaningData";
 import logo from "@/assets/logo.jpeg";
 
@@ -91,6 +92,7 @@ export function PdvSelector() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-muted/30 p-4">
       <div className={`w-full ${isQualityAccount ? "max-w-5xl" : "max-w-md"} space-y-4`}>
+      {isQualityAccount && <div role="group" aria-label="Alertes" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4"><QualityTemperatureAlert /></div>}
       {isQualityAccount && <SupplierClaims standalone />}
       <Card className={`w-full ${isQualityAccount ? "max-w-md mx-auto" : "max-w-md"}`}>
         <CardHeader>

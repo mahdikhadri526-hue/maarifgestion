@@ -6,6 +6,7 @@
 - [x] Étiquettes : reconnexion automatique au PC Windows au moment d’imprimer (bouton actif même liaison coupée, imprimante conservée, aucun envoi si le PC reste injoignable) ; 30 tests réussis, non vérifié sur tablette/imprimante, non publié.
 - [x] Paquet serveur du 21/11/2026 : version publiée sans RH, récapitulatif intégral depuis le 30/10, recettes/liaisons/regroupements inclus ; 118 tests ciblés, imports et conflits testés sur PostgreSQL local, installateur et connexion du paquet vérifiés ; aucun accès/installation sur le serveur réel, simulation obligatoire fournie.
 # Roadmap
+- [x] Alerte températures qualité accessible dès le choix du PDV ; cinq informations et fermeture vérifiées sur ordinateur/téléphone avec session simulée, 18 tests réussis. Service réel vérifié en lecture sous les droits qualité : 3 relevés NC. Non publié.
 - [x] Températures produits NC : bouton du compte qualité, tous PDV, détail en fenêtre avec matériel, deux températures et collaborateur ; 18 tests réussis, affichage et pagination vérifiés sur ordinateur/téléphone avec relevés simulés, non publié.
 - [ ] Vérifier l’alerte avec le vrai compte qualité : connexion de vérification refusée ; attend une connexion autorisée.
 - [x] Alertes DLC et commandes à remettre : agenda et camion frigorifique sur fond clair ; photos chargées et fenêtres vérifiées sur ordinateur et téléphone, autres alertes inchangées, non publié.
