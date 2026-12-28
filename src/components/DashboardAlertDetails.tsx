@@ -2,16 +2,7 @@ import { useState, type ReactNode } from "react";
 import { BellRing, CheckCircle2, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "@/components/ui/dialog";
-import handoverPhoto from "@/assets/dashboard-alerts/simple-handover.webp.asset.json";
-import ordersPhoto from "@/assets/dashboard-alerts/ice-delivery-truck.webp.asset.json";
-import controlsPhoto from "@/assets/dashboard-alerts/simple-controls.webp.asset.json";
-import shortagePhoto from "@/assets/dashboard-alerts/simple-shortage.webp.asset.json";
-import minimumPhoto from "@/assets/dashboard-alerts/simple-minimum.webp.asset.json";
-import agendaPhoto from "@/assets/dashboard-alerts/simple-agenda.webp.asset.json";
-import technicalPhoto from "@/assets/dashboard-alerts/simple-technical.webp.asset.json";
-import verificationPhoto from "@/assets/dashboard-alerts/simple-verification.webp.asset.json";
-
-const photos = { handover: handoverPhoto, orders: ordersPhoto, controls: controlsPhoto, shortage: shortagePhoto, minimum: minimumPhoto, expiry: agendaPhoto, agenda: agendaPhoto, technical: technicalPhoto, verification: verificationPhoto };
+import alertPhoto from "@/assets/dashboard-alerts/cloche-alerte.png.asset.json";
 
 export function DashboardAlertDetails({ title, active = true, children }: { title: string; active?: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -24,7 +15,7 @@ export function DashboardAlertDetails({ title, active = true, children }: { titl
       <DialogTrigger asChild>
         <Button aria-label={title} variant="outline" data-alert-kind={kind} className="relative h-full w-full flex-col items-stretch justify-between gap-0 overflow-hidden whitespace-normal rounded-xl border-border bg-card p-0 text-left text-card-foreground shadow-sm transition-all hover:bg-card hover:text-card-foreground hover:border-primary/40 hover:shadow-md data-[state=open]:ring-2 data-[state=open]:ring-ring data-[state=open]:ring-offset-2">
           <span className="relative block w-full">
-            <img src={photos[kind].url} alt="" className="h-32 w-full object-contain sm:h-40" />
+            <img src={alertPhoto.url} alt="" className="h-32 w-full object-contain sm:h-40" />
             <span className={active ? "absolute left-2 top-2 rounded-lg bg-card/95 p-2 text-destructive shadow-sm" : "absolute left-2 top-2 rounded-lg bg-card/95 p-2 text-success shadow-sm"}>
               {active ? <BellRing aria-label="Alerte" className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" aria-label="Aucune alerte" />}
             </span>
