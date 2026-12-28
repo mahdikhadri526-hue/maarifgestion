@@ -410,8 +410,8 @@ export function StockTable({ variant = "stock" }: { variant?: "stock" | "order" 
   // (la mise en place reste uniquement dans sa colonne, sans toucher au SI).
   // Saisie uniquement le jour de comptage de la semaine sélectionnée.
   // Hors filtre « jour », la colonne affiche un total de période : lecture seule.
-  const mepEditable = canEditMiseEnPlace(mode, day, mepWeek);
-  const packagingMepEditable = canEditPackagingMep(mode, day, mepWeek);
+  const mepEditable = dateEditable && canEditMiseEnPlace(mode, day, mepWeek);
+  const packagingMepEditable = dateEditable && canEditPackagingMep(mode, day, mepWeek);
   // Dimanche, ou dernier jour du mois pour la semaine de fin de mois.
 
   // Détails du calcul pour les articles agrégés (GLACE / TOPPINGS / NESPRESSO / MACARON)
