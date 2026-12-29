@@ -9,9 +9,14 @@ export function DashboardAlertDetails({ title, active = true, children }: { titl
   const kind = /passation/i.test(title) ? "handover" : /commandes/i.test(title) ? "orders" : /autocontrôle/i.test(title) ? "controls" : /rupture/i.test(title) ? "shortage" : /minimum/i.test(title) ? "minimum" : /DLC/i.test(title) ? "expiry" : /PEP/i.test(title) ? "agenda" : /à vérifier|températures produits/i.test(title) ? "verification" : "technical";
   const count = title.match(/\((\d+)\)/)?.[1] ?? title.match(/^(\d+)\s/)?.[1];
   const label = title.split(" — ")[0].replace(/\s*\(\d+\)/g, "").replace(/^\d+\s/, "");
+  const voiceTitle = kind === "shortage" ? "Rupture de Stock (0) — Merci de passer votre commande"
+    : kind === "minimum" ? "Stock minimum atteint (0) — Anticiper la commande"
+    : kind === "expiry" ? "Alertes DLC — Expiration proche"
+    : kind === "controls" ? "Autocontrôles en attente de visa manager (0)"
+    : title;
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <div className="contents" role={active ? "alert" : undefined}>
+      <div className="relative h-full" role={active ? "alert" : undefined}>
       <DialogTrigger asChild>
         <Button aria-label={title} variant="outline" data-alert-kind={kind} className="relative h-full w-full flex-col items-stretch justify-between gap-0 overflow-hidden whitespace-normal rounded-xl border-border bg-card p-0 text-left text-card-foreground shadow-sm transition-all hover:bg-card hover:text-card-foreground hover:border-primary/40 hover:shadow-md data-[state=open]:ring-2 data-[state=open]:ring-ring data-[state=open]:ring-offset-2">
           <span className="relative block w-full">
@@ -24,6 +29,7 @@ export function DashboardAlertDetails({ title, active = true, children }: { titl
           <span className="flex min-h-20 w-full items-center justify-between gap-2 border-t border-border/50 px-3 py-3"><span className="text-sm font-semibold leading-snug">{label}</span><ArrowUpRight aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" /></span>
         </Button>
       </DialogTrigger>
+      <span data-voice-guide-title={voiceTitle} className="absolute bottom-24 right-2 z-10 inline-flex rounded-full bg-card/95 shadow-sm [&_button]:ml-0" />
       </div>
       <DialogContent aria-describedby={undefined} className="max-h-[85vh] w-[calc(100%_-_2rem)] max-w-2xl overflow-y-auto rounded-xl">
         <DialogHeader><DialogTitle className="pr-6 leading-snug text-primary">{title}</DialogTitle></DialogHeader>

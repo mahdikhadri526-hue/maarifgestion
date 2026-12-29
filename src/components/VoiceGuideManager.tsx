@@ -121,14 +121,14 @@ export function VoiceGuideManager({ moduleKey }: { moduleKey: string }) {
     let scheduled = false;
     const sync = () => {
       scheduled = false;
-      const headings = Array.from(container.querySelectorAll<HTMLElement>("h2, h3"))
+      const headings = Array.from(container.querySelectorAll<HTMLElement>("h2, h3, [data-voice-guide-title]"))
         .filter((heading) => !heading.closest("[data-voice-guide-ignore]") && heading.offsetParent !== null);
       const occurrence = new Map<string, number>();
       const current = new Set(headings);
       headings.forEach((heading) => {
         const clone = heading.cloneNode(true) as HTMLElement;
         clone.querySelectorAll("[data-voice-guide-control]").forEach((node) => node.remove());
-        const title = (clone.textContent ?? "").trim().replace(/\s+/g, " ");
+        const title = (heading.dataset.voiceGuideTitle ?? clone.textContent ?? "").trim().replace(/\s+/g, " ");
         if (!title) return;
         const slug = normalizeTitle(title);
         const number = (occurrence.get(slug) ?? 0) + 1;
