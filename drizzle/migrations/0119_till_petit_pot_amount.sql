@@ -1,0 +1,1 @@
+ALTER TABLE public.till_handovers ADD COLUMN petit_pot_amount numeric NOT NULL DEFAULT 0 CHECK (petit_pot_amount >= 0 AND petit_pot_amount <= 9999999999.99 AND petit_pot_amount = round(petit_pot_amount, 2)); COMMENT ON COLUMN public.till_handovers.petit_pot_amount IS 'Montant en DH des pièces du petit pot, distinct des autres coupures.';

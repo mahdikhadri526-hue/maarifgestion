@@ -5,7 +5,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (table: str
  insert: (row: unknown) => { state.insert(row); return query; }, single: async () => ({ data: { id: "saved" }, error: null }), range: async () => ({ data: [], error: null }) }; return query;
 } } }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({}) }));
-import { validateTillHandover, saveTillHandover, loadTillHandovers, type TillHandoverInput, type TillCashier } from "@/lib/tillHandovers";
+import { tillHandoverTotals, validateTillHandover, saveTillHandover, loadTillHandovers, type TillHandoverInput, type TillCashier } from "@/lib/tillHandovers";
 import { emptyCashCounts, cashHandoverTotals, type CashHandoverInput } from "@/lib/cashHandovers";
 const cashier: TillCashier = { id: "c1", pdv_id: "p1", name: "Caissier A", active: true };
 const input = (): TillHandoverInput => ({ period: "morning", count_type: "arrival", incoming_manager: "Caissier A", occurred_at: "2026-12-25T10:00", denominations: { ...emptyCashCounts(), 2: 100 }, denominations_in_dirhams: true, large_notes_amount: 20, credits: [{ designation: "Client", amount: 30, recipient: "Adil" }] });
@@ -41,4 +41,17 @@ describe("Passation caisse", () => {
   await loadTillHandovers("p1", 0, "2026-12-25");
   expect(state.filters).toHaveBeenCalledWith("pdv_id", "p1"); expect(state.filters).toHaveBeenCalledWith("count_day", "2026-12-25");
  });
+});
+
+it("inclut le petit pot une seule fois dans les espèces et le fond de caisse", () => {
+ expect(tillHandoverTotals({ ...input(), petit_pot_amount: 42.50 })).toEqual({ cash: 162.50, credits: 30, fund: 192.50 });
+ expect(tillHandoverTotals(input())).toEqual({ cash: 120, credits: 30, fund: 150 });
+ expect(cashHandoverTotals({ ...input(), petit_pot_amount: 42.50 } as TillHandoverInput)).toEqual({ cash: 120, credits: 30, fund: 150 });
+});
+it.each([-1, NaN, 1.234])("refuse un petit pot invalide %s", value => {
+ expect(validateTillHandover({ ...input(), petit_pot_amount: value }, "c1", [cashier])).toContain("Petit pot invalide");
+});
+it("enregistre le montant du petit pot séparément des coupures", async () => {
+ await saveTillHandover("p1", "u1", { ...input(), petit_pot_amount: 42.50 }, "c1", [cashier]);
+ expect(state.insert).toHaveBeenLastCalledWith(expect.objectContaining({ petit_pot_amount: 42.50, denominations: input().denominations }));
 });

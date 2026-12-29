@@ -39,3 +39,13 @@ it.each(["Matin", "Intermédiaire", "Soir"])("permet le choix %s sans proposer E
  expect(screen.getByRole("button", { name: label })).toHaveAttribute("aria-pressed", "true");
  expect(screen.getByText(/^Fond de caisse :/)).toBeInTheDocument();
 });
+
+it("ajoute le petit pot au fond de caisse et au montant enregistré", async () => {
+ mount(); fireEvent.click(screen.getByRole("button", { name: /^Matin$/ }));
+ fireEvent.change(screen.getByLabelText("Petit pot — montant (DH)"), { target: { value: "42,50" } });
+ expect(screen.getByText(/^Fond de caisse :/)).toHaveTextContent("42,50 DH");
+ fireEvent.click(screen.getByRole("combobox", { name: "Caissier *" }));
+ fireEvent.click(await screen.findByRole("option", { name: "Caissier A" }));
+ fireEvent.click(screen.getByRole("button", { name: "Enregistrer la caisse" }));
+ await waitFor(() => expect(state.save).toHaveBeenCalledWith("p1", "u1", expect.objectContaining({ petit_pot_amount: 42.50 }), "c1", expect.any(Array)));
+});

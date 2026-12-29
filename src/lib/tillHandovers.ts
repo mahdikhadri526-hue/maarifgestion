@@ -2,12 +2,17 @@ import { useCallback, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { validateCashHandover, type CashHandover, type CashHandoverInput } from "@/lib/cashHandovers";
+import { cashHandoverTotals, validateCashHandover, type CashHandover, type CashHandoverInput } from "@/lib/cashHandovers";
 
 export const TILL_PERIODS = ["morning", "intermediate", "evening"] as const;
 export type TillPeriod = typeof TILL_PERIODS[number];
-export type TillHandoverInput = CashHandoverInput & { period: TillPeriod | null };
-export type TillHandover = CashHandover & { period: TillPeriod | null };
+export type TillHandoverInput = CashHandoverInput & { period: TillPeriod | null; petit_pot_amount?: number };
+export type TillHandover = CashHandover & { period: TillPeriod | null; petit_pot_amount?: number };
+export function tillHandoverTotals(input: Parameters<typeof cashHandoverTotals>[0] & { petit_pot_amount?: number }) {
+  const totals = cashHandoverTotals(input);
+  const extra = Math.round((input.petit_pot_amount ?? 0) * 100);
+  return { ...totals, cash: (Math.round(totals.cash * 100) + extra) / 100, fund: (Math.round(totals.fund * 100) + extra) / 100 };
+}
 export const tillPeriodLabel = (period?: TillPeriod | null) => period === "morning" ? "Matin" : period === "intermediate" ? "Intermédiaire" : period === "evening" ? "Soir" : "";
 export const tillLegacyCountType = (period: TillPeriod) => period === "evening" ? "departure" as const : "arrival" as const;
 export type TillCashier = { id: string; pdv_id: string; name: string; active: boolean };
@@ -44,6 +49,8 @@ export async function setTillCashierActive(pdvId: string, id: string, active: bo
   if (error) throw error;
 }
 export function validateTillHandover(input: TillHandoverInput, cashierId: string, cashiers: TillCashier[]) {
+  const pot = input.petit_pot_amount ?? 0;
+  if (!Number.isFinite(pot) || pot < 0 || pot > 9999999999.99 || Math.abs(pot * 100 - Math.round(pot * 100)) >= 0.0001) return "Montant du Petit pot invalide (deux décimales maximum).";
   if (!input.count_number && (!input.period || !TILL_PERIODS.includes(input.period))) return "Choisissez Matin, Intermédiaire ou Soir.";
   const cashier = cashiers.find(row => row.id === cashierId && row.active);
   if (!cashier) return "Choisissez un caissier actif ajouté par l’administrateur pour ce PDV.";
@@ -63,7 +70,7 @@ export async function saveTillHandover(pdvId: string, userId: string, input: Til
   const { data, error } = await supabase.from("till_handovers").insert({
     pdv_id: pdvId, created_by: userId, cashier_id: cashierId, incoming_manager: scopedCashiers.find(row => row.id === cashierId)!.name,
     count_number: input.count_number, period: input.period!, count_type: tillLegacyCountType(input.period!), occurred_at: new Date(input.occurred_at).toISOString(), denominations: input.denominations,
-    denominations_in_dirhams: true, large_notes_amount: input.large_notes_amount,
+    denominations_in_dirhams: true, large_notes_amount: input.large_notes_amount, petit_pot_amount: input.petit_pot_amount ?? 0,
     credits: input.credits.map(c => ({ ...c, designation: c.designation.trim(), recipient: c.recipient!.trim() })),
   }).select("*").single();
   if (error) throw error;
