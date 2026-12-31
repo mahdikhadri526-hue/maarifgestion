@@ -22,6 +22,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { STUFF_ZONES, loadStuffZones, saveStuffZone, type StuffZone } from "@/lib/stuffControlZones";
 import { StuffZonesAdmin } from "@/components/StuffZonesAdmin";
+import { controlDate, formatControlTime } from "@/lib/controlTime";
 
 const MAX_LINES = 12;
 type Zone = StuffZone;
@@ -56,10 +57,7 @@ const emptyRow = (slot: string, line_index: number): Row => ({
 const keyOf = (slot: string, line: number) => `${slot}#${line}`;
 
 const hhmm = (ts?: string | null) => {
-  if (!ts) return "";
-  const d = new Date(ts);
-  if (isNaN(d.getTime())) return "";
-  return `${String(d.getHours()).padStart(2, "0")}h${String(d.getMinutes()).padStart(2, "0")}`;
+  return formatControlTime(ts).replace(":", "h");
 };
 
 export function GlaceStuffControl() {
@@ -78,7 +76,7 @@ export function GlaceStuffControl() {
   const [showRemoved, setShowRemoved] = useState(false);
   const activeSlots = useMemo(() => settings?.pdvId === pdvId ? settings.slots : [], [settings, pdvId]);
   const slotsReady = !!pdvId && settings?.pdvId === pdvId;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = controlDate();
   const [date, setDate] = useState(today);
   const [selectedZone, setZone] = useState<Zone>("Salle");
   const zone = visibleZones.includes(selectedZone) ? selectedZone : visibleZones[0];

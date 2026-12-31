@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { controlTimeParts } from "@/lib/controlTime";
 
 export interface FridgeSlotDef { id?: string; label: string; hour: number; minute: number; sort_order: number }
 
@@ -25,8 +26,9 @@ export function sortSlots(list: FridgeSlotDef[]) {
 export function pickCurrentSlot(list: FridgeSlotDef[], d = new Date()): string {
   const sorted = sortSlots(list);
   if (!sorted.length) return "";
-  const nowH = d.getHours() < SERVICE_DAY_START_HOUR ? d.getHours() + 24 : d.getHours();
-  const nowM = nowH * 60 + d.getMinutes();
+  const { hour, minute } = controlTimeParts(d);
+  const nowH = hour < SERVICE_DAY_START_HOUR ? hour + 24 : hour;
+  const nowM = nowH * 60 + minute;
   let current = sorted[0];
   for (const s of sorted) if (slotServiceMinutes(s) - 60 <= nowM) current = s;
   return current.label;

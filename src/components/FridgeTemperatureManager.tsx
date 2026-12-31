@@ -24,6 +24,7 @@ import { FridgeLimitsAdmin } from "@/components/FridgeLimitsAdmin";
 import { evaluateConformity, formatRange, hasRange, productTemperatureRequirementMet, useFridgeLimits, type FridgeLimit } from "@/lib/fridgeLimits";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { controlDate, controlSlotOverdue, formatControlTime, shiftControlDate } from "@/lib/controlTime";
 
 interface RowState {
   id?: string;
@@ -54,41 +55,19 @@ function isDegivComment(c?: string | null) {
   return norm === "DEGIV" || norm === "DÉGIVRAGE" || norm === "DEGIVRAGE" || norm.startsWith("DÉGIVRAGE") || norm.startsWith("DEGIVRAGE");
 }
 
-function todayStr() {
-  return new Date().toISOString().slice(0, 10);
-}
-
 // Date du « service » : entre 00h et 04h59, on rattache à la journée de travail
 // précédente (le créneau 00h correspond à la fin du service de la veille).
 function serviceDateStr(d: Date = new Date()) {
-  const ref = new Date(d);
-  if (ref.getHours() < 5) ref.setDate(ref.getDate() - 1);
-  // format YYYY-MM-DD en local
-  const y = ref.getFullYear();
-  const m = String(ref.getMonth() + 1).padStart(2, "0");
-  const day = String(ref.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
-
-function ymd(d: Date) {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
+  return controlDate(d, 5);
 }
 
 // Le jour J reste modifiable jusqu'à 3h00 du matin de J+1
 function editableMinDateStr() {
-  const d = new Date();
-  if (d.getHours() < 3) d.setDate(d.getDate() - 1);
-  return ymd(d);
+  return controlDate(new Date(), 3);
 }
 
 function editableMaxDateStr() {
-  const d = new Date();
-  if (d.getHours() < 3) d.setDate(d.getDate() - 1);
-  d.setDate(d.getDate() + 1);
-  return ymd(d);
+  return shiftControlDate(editableMinDateStr(), 1);
 }
 
 function currentSlot(): FridgeSlot {
@@ -117,10 +96,7 @@ function formatWithSign(value: string, sign: "+" | "-"): string {
 }
 
 function formatTime(ts?: string): string {
-  if (!ts) return "";
-  const d = new Date(ts);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  return formatControlTime(ts, true);
 }
 
 /** Valeur signée d'une saisie, avec le signe habituel du matériel quand il n'est pas tapé. */
@@ -250,18 +226,14 @@ export function FridgeTemperatureManager() {
 
   const currentServiceDate = serviceDateStr(now);
 
-  const getSlotDeadline = useCallback((targetSlot: FridgeSlot, serviceDateValue: string) => {
-    const [year, month, day] = serviceDateValue.split("-").map(Number);
+  const isSlotOverdue = useCallback((targetSlot: FridgeSlot, serviceDateValue: string) => {
     const def = slotDefs.find((s) => s.label === targetSlot) ?? { hour: 0, minute: 0 };
-    const deadline = new Date(year, month - 1, day, def.hour, def.minute + 30, 0, 0);
-    // Les créneaux avant 5h appartiennent à la fin du service, donc au jour civil suivant.
-    if (def.hour < 5) deadline.setDate(deadline.getDate() + 1);
-    return deadline;
-  }, [slotDefs]);
+    return controlSlotOverdue(serviceDateValue, def.hour, def.minute, now);
+  }, [slotDefs, now]);
 
   const overdueSlots = useMemo(() => {
-    return SLOTS.filter((targetSlot) => now >= getSlotDeadline(targetSlot, currentServiceDate));
-  }, [SLOTS, currentServiceDate, getSlotDeadline, now]);
+    return SLOTS.filter((targetSlot) => isSlotOverdue(targetSlot, currentServiceDate));
+  }, [SLOTS, currentServiceDate, isSlotOverdue]);
 
   const missingTempAlerts = useMemo<MissingTemperatureAlert[]>(() => {
     if (date !== currentServiceDate) return [];
