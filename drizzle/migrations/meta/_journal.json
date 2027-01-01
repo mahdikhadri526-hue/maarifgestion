@@ -841,6 +841,13 @@
       "when": 1798528072823,
       "tag": "0119_till_petit_pot_amount",
       "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1798800889135,
+      "tag": "0120_weekly_tarte_decoration_initial",
+      "breakpoints": true
     }
   ]
 }

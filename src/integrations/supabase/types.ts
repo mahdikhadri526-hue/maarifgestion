@@ -3710,6 +3710,7 @@ export type Database = {
           article: string
           category: string
           created_at: string
+          decoration_enabled: boolean
           id: string
           pdv_id: string
         }
@@ -3719,6 +3720,7 @@ export type Database = {
           article: string
           category: string
           created_at?: string
+          decoration_enabled?: boolean
           id?: string
           pdv_id: string
         }
@@ -3727,6 +3729,7 @@ export type Database = {
           article?: string
           category?: string
           created_at?: string
+          decoration_enabled?: boolean
           id?: string
           pdv_id?: string
         }
@@ -3795,6 +3798,8 @@ export type Database = {
           row_index: number
           sorties: number | null
           stock_initial: number | null
+          stock_initial_base: number | null
+          stock_initial_decoration: number | null
           texture: string | null
           updated_at: string
           visa_manager: string | null
@@ -3817,6 +3822,8 @@ export type Database = {
           row_index?: number
           sorties?: number | null
           stock_initial?: number | null
+          stock_initial_base?: number | null
+          stock_initial_decoration?: number | null
           texture?: string | null
           updated_at?: string
           visa_manager?: string | null
@@ -3838,6 +3845,8 @@ export type Database = {
           row_index?: number
           sorties?: number | null
           stock_initial?: number | null
+          stock_initial_base?: number | null
+          stock_initial_decoration?: number | null
           texture?: string | null
           updated_at?: string
           visa_manager?: string | null

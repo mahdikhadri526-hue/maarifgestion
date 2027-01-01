@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { canDisplayAdminTable } from "@/lib/adminTableVisibility";
@@ -33,6 +33,21 @@ export function WeeklyArticlesAdmin({ category }: { category: WeeklyCategory }) 
   });
   const articles = resolveWeeklyArticles(scope, category, settings, true);
   const disabled = busy || settingsQuery.isLoading || settingsQuery.isError || !scope;
+  const decorationMutation = useMutation({
+    mutationFn: async ({ article, enabled, pdv }: { article: string; enabled: boolean; pdv: string }) => {
+      const active = settings.find(s => s.category === category && s.article === article)?.active ?? true;
+      const { data, error } = await supabase.from("weekly_article_settings")
+        .upsert({ pdv_id: pdv, category, article, active, decoration_enabled: enabled }, { onConflict: "pdv_id,category,article" })
+        .select("decoration_enabled").single();
+      if (error) throw error;
+      if (!data || data.decoration_enabled !== enabled) throw new Error("Le choix n’a pas été enregistré.");
+    },
+    onSuccess: async (_, variables) => {
+      await queryClient.invalidateQueries({ queryKey: weeklyArticleQueryKey(variables.pdv) });
+      toast.success("Choix SI décoration enregistré");
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
 
   async function save(article: string, active: boolean, adding = false) {
     if (!allowed || !scope || disabled) return;
@@ -70,11 +85,18 @@ export function WeeklyArticlesAdmin({ category }: { category: WeeklyCategory }) 
           {pdvsQuery.isError && <p className="text-sm text-destructive">Impossible de charger les points de vente.</p>}
         </div>
         {settingsQuery.isLoading ? <p className="text-sm text-muted-foreground">Chargement…</p> : settingsQuery.isError ? <div className="flex items-center gap-2"><p className="text-sm text-destructive">Articles indisponibles.</p><Button variant="outline" onClick={() => settingsQuery.refetch()}>Réessayer</Button></div> : scope && <>
+          {category === "tarte" && <p className="text-sm text-muted-foreground">Cochez les articles concernés par SI décoration. Les comptages déjà enregistrés restent inclus dans le SI total.</p>}
           <div className="max-h-[45vh] overflow-y-auto divide-y">
             {articles.map(article => {
               const removed = settings.find(s => s.category === category && s.article === article)?.active === false;
               return <div key={article} className="flex items-center gap-3 py-2">
                 <span className={`flex-1 min-w-0 break-words text-sm ${removed ? "text-muted-foreground line-through" : "text-foreground"}`}>{article}</span>
+                {category === "tarte" && <label className="flex items-center gap-1 text-xs whitespace-nowrap">
+                  <input type="checkbox" aria-label={`SI décoration — ${article}`} checked={settings.find(s => s.category === category && s.article === article)?.decoration_enabled ?? false}
+                    disabled={disabled || removed || decorationMutation.isPending}
+                    onChange={e => { if (allowed && scope) decorationMutation.mutate({ article, enabled: e.target.checked, pdv: scope }); }} />
+                  SI décoration
+                </label>}
                 {removed ? <Button size="sm" variant="outline" disabled={disabled} onClick={() => save(article, true)}><RotateCcw className="h-4 w-4 mr-1" /> Restaurer</Button> : <Button size="icon" variant="ghost" disabled={disabled} title={`Supprimer ${article} de ce PDV`} aria-label={`Supprimer ${article} de ce PDV`} onClick={() => save(article, false)}><Trash2 className="h-4 w-4 text-destructive" /></Button>}
               </div>;
             })}

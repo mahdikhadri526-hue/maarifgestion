@@ -32,6 +32,7 @@ import { buildWeeklyEntryIndex, weeklyEntryKey } from "@/lib/weeklyEntryIndex";
 import { useWeeklyFollowups, useBuiltinFollowupsOff, BUILTIN_FOLLOWUPS } from "@/hooks/useWeeklyFollowups";
 import { WeeklyFollowupsAdmin } from "./WeeklyFollowupsAdmin";
 import { followupFicheKey, visibleFollowups } from "@/lib/weeklyFollowups";
+import { weeklyBaseInitial, weeklyInitialPatch, isDecorationEnabled } from "@/lib/weeklyDecoration";
 
 const SHOW_KG_BAC = true; // colonne Kg/bac affichée (modifiable par l’admin)
 const DAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"] as const;
@@ -89,6 +90,8 @@ const WEEKLY_VALUE_FIELDS = [
   "visa_operateur",
   "visa_manager",
   "stock_initial",
+  "stock_initial_base",
+  "stock_initial_decoration",
   "entrees",
   "sorties",
   "quantity",
@@ -142,7 +145,7 @@ const weeklyRowsCache = new Map<string, Row[]>();
 const weeklyCacheKey = (ficheType: string, extra = "") => `${getCurrentPdvId() ?? ""}|${ficheType}|${extra}`;
 
 const WEEKLY_COLUMNS =
-  "id, fiche_type, week_start, day_of_week, row_index, article, lot_number, couleur, odeur, texture, stock_initial, entrees, sorties, quantity, visa_operateur, visa_manager, created_at, updated_at";
+  "id, fiche_type, week_start, day_of_week, row_index, article, lot_number, couleur, odeur, texture, stock_initial, stock_initial_base, stock_initial_decoration, entrees, sorties, quantity, visa_operateur, visa_manager, created_at, updated_at";
 
 async function loadWeeklyRows(ficheType: string, article?: string): Promise<Row[]> {
   const data = await fetchAllRows<any>(
@@ -1226,6 +1229,8 @@ export function WeeklyTracking() {
           odeur: r.odeur ?? null,
           texture: r.texture ?? null,
           stock_initial: r.stock_initial === "" || r.stock_initial == null ? null : Number(r.stock_initial),
+          stock_initial_base: r.stock_initial_base === "" || r.stock_initial_base == null ? null : Number(r.stock_initial_base),
+          stock_initial_decoration: r.stock_initial_decoration === "" || r.stock_initial_decoration == null ? null : Number(r.stock_initial_decoration),
           entrees: r.entrees === "" || r.entrees == null ? null : Number(r.entrees),
           sorties: r.sorties === "" || r.sorties == null ? null : Number(r.sorties),
           quantity: r.quantity === "" || r.quantity == null ? null : Number(r.quantity),
@@ -1243,6 +1248,8 @@ export function WeeklyTracking() {
           odeur: item.odeur,
           texture: item.texture,
           stock_initial: item.stock_initial,
+          stock_initial_base: item.stock_initial_base,
+          stock_initial_decoration: item.stock_initial_decoration,
           entrees: item.entrees,
           sorties: item.sorties,
           quantity: item.quantity,
@@ -1466,6 +1473,10 @@ export function WeeklyTracking() {
           { header: "Jour", dataKey: "jour", width: 18, halign: "center" },
           { header: "Date", dataKey: "date", width: 17, halign: "center" },
           { header: "Stock initial", dataKey: "si", width: 22, halign: "center" },
+          ...(tab === "tarte" ? [
+            { header: "SI", dataKey: "siBase", width: 18, halign: "center" as const },
+            { header: "SI décoration", dataKey: "siDecoration", width: 22, halign: "center" as const },
+          ] : []),
           { header: "Entrées", dataKey: "entrees", width: 24, halign: "center", tone: "entry" },
           { header: "Lots d'entrée", dataKey: "lotsEntree", width: 56, tone: "lot" },
           { header: "Sorties", dataKey: "sorties", width: 22, halign: "center", tone: "exit" },
@@ -1481,6 +1492,8 @@ export function WeeklyTracking() {
             jour: day,
             date: dayShort(wkStart, dIdx),
             si: dash(c.stock_initial),
+            siBase: dash(weeklyBaseInitial(c)),
+            siDecoration: dash(c.stock_initial_decoration),
             entrees: entreeText,
             lotsEntree,
             sorties: dash(fmtNum(getSortie(dIdx, article, wkStart))),
@@ -1980,7 +1993,7 @@ export function WeeklyTracking() {
                   {visibleDays.map(({ day, dIdx, wkStart, iso }) => (
                     <th
                       key={`${wkStart}-${day}`}
-                      colSpan={filterType === "masquer_lots" ? 3 : 5}
+                      colSpan={(filterType === "masquer_lots" ? 3 : 5) + (t === "tarte" ? 1 : 0)}
                       className="p-2 text-center border-l"
                     >
                       <div>{day}</div>
@@ -2017,6 +2030,7 @@ export function WeeklyTracking() {
                   {visibleDays.map(({ day, wkStart }) => (
                     <Fragment key={`${wkStart}-${day}-h`}>
                       <th className="p-1 border-l text-center font-normal">SI</th>
+                      {t === "tarte" && <th className="p-1 text-center font-normal">SI décoration</th>}
                       <th className="p-1 text-center font-normal text-success">E</th>
                       {filterType !== "masquer_lots" && (
                         <th className="p-1 text-center font-normal">N° lot</th>
@@ -2086,10 +2100,13 @@ export function WeeklyTracking() {
                               type="number"
                               inputMode="numeric"
                               data-si={`${dIdx}-${aIdx}`}
-                              value={c.stock_initial ?? ""}
-                              onCommit={(v) =>
-                                updateCellAt(wkStart, day, 0, article, { stock_initial: v })
-                              }
+                              aria-label={`SI — ${article} — ${day} ${wkStart}`}
+                              value={t === "tarte" ? weeklyBaseInitial(c) : c.stock_initial ?? ""}
+                              onCommit={(v) => {
+                                try {
+                                  updateCellAt(wkStart, day, 0, article, t === "tarte" ? weeklyInitialPatch(c, "stock_initial_base", v) : { stock_initial: v });
+                                } catch (error) { toast.error((error as Error).message); }
+                              }}
                               onKeyDown={(e) => {
                                 if (e.key === "Enter") {
                                   focusNextSI(aIdx);
@@ -2099,6 +2116,20 @@ export function WeeklyTracking() {
                               disabled={!editable}
                             />
                           </td>
+                          {t === "tarte" && <td className={cn("p-0.5 align-top", dim && "opacity-30")}>
+                            {isDecorationEnabled(articleSettingsQuery.data ?? [], pdvId, article) || c.stock_initial_decoration != null ? <>
+                              <CommittedInput type="number" inputMode="numeric" min="0"
+                                aria-label={`SI décoration — ${article} — ${day} ${wkStart}`}
+                                value={c.stock_initial_decoration ?? ""}
+                                onCommit={v => {
+                                  try { updateCellAt(wkStart, day, 0, article, weeklyInitialPatch(c, "stock_initial_decoration", v)); }
+                                  catch (error) { toast.error((error as Error).message); }
+                                }}
+                                className="h-7 w-20 text-xs px-1"
+                                disabled={!editable || articleSettingsQuery.isLoading || articleSettingsQuery.isError || !isDecorationEnabled(articleSettingsQuery.data ?? [], pdvId, article)} />
+                              <div className="text-[10px] text-primary font-medium whitespace-nowrap" aria-label={`SI total — ${article} — ${day} ${wkStart}`}>SI total : {dash(c.stock_initial)}</div>
+                            </> : <span className="block text-center text-muted-foreground" title="Choisir cet article dans Gérer les articles par PDV">—</span>}
+                          </td>}
                           {/* Entries (multi-row) — VERT */}
                           <td className={cn("p-0.5 align-top", dim && "opacity-30")}>
                             <div className="flex flex-col gap-0.5">
