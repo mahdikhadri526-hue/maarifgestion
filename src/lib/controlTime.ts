@@ -1,13 +1,11 @@
-/** Control times are Morocco civil times, never the device's timezone. */
+import moment from "moment-timezone";
+
+/** Bundled timezone rules avoid outdated browser/OS Morocco rules. */
 export const CONTROL_TIME_ZONE = "Africa/Casablanca";
 
 export function controlTimeParts(now = new Date()) {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: CONTROL_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-  }).formatToParts(now);
-  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)!.value;
-  return { date: `${get("year")}-${get("month")}-${get("day")}`, hour: Number(get("hour")), minute: Number(get("minute")) };
+  const local = moment(now).tz(CONTROL_TIME_ZONE);
+  return { date: local.format("YYYY-MM-DD"), hour: local.hour(), minute: local.minute() };
 }
 
 export function shiftControlDate(date: string, days: number) {
@@ -25,10 +23,7 @@ export function formatControlTime(ts?: string | null, seconds = false) {
   if (!ts) return "";
   const date = new Date(ts);
   if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat("fr-FR", {
-    timeZone: CONTROL_TIME_ZONE, hour: "2-digit", minute: "2-digit",
-    ...(seconds ? { second: "2-digit" as const } : {}), hourCycle: "h23",
-  }).format(date);
+  return moment(date).tz(CONTROL_TIME_ZONE).format(seconds ? "HH:mm:ss" : "HH:mm");
 }
 
 /** Compare civil minutes: midnight slots belong to the next service day. */

@@ -9,6 +9,6 @@ describe("créneaux de température personnalisés", () => {
     ]);
 
     expect(slots.map((slot) => slot.label)).toEqual(["07h", "12h30", "16h", "00h"]);
-    expect(pickCurrentSlot(slots, new Date(2026, 11, 4, 13, 0))).toBe("12h30");
+    expect(pickCurrentSlot(slots, new Date("2026-12-04T12:00:00Z"))).toBe("12h30");
   });
 });
