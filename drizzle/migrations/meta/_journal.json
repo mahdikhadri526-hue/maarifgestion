@@ -855,6 +855,13 @@
       "when": 1798850630589,
       "tag": "0121_add_claim_products",
       "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1798851988300,
+      "tag": "0122_quality_temperature_corrective_actions",
+      "breakpoints": true
     }
   ]
 }

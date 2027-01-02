@@ -1012,6 +1012,8 @@ export type Database = {
           performed_by: string
           product_conformite: string | null
           product_temperature: number | null
+          quality_completed_at: string | null
+          quality_corrective_action: string | null
           slot: string
           temperature_bas: number | null
           temperature_haut: number | null
@@ -1034,6 +1036,8 @@ export type Database = {
           performed_by: string
           product_conformite?: string | null
           product_temperature?: number | null
+          quality_completed_at?: string | null
+          quality_corrective_action?: string | null
           slot: string
           temperature_bas?: number | null
           temperature_haut?: number | null
@@ -1055,6 +1059,8 @@ export type Database = {
           performed_by?: string
           product_conformite?: string | null
           product_temperature?: number | null
+          quality_completed_at?: string | null
+          quality_corrective_action?: string | null
           slot?: string
           temperature_bas?: number | null
           temperature_haut?: number | null
@@ -4086,10 +4092,18 @@ export type Database = {
       is_quality_account: { Args: { _user_id: string }; Returns: boolean }
       is_regional_admin: { Args: { _user_id: string }; Returns: boolean }
       quality_temperature_alerts: { Args: { _offset?: number }; Returns: Json }
+      quality_temperature_cases: {
+        Args: { _history?: boolean; _offset?: number }
+        Returns: Json
+      }
       return_cash_access_attempt: { Args: { _key: string }; Returns: undefined }
       save_customer_order: {
         Args: { p_input: Json; p_order_id: string; p_pdv_id: string }
         Returns: string
+      }
+      save_quality_temperature_action: {
+        Args: { _action: string; _complete?: boolean; _id: string }
+        Returns: undefined
       }
       save_tarte_label_product: {
         Args: {

@@ -35,10 +35,46 @@ it("ne consulte pas les alertes pour un autre compte", () => {
   expect(state.rpc).not.toHaveBeenCalled();
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
 });
-it("n’affiche pas d’alerte sans produits non conformes", async () => {
+it("garde l’accès à l’historique sans anomalies en cours", async () => {
   state.rpc.mockResolvedValue({ data: { total: 0, rows: [] }, error: null }); open();
   await vi.waitFor(() => expect(state.rpc).toHaveBeenCalled());
-  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  fireEvent.click(await screen.findByRole("button", { name: "Températures produits non conformes (0)" }));
+  expect(screen.getByRole("button", { name: "Historique" })).toBeVisible();
+});
+it("refuse une action vide sans enregistrer ni terminer", async () => {
+  open(); fireEvent.click(await screen.findByRole("button", { name: "Températures produits non conformes (26)" }));
+  fireEvent.click(screen.getByRole("button", { name: "Action faite — Mettre dans l’historique" }));
+  expect(await screen.findByText("Renseignez l’action corrective avant d’enregistrer.")).toBeVisible();
+  expect(state.rpc.mock.calls.some(call => call[0] === "save_quality_temperature_action")).toBe(false);
+});
+it("enregistre une action en cours puis la classe dans l’historique uniquement une fois faite", async () => {
+  let action = ""; let done = false;
+  const row = { id: "1", pdv_name: "Maarif", equipment_name: "Vitrine glace", temperature_haut: -15, product_temperature: -10, performed_by: "Amine", control_date: "2026-12-26", slot: "07h00" };
+  state.rpc.mockImplementation(async (name, args) => {
+    if (name === "save_quality_temperature_action") { action = args._action; done = args._complete; return { error: null }; }
+    const history = name === "quality_temperature_cases";
+    return { data: { total: history === done ? 1 : 0, rows: history === done ? [{ ...row, quality_corrective_action: action, quality_completed_at: done ? "2027-01-02T01:00:00Z" : null }] : [] }, error: null };
+  });
+  open(); fireEvent.click(await screen.findByRole("button", { name: "Températures produits non conformes (1)" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Action corrective" }), { target: { value: "Transfert dans un congélateur conforme" } });
+  fireEvent.click(screen.getByRole("button", { name: "Enregistrer l’action" }));
+  expect(await screen.findByText("Action corrective enregistrée.")).toBeVisible();
+  expect(done).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Action faite — Mettre dans l’historique" }));
+  expect(await screen.findByText("Aucune anomalie en cours.")).toBeVisible();
+  expect(done).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Historique" }));
+  expect(await screen.findByText("Action corrective réalisée")).toBeVisible();
+  expect(screen.getByText("Transfert dans un congélateur conforme", { exact: true })).toBeVisible();
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+});
+it("conserve la saisie et l’anomalie si l’enregistrement échoue", async () => {
+  state.rpc.mockImplementation(async name => name === "save_quality_temperature_action" ? { error: new Error("Enregistrement refusé") } : { data: { total: 1, rows: [{ id: "1", pdv_name: "Maarif", equipment_name: "Vitrine", control_date: "2026-12-26", slot: "07h00" }] }, error: null });
+  open(); fireEvent.click(await screen.findByRole("button", { name: "Températures produits non conformes (1)" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Action corrective" }), { target: { value: "Produit isolé" } });
+  fireEvent.click(screen.getByRole("button", { name: "Action faite — Mettre dans l’historique" }));
+  expect(await screen.findByText("Enregistrement refusé")).toBeVisible();
+  expect(screen.getByRole("textbox", { name: "Action corrective" })).toHaveValue("Produit isolé");
 });
 it("signale un échec de lecture au lieu de masquer les alertes", async () => {
   state.rpc.mockResolvedValue({ data: null, error: new Error("refus") }); open();
