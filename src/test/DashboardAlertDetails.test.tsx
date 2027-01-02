@@ -11,7 +11,7 @@ describe("Alertes de la première table", () => {
     const alerts = screen.getAllByRole("alert");
     const orders = alerts.find((alert) => within(alert).queryByRole("button", { name: "Commandes à remettre" }))!;
     const handovers = alerts.find((alert) => within(alert).queryByRole("button", { name: "Nouvelle passation du PDV" }))!;
-    expect(within(orders).getByLabelText("Alerte")).toBeVisible();
+    expect(within(orders).getByTestId("alert-photo-count")).toHaveTextContent("!");
     expect(screen.queryByText("Détail commandes")).not.toBeInTheDocument();
     expect(screen.queryByText("Détail passations")).not.toBeInTheDocument();
     fireEvent.click(within(orders).getByRole("button", { name: "Commandes à remettre" }));
