@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyWeeklyArticleSettings, isEntryTemperatureEnabled, isWeeklyArticleVisible, resolveWeeklyArticles, validateWeeklyArticle, WEEKLY_CATEGORIES, WEEKLY_DEFAULTS, type WeeklyArticleSetting } from "@/lib/weeklyArticleSettings";
+import { applyWeeklyArticleSettings, entryTemperatureConformity, formatEntryTemperatureRange, isEntryTemperatureEnabled, isWeeklyArticleVisible, resolveWeeklyArticles, validateWeeklyArticle, WEEKLY_CATEGORIES, WEEKLY_DEFAULTS, type WeeklyArticleSetting } from "@/lib/weeklyArticleSettings";
 import { canDisplayAdminTable } from "@/lib/adminTableVisibility";
 
 describe("weekly article settings", () => {
@@ -65,6 +65,15 @@ describe("weekly article settings", () => {
     expect(isEntryTemperatureEnabled(settings, "A", "Orange fruits")).toBe(false);
     expect(isEntryTemperatureEnabled(settings, "B", "Vanille")).toBe(false);
     expect(isEntryTemperatureEnabled(settings, "A", "Chocolat")).toBe(false);
+  });
+  it("évalue chaque entrée selon les bornes de son article et de son PDV", () => {
+    const settings: WeeklyArticleSetting[] = [{ pdv_id: "A", category: "glace", article: "Vanille", active: true, temperature_enabled: true, temperature_min: -22, temperature_max: -18 }];
+    expect(entryTemperatureConformity(settings, "A", "Vanille", -18)).toBe("conforme");
+    expect(entryTemperatureConformity(settings, "A", "Vanille", -25)).toBe("conforme");
+    expect(entryTemperatureConformity(settings, "A", "Vanille", -17)).toBe("non_conforme");
+    expect(entryTemperatureConformity(settings, "A", "Vanille", "")).toBe("");
+    expect(entryTemperatureConformity(settings, "B", "Vanille", -17)).toBe("");
+    expect(formatEntryTemperatureRange(-22, -18)).toBe("-22 à -18 °C (plus froid accepté)");
   });
   it("reserves article management to the designated administrator", () => {
     expect(canDisplayAdminTable("khadri1982@gmail.com", true)).toBe(true);

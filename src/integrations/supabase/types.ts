@@ -3750,6 +3750,8 @@ export type Database = {
           id: string
           pdv_id: string
           temperature_enabled: boolean
+          temperature_max: number | null
+          temperature_min: number | null
         }
         ComputedFields: never
         Insert: {
@@ -3761,6 +3763,8 @@ export type Database = {
           id?: string
           pdv_id: string
           temperature_enabled?: boolean
+          temperature_max?: number | null
+          temperature_min?: number | null
         }
         Update: {
           active?: boolean
@@ -3771,6 +3775,8 @@ export type Database = {
           id?: string
           pdv_id?: string
           temperature_enabled?: boolean
+          temperature_max?: number | null
+          temperature_min?: number | null
         }
         Relationships: [
           {
@@ -3828,12 +3834,17 @@ export type Database = {
           created_at: string
           day_of_week: string
           entree_temperature: number | null
+          entree_temperature_conformite: string | null
+          entree_temperature_max: number | null
+          entree_temperature_min: number | null
           entrees: number | null
           fiche_type: string
           id: string
           lot_number: string | null
           odeur: string | null
           pdv_id: string
+          quality_completed_at: string | null
+          quality_corrective_action: string | null
           quantity: number | null
           row_index: number
           sorties: number | null
@@ -3853,12 +3864,17 @@ export type Database = {
           created_at?: string
           day_of_week: string
           entree_temperature?: number | null
+          entree_temperature_conformite?: string | null
+          entree_temperature_max?: number | null
+          entree_temperature_min?: number | null
           entrees?: number | null
           fiche_type: string
           id?: string
           lot_number?: string | null
           odeur?: string | null
           pdv_id?: string
+          quality_completed_at?: string | null
+          quality_corrective_action?: string | null
           quantity?: number | null
           row_index?: number
           sorties?: number | null
@@ -3877,12 +3893,17 @@ export type Database = {
           created_at?: string
           day_of_week?: string
           entree_temperature?: number | null
+          entree_temperature_conformite?: string | null
+          entree_temperature_max?: number | null
+          entree_temperature_min?: number | null
           entrees?: number | null
           fiche_type?: string
           id?: string
           lot_number?: string | null
           odeur?: string | null
           pdv_id?: string
+          quality_completed_at?: string | null
+          quality_corrective_action?: string | null
           quantity?: number | null
           row_index?: number
           sorties?: number | null

@@ -58,6 +58,15 @@ it("filtre les anomalies et l’historique par PDV", async () => {
   expect(await screen.findByText("Produit transféré", { exact: true })).toBeVisible();
   expect(screen.queryByRole("article", { name: "Maarif — Vitrine glace" })).not.toBeInTheDocument();
 });
+it("affiche une entrée hebdomadaire non conforme avec sa plage et son lot", async () => {
+  state.rpc.mockResolvedValue({ data: { total: 1, rows: [{ id: "w1", source: "weekly_entry", pdv_name: "Maarif", equipment_name: "Vanille", article: "Vanille", product_temperature: -12, temperature_min: -22, temperature_max: -18, performed_by: "Amine", control_date: "2027-01-04", slot: "Lundi", row_index: 0, lot_number: "LOT-1" }], pdvs: [{ id: "pdv-maarif", name: "Maarif" }] }, error: null });
+  open();
+  fireEvent.click(await screen.findByRole("button", { name: "Températures produits non conformes (1)" }));
+  const dialog = screen.getByRole("dialog");
+  expect(within(dialog).getByRole("article", { name: "Maarif — Vanille" })).toBeVisible();
+  for (const text of ["Article", "Température de l’entrée", "Températures conformes", "Lot", "-12 °C", "-22 à -18 °C (plus froid accepté)", "LOT-1"]) expect(within(dialog).getByText(text, { exact: true })).toBeVisible();
+  expect(within(dialog).getByText("Semaine du 04/01/2027 · Lundi · Entrée 1")).toBeVisible();
+});
 it("ne consulte pas les alertes pour un autre compte", () => {
   state.email = "manager@oliveri.com"; open();
   expect(state.rpc).not.toHaveBeenCalled();

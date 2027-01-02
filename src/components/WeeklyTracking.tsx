@@ -25,7 +25,7 @@ import { MaterielTracking } from "./MaterielTracking";
 import { WeeklyTransfers } from "./WeeklyTransfers";
 import { WeeklyArticlesAdmin } from "./WeeklyArticlesAdmin";
 import { useWeeklyArticleSettings } from "@/hooks/useWeeklyArticleSettings";
-import { isEntryTemperatureEnabled, resolveWeeklyArticles, type WeeklyCategory } from "@/lib/weeklyArticleSettings";
+import { entryTemperatureConformity, isEntryTemperatureEnabled, resolveWeeklyArticles, type WeeklyCategory } from "@/lib/weeklyArticleSettings";
 import { useQueryClient } from "@tanstack/react-query";
 import { useGlaceGrammages, glaceGrammagesQueryKey } from "@/hooks/useGlaceGrammages";
 import { buildWeeklyEntryIndex, weeklyEntryKey } from "@/lib/weeklyEntryIndex";
@@ -2175,19 +2175,28 @@ export function WeeklyTracking() {
                           </td>
                           {(t === "glace" || t === "tarte") && <td className={cn("p-0.5 align-top", dim && "opacity-30")}>
                             {temperatureEnabled || hasEntryTemperature ? <div className="flex flex-col gap-0.5">
-                              {entryRows.map((er, i) => <div key={`t-${er.rowIndex}-${i}`} className="flex items-center gap-0.5">
-                                <CommittedInput
-                                  type="number"
-                                  inputMode="decimal"
-                                  step="0.1"
-                                  aria-label={`Température entrée — ${article} — ${day} ${wkStart} — ${i + 1}`}
-                                  value={er.temperature ?? ""}
-                                  onCommit={v => updateCellAt(wkStart, day, er.rowIndex, article, { entree_temperature: v })}
-                                  className="h-7 w-16 text-xs px-1"
-                                  placeholder="°C"
-                                  disabled={!editable || !temperatureEnabled || articleSettingsQuery.isLoading || articleSettingsQuery.isError}
-                                />
-                              </div>)}
+                              {entryRows.map((er, i) => {
+                                const conformity = entryTemperatureConformity(articleSettingsQuery.data ?? [], pdvId, article, er.temperature);
+                                return <div key={`t-${er.rowIndex}-${i}`} className="flex flex-wrap items-center gap-0.5">
+                                  <CommittedInput
+                                    type="number"
+                                    inputMode="decimal"
+                                    step="0.1"
+                                    aria-label={`Température entrée — ${article} — ${day} ${wkStart} — ${i + 1}`}
+                                    value={er.temperature ?? ""}
+                                    onCommit={v => updateCellAt(wkStart, day, er.rowIndex, article, { entree_temperature: v })}
+                                    className={cn("h-7 w-16 text-xs px-1", conformity === "non_conforme" && "border-destructive text-destructive", conformity === "conforme" && "border-success text-success")}
+                                    placeholder="°C"
+                                    disabled={!editable || !temperatureEnabled || articleSettingsQuery.isLoading || articleSettingsQuery.isError}
+                                  />
+                                  {conformity && <span
+                                    aria-label={`Conformité température — ${article} — ${day} ${wkStart} — ${i + 1}`}
+                                    title={conformity === "non_conforme" ? "Non conforme : le compte qualité est alerté après enregistrement" : "Température conforme"}
+                                    className={cn("text-[10px] font-bold", conformity === "non_conforme" ? "text-destructive" : "text-success")}
+                                  >{conformity === "non_conforme" ? "NC" : "C"}</span>}
+                                  {conformity === "non_conforme" && <span className="w-full text-[9px] font-medium text-destructive">Alerte qualité</span>}
+                                </div>;
+                              })}
                             </div> : <span className="block text-center text-muted-foreground" title="Choisir cet article dans Gérer les articles par PDV">—</span>}
                           </td>}
                           {/* N° lot d'entrée (juste après E) */}

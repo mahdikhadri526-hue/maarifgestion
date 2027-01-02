@@ -876,6 +876,13 @@
       "when": 1798854029276,
       "tag": "0124_weekly_entry_temperatures",
       "breakpoints": true
+    },
+    {
+      "idx": 125,
+      "version": "7",
+      "when": 1798854663907,
+      "tag": "0125_weekly_entry_temperature_conformity",
+      "breakpoints": true
     }
   ]
 }

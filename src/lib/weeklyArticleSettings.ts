@@ -1,4 +1,5 @@
 import { WEEKLY_GLACE_ARTICLES, WEEKLY_FRUIT_ARTICLES, WEEKLY_NETTOYANT_ARTICLES, WEEKLY_TARTE_DISPLAY_ARTICLES } from "./weeklyArticles";
+import { evaluateConformity, type Conformity } from "./fridgeLimits";
 
 export const WEEKLY_CATEGORIES = ["glace", "fruits", "nettoyant", "tarte"] as const;
 export type WeeklyCategory = typeof WEEKLY_CATEGORIES[number];
@@ -7,10 +8,48 @@ export const WEEKLY_DEFAULTS: Record<WeeklyCategory, string[]> = {
   glace: WEEKLY_GLACE_ARTICLES, fruits: WEEKLY_FRUIT_ARTICLES,
   nettoyant: WEEKLY_NETTOYANT_ARTICLES, tarte: WEEKLY_TARTE_DISPLAY_ARTICLES,
 };
-export type WeeklyArticleSetting = { pdv_id: string; category: WeeklyCategory; article: string; active: boolean; decoration_enabled?: boolean; temperature_enabled?: boolean };
+export type WeeklyArticleSetting = {
+  pdv_id: string;
+  category: WeeklyCategory;
+  article: string;
+  active: boolean;
+  decoration_enabled?: boolean;
+  temperature_enabled?: boolean;
+  temperature_min?: number | null;
+  temperature_max?: number | null;
+};
+
+export function getEntryTemperatureSetting(settings: readonly WeeklyArticleSetting[], pdvId: string | null, article: string): WeeklyArticleSetting | undefined {
+  return settings.find(row => row.pdv_id === pdvId && (row.category === "glace" || row.category === "tarte") && row.article === article && row.temperature_enabled === true);
+}
 
 export function isEntryTemperatureEnabled(settings: readonly WeeklyArticleSetting[], pdvId: string | null, article: string): boolean {
-  return settings.some(row => row.pdv_id === pdvId && (row.category === "glace" || row.category === "tarte") && row.article === article && row.temperature_enabled === true);
+  return !!getEntryTemperatureSetting(settings, pdvId, article);
+}
+
+/** Même règle que les relevés matériel : avec une borne haute, plus froid reste conforme. */
+export function entryTemperatureConformity(
+  settings: readonly WeeklyArticleSetting[],
+  pdvId: string | null,
+  article: string,
+  value: unknown,
+): Conformity {
+  const setting = getEntryTemperatureSetting(settings, pdvId, article);
+  if (!setting || value === null || value === undefined || String(value).trim() === "") return "";
+  const temperature = Number(value);
+  if (!Number.isFinite(temperature)) return "";
+  return evaluateConformity(temperature, setting.temperature_min ?? null, setting.temperature_max ?? null);
+}
+
+const formatTemperature = (value: number) => `${value > 0 ? "+" : ""}${value}`;
+
+export function formatEntryTemperatureRange(min: number | null | undefined, max: number | null | undefined): string {
+  const hasMin = min !== null && min !== undefined;
+  const hasMax = max !== null && max !== undefined;
+  if (hasMin && hasMax) return `${formatTemperature(Math.min(min, max))} à ${formatTemperature(Math.max(min, max))} °C (plus froid accepté)`;
+  if (hasMax) return `${formatTemperature(max)} °C maximum`;
+  if (hasMin) return `${formatTemperature(min)} °C minimum`;
+  return "";
 }
 
 /** Display-only matching for stock IDs, legacy recipe links and article labels. */
