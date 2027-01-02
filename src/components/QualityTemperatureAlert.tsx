@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -25,8 +24,8 @@ export function QualityTemperatureAlert() {
   const [offset, setOffset] = useState(0);
   const [history, setHistory] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [searchParams, setSearchParams] = useSearchParams();
-  const selectedPdv = searchParams.get("temperaturePdv") ?? "";
+  // Le filtre ne concerne que la liste ouverte : le compteur du bouton compte toujours tous les PDV.
+  const [selectedPdv, setSelectedPdv] = useState("");
   const client = useQueryClient();
   const isQuality = user?.email?.toLowerCase() === QUALITY_ACCOUNT_EMAIL;
   const query = useQuery({
@@ -61,11 +60,9 @@ export function QualityTemperatureAlert() {
     },
   });
   const pending = useQuery({
-    queryKey: ["quality-temperature-alert-count", user?.id, selectedPdv], enabled: isQuality && history,
+    queryKey: ["quality-temperature-alert-count", user?.id], enabled: isQuality && (history || !!selectedPdv),
     queryFn: async () => {
-      const { data, error } = selectedPdv
-        ? await supabase.rpc("quality_temperature_alerts", { _offset: 0, _pdv_id: selectedPdv })
-        : await supabase.rpc("quality_temperature_alerts", { _offset: 0 });
+      const { data, error } = await supabase.rpc("quality_temperature_alerts", { _offset: 0 });
       if (error) throw error;
       return (data as unknown as AlertPage).total;
     }, refetchInterval: 15000,
@@ -73,17 +70,12 @@ export function QualityTemperatureAlert() {
   if (!isQuality) return null;
   if (query.isError) return <DashboardAlertDetails title="Impossible de vérifier les températures produits"><p className="text-destructive">Impossible de vérifier les températures produits.</p><Button onClick={() => void query.refetch()}>Réessayer</Button></DashboardAlertDetails>;
   const total = query.data?.total ?? 0;
-  const activeTotal = history ? pending.data ?? 0 : total;
+  const activeTotal = history || selectedPdv ? pending.data ?? 0 : total;
   const pdvs = query.data?.pdvs ?? [];
   const choosePdv = (value: string) => {
     setOffset(0);
     mutation.reset();
-    setSearchParams(previous => {
-      const next = new URLSearchParams(previous);
-      if (value === "all") next.delete("temperaturePdv");
-      else next.set("temperaturePdv", value);
-      return next;
-    }, { replace: true });
+    setSelectedPdv(value === "all" ? "" : value);
   };
   return <DashboardAlertDetails title={`Températures produits non conformes (${activeTotal})`} active={activeTotal > 0}>
     <div className="mb-3 flex flex-wrap gap-2">

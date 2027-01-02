@@ -51,6 +51,7 @@ it("filtre les anomalies et l’historique par PDV", async () => {
   fireEvent.click(await screen.findByRole("option", { name: "Sidi Ali" }));
   await vi.waitFor(() => expect(state.rpc).toHaveBeenCalledWith("quality_temperature_alerts", { _offset: 0, _pdv_id: "pdv-sidi" }));
   expect(await screen.findByRole("article", { name: "Sidi Ali — Vitrine glace" })).toBeVisible();
+  await vi.waitFor(() => expect(document.querySelector("[data-alert-kind]")).toHaveAttribute("aria-label", "Températures produits non conformes (2)"));
   expect(screen.queryByRole("article", { name: "Maarif — Vitrine glace" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Historique" }));
   await vi.waitFor(() => expect(state.rpc).toHaveBeenCalledWith("quality_temperature_cases", { _offset: 0, _history: true, _pdv_id: "pdv-sidi" }));
