@@ -863,8 +863,7 @@ export function FridgeTemperatureManager() {
                         <TableHead className="min-w-[180px] sticky left-0 z-20 bg-background shadow-[2px_0_4px_-2px_rgba(0,0,0,0.1)]">Équipement</TableHead>
                         <TableHead className="min-w-[120px]">Température (°C)</TableHead>
                         <TableHead className="min-w-[170px]">Conforme</TableHead>
-                        <TableHead className="min-w-[200px]">Observation</TableHead>
-                        <TableHead className="min-w-[220px]">Action en cas non conforme</TableHead>
+                        <TableHead className="min-w-[300px]">Produits / Observation / Action</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -972,31 +971,38 @@ export function FridgeTemperatureManager() {
                               {row.conformite === "non_conforme" && (
                                 <Badge className="mt-1" variant="destructive"><AlertTriangle className="h-3 w-3 mr-1" />Non conforme</Badge>
                               )}
+
+                            </TableCell>
+                            <TableCell>
                               {row.conformite === "non_conforme" && (
                                 <ProductTempField row={row} type={eq.type} limit={limitByCode[eq.code]} editable={editable} onChange={(v) => updateRow(eq.code, { product_temperature: v })} />
                               )}
-                            </TableCell>
-                            <TableCell>
-                              <Textarea
-                                rows={row.conformite === "non_conforme" ? 3 : 2}
-                                value={row.commentaire}
-                                onChange={(e) => updateRow(eq.code, { commentaire: e.target.value })}
-                                disabled={!editable}
-                                aria-label="Observation"
-                                data-testid={`observation-${eq.code}`}
-                                placeholder="Observations ou remarques…"
-                                className="min-h-9"
-                              />
-                            </TableCell>
-                            <TableCell>
-                              <Textarea
-                                rows={1}
-                                value={row.action_corrective}
-                                onChange={(e) => updateRow(eq.code, { action_corrective: e.target.value })}
-                                disabled={!editable}
-                                placeholder={row.conformite === "non_conforme" ? "Action corrective…" : "—"}
-                                className="min-h-9 w-full"
-                              />
+                              <div className={row.conformite === "non_conforme" ? "mt-2" : ""}>
+                                <Label className="text-[11px] text-muted-foreground">Observation</Label>
+                                <Textarea
+                                  rows={row.conformite === "non_conforme" ? 3 : 2}
+                                  value={row.commentaire}
+                                  onChange={(e) => updateRow(eq.code, { commentaire: e.target.value })}
+                                  disabled={!editable}
+                                  aria-label="Observation"
+                                  data-testid={`observation-${eq.code}`}
+                                  placeholder="Observations ou remarques…"
+                                  className="min-h-9"
+                                />
+                              </div>
+                              <div className="mt-2">
+                                <Label className={`text-[11px] ${row.conformite === "non_conforme" ? "text-destructive" : "text-muted-foreground"}`}>Action corrective</Label>
+                                <Textarea
+                                  rows={1}
+                                  value={row.action_corrective}
+                                  onChange={(e) => updateRow(eq.code, { action_corrective: e.target.value })}
+                                  disabled={!editable}
+                                  aria-label="Action corrective"
+                                  data-testid={`action-${eq.code}`}
+                                  placeholder={row.conformite === "non_conforme" ? "Action corrective…" : "—"}
+                                  className="min-h-9 w-full"
+                                />
+                              </div>
                             </TableCell>
                           </TableRow>
                         );
@@ -1120,6 +1126,9 @@ export function FridgeTemperatureManager() {
                               </Select>
                             </div>
                           </div>
+                          {status === "non_conforme" && (
+                            <ProductTempField row={row} type={eq.type} limit={limitByCode[eq.code]} editable={editable} onChange={(v) => updateRow(eq.code, { product_temperature: v })} />
+                          )}
                           <div className="mt-2">
                             <Label className="text-[11px] text-muted-foreground">Observation</Label>
                             <Textarea
@@ -1141,13 +1150,12 @@ export function FridgeTemperatureManager() {
                                 value={row.action_corrective}
                                 onChange={(e) => updateRow(eq.code, { action_corrective: e.target.value })}
                                 disabled={!editable}
+                                aria-label="Action corrective"
+                                data-testid={`action-${eq.code}`}
                                 placeholder="Action corrective…"
-                              className="min-h-9 text-sm"
-                            />
-                          </div>
-                          )}
-                          {status === "non_conforme" && (
-                            <ProductTempField row={row} type={eq.type} limit={limitByCode[eq.code]} editable={editable} onChange={(v) => updateRow(eq.code, { product_temperature: v })} />
+                                className="min-h-9 text-sm"
+                              />
+                            </div>
                           )}
                           {row.created_at && (
                             <div className="mt-2 text-[10px] text-muted-foreground">
