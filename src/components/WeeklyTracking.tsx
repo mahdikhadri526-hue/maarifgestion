@@ -25,7 +25,7 @@ import { MaterielTracking } from "./MaterielTracking";
 import { WeeklyTransfers } from "./WeeklyTransfers";
 import { WeeklyArticlesAdmin } from "./WeeklyArticlesAdmin";
 import { useWeeklyArticleSettings } from "@/hooks/useWeeklyArticleSettings";
-import { entryTemperatureConformity, isEntryTemperatureEnabled, resolveWeeklyArticles, type WeeklyCategory } from "@/lib/weeklyArticleSettings";
+import { entryTemperatureConformity, isEntryTemperatureEnabled, missingEntryTemperatureArticle, resolveWeeklyArticles, type WeeklyCategory } from "@/lib/weeklyArticleSettings";
 import { useQueryClient } from "@tanstack/react-query";
 import { useGlaceGrammages, glaceGrammagesQueryKey } from "@/hooks/useGlaceGrammages";
 import { buildWeeklyEntryIndex, weeklyEntryKey } from "@/lib/weeklyEntryIndex";
@@ -1217,6 +1217,11 @@ export function WeeklyTracking() {
     try {
       const normalizedRows = normalizeWeeklyRows(rows);
       const rowsToPersist = normalizedRows.filter((r) => (r.__dirty || !r.id) && (hasWeeklyValue(r) || r.id));
+      const missingTemperatureArticle = missingEntryTemperatureArticle(rowsToPersist, articleSettingsQuery.data ?? [], pdvId);
+      if (missingTemperatureArticle) {
+        toast.error(`Température obligatoire pour « ${missingTemperatureArticle} » : complétez chaque entrée avant d’enregistrer.`);
+        return;
+      }
       if (rowsToPersist.length > 0) {
         const payload = rowsToPersist.map((r) => ({
           id: r.id,
@@ -2147,6 +2152,7 @@ export function WeeklyTracking() {
                                   key={`e-${er.rowIndex}-${i}`}
                                   type="number"
                                   inputMode="numeric"
+                                  aria-label={`Entrée — ${article} — ${day} ${wkStart} — ${i + 1}`}
                                   value={er.entree ?? ""}
                                   onCommit={(v) =>
                                     updateCellAt(wkStart, day, er.rowIndex, article, { entrees: v })
@@ -2187,6 +2193,7 @@ export function WeeklyTracking() {
                                     onCommit={v => updateCellAt(wkStart, day, er.rowIndex, article, { entree_temperature: v })}
                                     className={cn("h-7 w-16 text-xs px-1", conformity === "non_conforme" && "border-destructive text-destructive", conformity === "conforme" && "border-success text-success")}
                                     placeholder="°C"
+                                    aria-required={temperatureEnabled}
                                     disabled={!editable || !temperatureEnabled || articleSettingsQuery.isLoading || articleSettingsQuery.isError}
                                   />
                                   {conformity && <span

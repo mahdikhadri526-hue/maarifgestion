@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyWeeklyArticleSettings, entryTemperatureConformity, formatEntryTemperatureRange, isEntryTemperatureEnabled, isWeeklyArticleVisible, resolveWeeklyArticles, validateWeeklyArticle, WEEKLY_CATEGORIES, WEEKLY_DEFAULTS, type WeeklyArticleSetting } from "@/lib/weeklyArticleSettings";
+import { applyWeeklyArticleSettings, entryTemperatureConformity, formatEntryTemperatureRange, isEntryTemperatureEnabled, isWeeklyArticleVisible, missingEntryTemperatureArticle, resolveWeeklyArticles, validateWeeklyArticle, WEEKLY_CATEGORIES, WEEKLY_DEFAULTS, type WeeklyArticleSetting } from "@/lib/weeklyArticleSettings";
 import { canDisplayAdminTable } from "@/lib/adminTableVisibility";
 
 describe("weekly article settings", () => {
@@ -74,6 +74,15 @@ describe("weekly article settings", () => {
     expect(entryTemperatureConformity(settings, "A", "Vanille", "")).toBe("");
     expect(entryTemperatureConformity(settings, "B", "Vanille", -17)).toBe("");
     expect(formatEntryTemperatureRange(-22, -18)).toBe("-22 à -18 °C (plus froid accepté)");
+  });
+  it("exige une température pour chaque entrée d’un article sélectionné", () => {
+    const settings: WeeklyArticleSetting[] = [{ pdv_id: "A", category: "glace", article: "Vanille", active: true, temperature_enabled: true }];
+    expect(missingEntryTemperatureArticle([{ article: "Vanille", entrees: 2, lot_number: "L1", entree_temperature: "" }], settings, "A")).toBe("Vanille");
+    expect(missingEntryTemperatureArticle([{ article: "Vanille", entrees: 0, entree_temperature: null }], settings, "A")).toBe("Vanille");
+    expect(missingEntryTemperatureArticle([{ article: "Vanille", entrees: 2, entree_temperature: -18 }], settings, "A")).toBeNull();
+    expect(missingEntryTemperatureArticle([{ article: "Vanille", entrees: "", lot_number: "", entree_temperature: "" }], settings, "A")).toBeNull();
+    expect(missingEntryTemperatureArticle([{ article: "Chocolat", entrees: 2, entree_temperature: "" }], settings, "A")).toBeNull();
+    expect(missingEntryTemperatureArticle([{ article: "Vanille", entrees: 2, entree_temperature: "" }], settings, "B")).toBeNull();
   });
   it("reserves article management to the designated administrator", () => {
     expect(canDisplayAdminTable("khadri1982@gmail.com", true)).toBe(true);

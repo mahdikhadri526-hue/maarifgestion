@@ -27,6 +27,29 @@ export function isEntryTemperatureEnabled(settings: readonly WeeklyArticleSettin
   return !!getEntryTemperatureSetting(settings, pdvId, article);
 }
 
+export type WeeklyTemperatureEntryRow = {
+  article?: string | null;
+  entrees?: unknown;
+  lot_number?: unknown;
+  entree_temperature?: unknown;
+};
+
+const hasEntryValue = (value: unknown) => value !== null && value !== undefined && String(value).trim() !== "";
+
+/** Retourne le premier article dont une entrée en cours d’enregistrement n’a pas de température. */
+export function missingEntryTemperatureArticle(
+  rows: readonly WeeklyTemperatureEntryRow[],
+  settings: readonly WeeklyArticleSetting[],
+  pdvId: string | null,
+): string | null {
+  const missing = rows.find(row => {
+    const article = row.article ?? "";
+    const hasEntry = hasEntryValue(row.entrees) || hasEntryValue(row.lot_number);
+    return hasEntry && !hasEntryValue(row.entree_temperature) && isEntryTemperatureEnabled(settings, pdvId, article);
+  });
+  return missing?.article ?? null;
+}
+
 /** Même règle que les relevés matériel : avec une borne haute, plus froid reste conforme. */
 export function entryTemperatureConformity(
   settings: readonly WeeklyArticleSetting[],
