@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { BellRing, CheckCircle2, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "@/components/ui/dialog";
-import alertPhoto from "@/assets/dashboard-alerts/cloche-alerte.png.asset.json";
+import alertPhoto from "@/assets/dashboard-alerts/cloche-sans-triangle.png.asset.json";
 
 export function DashboardAlertDetails({ title, active = true, children }: { title: string; active?: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -20,7 +20,10 @@ export function DashboardAlertDetails({ title, active = true, children }: { titl
       <DialogTrigger asChild>
         <Button aria-label={title} variant="outline" data-alert-kind={kind} className="relative h-full w-full flex-col items-stretch justify-between gap-0 overflow-hidden whitespace-normal rounded-xl border-border bg-card p-0 text-left text-card-foreground shadow-sm transition-all hover:bg-card hover:text-card-foreground hover:border-primary/40 hover:shadow-md data-[state=open]:ring-2 data-[state=open]:ring-ring data-[state=open]:ring-offset-2">
           <span className="relative block w-full">
-            <img src={alertPhoto.url} alt="" className="h-32 w-full object-contain sm:h-40" />
+            <span className="relative mx-auto block h-40 w-40 sm:h-48 sm:w-48" aria-hidden="true">
+              <img src={alertPhoto.url} alt="" className="h-full w-full object-contain" />
+              <span data-alert-photo-label className="absolute inset-x-[18%] top-[33%] flex h-[34%] items-center justify-center text-center text-xs font-bold leading-tight sm:text-sm" style={{ color: "#fff", textShadow: "0 1px 3px rgba(80, 0, 0, 0.85)" }}>{label}</span>
+            </span>
             <span className={active ? "absolute left-2 top-2 rounded-lg bg-card/95 p-2 text-destructive shadow-sm" : "absolute left-2 top-2 rounded-lg bg-card/95 p-2 text-success shadow-sm"}>
               {active ? <BellRing aria-label="Alerte" className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" aria-label="Aucune alerte" />}
             </span>
