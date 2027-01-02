@@ -4091,11 +4091,15 @@ export type Database = {
       }
       is_quality_account: { Args: { _user_id: string }; Returns: boolean }
       is_regional_admin: { Args: { _user_id: string }; Returns: boolean }
-      quality_temperature_alerts: { Args: { _offset?: number }; Returns: Json }
-      quality_temperature_cases: {
-        Args: { _history?: boolean; _offset?: number }
-        Returns: Json
-      }
+      quality_temperature_alerts:
+        | { Args: { _offset?: number }; Returns: Json }
+        | { Args: { _offset: number; _pdv_id: string }; Returns: Json }
+      quality_temperature_cases:
+        | { Args: { _history?: boolean; _offset?: number }; Returns: Json }
+        | {
+            Args: { _history: boolean; _offset: number; _pdv_id: string }
+            Returns: Json
+          }
       return_cash_access_attempt: { Args: { _key: string }; Returns: undefined }
       save_customer_order: {
         Args: { p_input: Json; p_order_id: string; p_pdv_id: string }

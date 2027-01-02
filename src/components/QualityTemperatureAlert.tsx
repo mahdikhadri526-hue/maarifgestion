@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -6,6 +7,7 @@ import { QUALITY_ACCOUNT_EMAIL } from "@/lib/cleaningData";
 import { DashboardAlertDetails } from "@/components/DashboardAlertDetails";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 type TemperatureAlert = {
   id: string; pdv_name: string; equipment_name: string;
@@ -14,7 +16,8 @@ type TemperatureAlert = {
   control_date: string; slot: string;
   quality_corrective_action?: string | null; quality_completed_at?: string | null;
 };
-type AlertPage = { total: number; rows: TemperatureAlert[] };
+type AlertPdv = { id: string; name: string };
+type AlertPage = { total: number; rows: TemperatureAlert[]; pdvs?: AlertPdv[] };
 const temperature = (value: number | null) => value == null ? "—" : `${value > 0 ? "+" : ""}${value} °C`;
 
 export function QualityTemperatureAlert() {
@@ -22,15 +25,21 @@ export function QualityTemperatureAlert() {
   const [offset, setOffset] = useState(0);
   const [history, setHistory] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [searchParams, setSearchParams] = useSearchParams();
+  const selectedPdv = searchParams.get("temperaturePdv") ?? "";
   const client = useQueryClient();
   const isQuality = user?.email?.toLowerCase() === QUALITY_ACCOUNT_EMAIL;
   const query = useQuery({
-    queryKey: ["quality-temperature-alerts", user?.id, offset, history],
+    queryKey: ["quality-temperature-alerts", user?.id, offset, history, selectedPdv],
     enabled: isQuality,
     queryFn: async (): Promise<AlertPage> => {
       const { data, error } = history
-        ? await supabase.rpc("quality_temperature_cases", { _offset: offset, _history: true })
-        : await supabase.rpc("quality_temperature_alerts", { _offset: offset });
+        ? selectedPdv
+          ? await supabase.rpc("quality_temperature_cases", { _offset: offset, _history: true, _pdv_id: selectedPdv })
+          : await supabase.rpc("quality_temperature_cases", { _offset: offset, _history: true })
+        : selectedPdv
+          ? await supabase.rpc("quality_temperature_alerts", { _offset: offset, _pdv_id: selectedPdv })
+          : await supabase.rpc("quality_temperature_alerts", { _offset: offset });
       if (error) throw error;
       return data as unknown as AlertPage;
     },
@@ -52,9 +61,11 @@ export function QualityTemperatureAlert() {
     },
   });
   const pending = useQuery({
-    queryKey: ["quality-temperature-alert-count", user?.id], enabled: isQuality && history,
+    queryKey: ["quality-temperature-alert-count", user?.id, selectedPdv], enabled: isQuality && history,
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("quality_temperature_alerts", { _offset: 0 });
+      const { data, error } = selectedPdv
+        ? await supabase.rpc("quality_temperature_alerts", { _offset: 0, _pdv_id: selectedPdv })
+        : await supabase.rpc("quality_temperature_alerts", { _offset: 0 });
       if (error) throw error;
       return (data as unknown as AlertPage).total;
     }, refetchInterval: 15000,
@@ -63,12 +74,32 @@ export function QualityTemperatureAlert() {
   if (query.isError) return <DashboardAlertDetails title="Impossible de vérifier les températures produits"><p className="text-destructive">Impossible de vérifier les températures produits.</p><Button onClick={() => void query.refetch()}>Réessayer</Button></DashboardAlertDetails>;
   const total = query.data?.total ?? 0;
   const activeTotal = history ? pending.data ?? 0 : total;
+  const pdvs = query.data?.pdvs ?? [];
+  const choosePdv = (value: string) => {
+    setOffset(0);
+    mutation.reset();
+    setSearchParams(previous => {
+      const next = new URLSearchParams(previous);
+      if (value === "all") next.delete("temperaturePdv");
+      else next.set("temperaturePdv", value);
+      return next;
+    }, { replace: true });
+  };
   return <DashboardAlertDetails title={`Températures produits non conformes (${activeTotal})`} active={activeTotal > 0}>
     <div className="mb-3 flex flex-wrap gap-2">
       <Button variant={!history ? "default" : "outline"} onClick={() => { setHistory(false); setOffset(0); mutation.reset(); }}>Anomalies en cours</Button>
       <Button variant={history ? "default" : "outline"} onClick={() => { setHistory(true); setOffset(0); mutation.reset(); }}>Historique</Button>
     </div>
-    <p className="mb-3 text-sm text-muted-foreground">Tous les PDV · Relevés enregistrés non conformes</p>
+    <div className="mb-3 flex flex-wrap items-center gap-2">
+      <span className="text-sm font-medium">Filtrer par PDV</span>
+      <Select value={selectedPdv || "all"} onValueChange={choosePdv}>
+        <SelectTrigger aria-label="Filtrer par PDV" className="w-full sm:w-64"><SelectValue placeholder="Tous les PDV" /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">Tous les PDV</SelectItem>
+          {pdvs.map(pdv => <SelectItem key={pdv.id} value={pdv.id}>{pdv.name}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    </div>
     {query.isFetching && <p role="status">Chargement…</p>}
     {!query.isFetching && !total && <p>{history ? "Aucune anomalie traitée dans l’historique." : "Aucune anomalie en cours."}</p>}
     {mutation.isError && <p role="alert" className="mb-3 text-destructive">{mutation.error instanceof Error ? mutation.error.message : "Impossible d’enregistrer l’action corrective. Réessayez."}</p>}
