@@ -869,6 +869,13 @@
       "when": 1798852428045,
       "tag": "0123_filter_quality_temperature_by_pdv",
       "breakpoints": true
+    },
+    {
+      "idx": 124,
+      "version": "7",
+      "when": 1798854029276,
+      "tag": "0124_weekly_entry_temperatures",
+      "breakpoints": true
     }
   ]
 }

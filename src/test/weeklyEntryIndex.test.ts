@@ -31,4 +31,13 @@ describe("weekly entry lookup", () => {
     expect(index.get(weeklyEntryKey("2026-11-16", "Lundi", "Panachés"))?.[0].entree).toBe(2);
     expect(index.get(weeklyEntryKey("2026-11-09", "Lundi", "Panachés"))?.[0].entree).toBe(3);
   });
+
+  it("conserve une température saisie même sans quantité ni lot", () => {
+    const index = buildWeeklyEntryIndex([
+      { week_start: "2027-01-04", day_of_week: "Lundi", article: "Vanille", row_index: 1, entrees: null, lot_number: null, entree_temperature: -18.5 },
+    ]);
+    expect(index.get(weeklyEntryKey("2027-01-04", "Lundi", "Vanille"))).toEqual([
+      { rowIndex: 1, entree: null, lot: null, temperature: -18.5 },
+    ]);
+  });
 });

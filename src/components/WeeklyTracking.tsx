@@ -25,7 +25,7 @@ import { MaterielTracking } from "./MaterielTracking";
 import { WeeklyTransfers } from "./WeeklyTransfers";
 import { WeeklyArticlesAdmin } from "./WeeklyArticlesAdmin";
 import { useWeeklyArticleSettings } from "@/hooks/useWeeklyArticleSettings";
-import { resolveWeeklyArticles, type WeeklyCategory } from "@/lib/weeklyArticleSettings";
+import { isEntryTemperatureEnabled, resolveWeeklyArticles, type WeeklyCategory } from "@/lib/weeklyArticleSettings";
 import { useQueryClient } from "@tanstack/react-query";
 import { useGlaceGrammages, glaceGrammagesQueryKey } from "@/hooks/useGlaceGrammages";
 import { buildWeeklyEntryIndex, weeklyEntryKey } from "@/lib/weeklyEntryIndex";
@@ -93,6 +93,7 @@ const WEEKLY_VALUE_FIELDS = [
   "stock_initial_base",
   "stock_initial_decoration",
   "entrees",
+  "entree_temperature",
   "sorties",
   "quantity",
 ] as const;
@@ -145,7 +146,7 @@ const weeklyRowsCache = new Map<string, Row[]>();
 const weeklyCacheKey = (ficheType: string, extra = "") => `${getCurrentPdvId() ?? ""}|${ficheType}|${extra}`;
 
 const WEEKLY_COLUMNS =
-  "id, fiche_type, week_start, day_of_week, row_index, article, lot_number, couleur, odeur, texture, stock_initial, stock_initial_base, stock_initial_decoration, entrees, sorties, quantity, visa_operateur, visa_manager, created_at, updated_at";
+  "id, fiche_type, week_start, day_of_week, row_index, article, lot_number, couleur, odeur, texture, stock_initial, stock_initial_base, stock_initial_decoration, entrees, entree_temperature, sorties, quantity, visa_operateur, visa_manager, created_at, updated_at";
 
 async function loadWeeklyRows(ficheType: string, article?: string): Promise<Row[]> {
   const data = await fetchAllRows<any>(
@@ -1186,7 +1187,7 @@ export function WeeklyTracking() {
   const addEntryRow = (day: string, article: string) => {
     const existing = entriesFor(day, article);
     const nextIdx = existing.length > 0 ? Math.max(...existing.map((e) => e.rowIndex)) + 1 : 1;
-    updateCell(day, nextIdx, article, { entrees: "", lot_number: "" });
+    updateCell(day, nextIdx, article, { entrees: "", lot_number: "", entree_temperature: "" });
   };
 
   const removeEntryRow = (day: string, rowIndex: number, article: string, wkStart: string = weekStart) => {
@@ -1194,7 +1195,7 @@ export function WeeklyTracking() {
     setRows((prev) =>
       prev.flatMap((r) => {
         if (`${r.week_start}|${r.day_of_week}|${r.row_index}|${r.article ?? ""}` !== key) return [r];
-        return r.id ? [{ ...r, entrees: null, lot_number: null, __dirty: true }] : [];
+        return r.id ? [{ ...r, entrees: null, lot_number: null, entree_temperature: null, __dirty: true }] : [];
       }),
     );
   };
@@ -1232,6 +1233,7 @@ export function WeeklyTracking() {
           stock_initial_base: r.stock_initial_base === "" || r.stock_initial_base == null ? null : Number(r.stock_initial_base),
           stock_initial_decoration: r.stock_initial_decoration === "" || r.stock_initial_decoration == null ? null : Number(r.stock_initial_decoration),
           entrees: r.entrees === "" || r.entrees == null ? null : Number(r.entrees),
+          entree_temperature: r.entree_temperature === "" || r.entree_temperature == null ? null : Number(r.entree_temperature),
           sorties: r.sorties === "" || r.sorties == null ? null : Number(r.sorties),
           quantity: r.quantity === "" || r.quantity == null ? null : Number(r.quantity),
           visa_operateur: r.visa_operateur ?? null,
@@ -1251,6 +1253,7 @@ export function WeeklyTracking() {
           stock_initial_base: item.stock_initial_base,
           stock_initial_decoration: item.stock_initial_decoration,
           entrees: item.entrees,
+          entree_temperature: item.entree_temperature,
           sorties: item.sorties,
           quantity: item.quantity,
           visa_operateur: item.visa_operateur,
@@ -1478,6 +1481,7 @@ export function WeeklyTracking() {
             { header: "SI décoration", dataKey: "siDecoration", width: 22, halign: "center" as const },
           ] : []),
           { header: "Entrées", dataKey: "entrees", width: 24, halign: "center", tone: "entry" },
+          ...(tab === "glace" || tab === "tarte" ? [{ header: "T° entrées", dataKey: "temperaturesEntree", width: 24, halign: "center" as const }] : []),
           { header: "Lots d'entrée", dataKey: "lotsEntree", width: 56, tone: "lot" },
           { header: "Sorties", dataKey: "sorties", width: 22, halign: "center", tone: "exit" },
           { header: "Lot existant FIFO", dataKey: "lotsRestants", width: 68, tone: "lot" },
@@ -1487,6 +1491,7 @@ export function WeeklyTracking() {
           const entries = entriesForAt(wkStart, day, article);
           const entreeText = entries.filter((e) => num(e.entree) > 0).map((e) => dash(e.entree)).join(" / ") || "—";
           const lotsEntree = entries.filter((e) => num(e.entree) > 0 || e.lot).map((e) => `${dash(e.lot)}${num(e.entree) > 0 ? ` ×${dash(e.entree)}` : ""}`).join(" / ") || "—";
+          const temperaturesEntree = entries.filter(e => e.temperature !== null && e.temperature !== undefined && e.temperature !== "").map(e => `${dash(e.temperature)} °C`).join(" / ") || "—";
           return {
             article,
             jour: day,
@@ -1495,6 +1500,7 @@ export function WeeklyTracking() {
             siBase: dash(weeklyBaseInitial(c)),
             siDecoration: dash(c.stock_initial_decoration),
             entrees: entreeText,
+            temperaturesEntree,
             lotsEntree,
             sorties: dash(fmtNum(getSortie(dIdx, article, wkStart))),
             lotsRestants: formatLots(getLotsOfDay(dIdx, article, wkStart)),
@@ -1993,7 +1999,7 @@ export function WeeklyTracking() {
                   {visibleDays.map(({ day, dIdx, wkStart, iso }) => (
                     <th
                       key={`${wkStart}-${day}`}
-                      colSpan={(filterType === "masquer_lots" ? 3 : 5) + (t === "tarte" ? 1 : 0)}
+                      colSpan={(filterType === "masquer_lots" ? 3 : 5) + (t === "tarte" ? 1 : 0) + (t === "glace" || t === "tarte" ? 1 : 0)}
                       className="p-2 text-center border-l"
                     >
                       <div>{day}</div>
@@ -2032,6 +2038,7 @@ export function WeeklyTracking() {
                       <th className="p-1 border-l text-center font-normal">SI</th>
                       {t === "tarte" && <th className="p-1 text-center font-normal">SI décoration</th>}
                       <th className="p-1 text-center font-normal text-success">E</th>
+                      {(t === "glace" || t === "tarte") && <th className="p-1 text-center font-normal" title="Température de l’entrée en °C">T°</th>}
                       {filterType !== "masquer_lots" && (
                         <th className="p-1 text-center font-normal">N° lot</th>
                       )}
@@ -2086,7 +2093,9 @@ export function WeeklyTracking() {
                     {visibleDays.map(({ day, dIdx, wkStart }) => {
                       const c = cellAt(wkStart, day, 0, article);
                       const entries = entriesForAt(wkStart, day, article);
-                      const entryRows = entries.length > 0 ? entries : [{ rowIndex: 0, entree: "", lot: "" }];
+                      const entryRows = entries.length > 0 ? entries : [{ rowIndex: 0, entree: "", lot: "", temperature: "" }];
+                      const temperatureEnabled = isEntryTemperatureEnabled(articleSettingsQuery.data ?? [], pdvId, article);
+                      const hasEntryTemperature = entries.some(e => e.temperature !== null && e.temperature !== undefined && e.temperature !== "");
                       const sortieAuto = getSortie(dIdx, article, wkStart);
                       const totalE = entries.reduce((s, e) => s + num(e.entree), 0);
                       const matchType = cellMatchesTypeFilter(dIdx, article, wkStart);
@@ -2151,7 +2160,7 @@ export function WeeklyTracking() {
                                 onClick={() => {
                                   const existing = entriesForAt(wkStart, day, article);
                                   const nextIdx = existing.length > 0 ? Math.max(...existing.map((e) => e.rowIndex)) + 1 : 1;
-                                  updateCellAt(wkStart, day, nextIdx, article, { entrees: "", lot_number: "" });
+                                  updateCellAt(wkStart, day, nextIdx, article, { entrees: "", lot_number: "", entree_temperature: "" });
                                 }}
                                 className="h-5 w-14 rounded border border-dashed text-[10px] text-muted-foreground hover:bg-muted flex items-center justify-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed"
                                 title="Ajouter une 2e entrée (lot différent)"
@@ -2164,6 +2173,23 @@ export function WeeklyTracking() {
                               )}
                             </div>
                           </td>
+                          {(t === "glace" || t === "tarte") && <td className={cn("p-0.5 align-top", dim && "opacity-30")}>
+                            {temperatureEnabled || hasEntryTemperature ? <div className="flex flex-col gap-0.5">
+                              {entryRows.map((er, i) => <div key={`t-${er.rowIndex}-${i}`} className="flex items-center gap-0.5">
+                                <CommittedInput
+                                  type="number"
+                                  inputMode="decimal"
+                                  step="0.1"
+                                  aria-label={`Température entrée — ${article} — ${day} ${wkStart} — ${i + 1}`}
+                                  value={er.temperature ?? ""}
+                                  onCommit={v => updateCellAt(wkStart, day, er.rowIndex, article, { entree_temperature: v })}
+                                  className="h-7 w-16 text-xs px-1"
+                                  placeholder="°C"
+                                  disabled={!editable || !temperatureEnabled || articleSettingsQuery.isLoading || articleSettingsQuery.isError}
+                                />
+                              </div>)}
+                            </div> : <span className="block text-center text-muted-foreground" title="Choisir cet article dans Gérer les articles par PDV">—</span>}
+                          </td>}
                           {/* N° lot d'entrée (juste après E) */}
                           {filterType !== "masquer_lots" && (
                           <td className={cn("p-0.5 align-top", dim && "opacity-30")}>

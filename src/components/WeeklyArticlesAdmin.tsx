@@ -49,6 +49,22 @@ export function WeeklyArticlesAdmin({ category }: { category: WeeklyCategory }) 
     onError: (error: Error) => toast.error(error.message),
   });
 
+  const temperatureMutation = useMutation({
+    mutationFn: async ({ article, enabled, pdv }: { article: string; enabled: boolean; pdv: string }) => {
+      const active = settings.find(s => s.category === category && s.article === article)?.active ?? true;
+      const { data, error } = await supabase.from("weekly_article_settings")
+        .upsert({ pdv_id: pdv, category, article, active, temperature_enabled: enabled }, { onConflict: "pdv_id,category,article" })
+        .select("temperature_enabled").single();
+      if (error) throw error;
+      if (!data || data.temperature_enabled !== enabled) throw new Error("Le choix n’a pas été enregistré.");
+    },
+    onSuccess: async (_, variables) => {
+      await queryClient.invalidateQueries({ queryKey: weeklyArticleQueryKey(variables.pdv) });
+      toast.success("Choix température des entrées enregistré");
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
   async function save(article: string, active: boolean, adding = false) {
     if (!allowed || !scope || disabled) return;
     const selectedPdv = scope;
@@ -86,6 +102,7 @@ export function WeeklyArticlesAdmin({ category }: { category: WeeklyCategory }) 
         </div>
         {settingsQuery.isLoading ? <p className="text-sm text-muted-foreground">Chargement…</p> : settingsQuery.isError ? <div className="flex items-center gap-2"><p className="text-sm text-destructive">Articles indisponibles.</p><Button variant="outline" onClick={() => settingsQuery.refetch()}>Réessayer</Button></div> : scope && <>
           {category === "tarte" && <p className="text-sm text-muted-foreground">Cochez les articles concernés par SI décoration. Les comptages déjà enregistrés restent inclus dans le SI total.</p>}
+          {(category === "glace" || category === "tarte") && <p className="text-sm text-muted-foreground">Cochez les articles dont la température doit être saisie pour chaque entrée.</p>}
           <div className="max-h-[45vh] overflow-y-auto divide-y">
             {articles.map(article => {
               const removed = settings.find(s => s.category === category && s.article === article)?.active === false;
@@ -96,6 +113,12 @@ export function WeeklyArticlesAdmin({ category }: { category: WeeklyCategory }) 
                     disabled={disabled || removed || decorationMutation.isPending}
                     onChange={e => { if (allowed && scope) decorationMutation.mutate({ article, enabled: e.target.checked, pdv: scope }); }} />
                   SI décoration
+                </label>}
+                {(category === "glace" || category === "tarte") && <label className="flex items-center gap-1 text-xs whitespace-nowrap">
+                  <input type="checkbox" aria-label={`Température des entrées — ${article}`} checked={settings.find(s => s.category === category && s.article === article)?.temperature_enabled ?? false}
+                    disabled={disabled || removed || temperatureMutation.isPending}
+                    onChange={e => { if (allowed && scope) temperatureMutation.mutate({ article, enabled: e.target.checked, pdv: scope }); }} />
+                  T° entrée
                 </label>}
                 {removed ? <Button size="sm" variant="outline" disabled={disabled} onClick={() => save(article, true)}><RotateCcw className="h-4 w-4 mr-1" /> Restaurer</Button> : <Button size="icon" variant="ghost" disabled={disabled} title={`Supprimer ${article} de ce PDV`} aria-label={`Supprimer ${article} de ce PDV`} onClick={() => save(article, false)}><Trash2 className="h-4 w-4 text-destructive" /></Button>}
               </div>;

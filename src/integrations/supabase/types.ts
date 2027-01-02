@@ -3749,6 +3749,7 @@ export type Database = {
           decoration_enabled: boolean
           id: string
           pdv_id: string
+          temperature_enabled: boolean
         }
         ComputedFields: never
         Insert: {
@@ -3759,6 +3760,7 @@ export type Database = {
           decoration_enabled?: boolean
           id?: string
           pdv_id: string
+          temperature_enabled?: boolean
         }
         Update: {
           active?: boolean
@@ -3768,6 +3770,7 @@ export type Database = {
           decoration_enabled?: boolean
           id?: string
           pdv_id?: string
+          temperature_enabled?: boolean
         }
         Relationships: [
           {
@@ -3824,6 +3827,7 @@ export type Database = {
           couleur: string | null
           created_at: string
           day_of_week: string
+          entree_temperature: number | null
           entrees: number | null
           fiche_type: string
           id: string
@@ -3848,6 +3852,7 @@ export type Database = {
           couleur?: string | null
           created_at?: string
           day_of_week: string
+          entree_temperature?: number | null
           entrees?: number | null
           fiche_type: string
           id?: string
@@ -3871,6 +3876,7 @@ export type Database = {
           couleur?: string | null
           created_at?: string
           day_of_week?: string
+          entree_temperature?: number | null
           entrees?: number | null
           fiche_type?: string
           id?: string

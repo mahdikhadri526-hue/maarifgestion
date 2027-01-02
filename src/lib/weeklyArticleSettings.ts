@@ -7,7 +7,11 @@ export const WEEKLY_DEFAULTS: Record<WeeklyCategory, string[]> = {
   glace: WEEKLY_GLACE_ARTICLES, fruits: WEEKLY_FRUIT_ARTICLES,
   nettoyant: WEEKLY_NETTOYANT_ARTICLES, tarte: WEEKLY_TARTE_DISPLAY_ARTICLES,
 };
-export type WeeklyArticleSetting = { pdv_id: string; category: WeeklyCategory; article: string; active: boolean; decoration_enabled?: boolean };
+export type WeeklyArticleSetting = { pdv_id: string; category: WeeklyCategory; article: string; active: boolean; decoration_enabled?: boolean; temperature_enabled?: boolean };
+
+export function isEntryTemperatureEnabled(settings: readonly WeeklyArticleSetting[], pdvId: string | null, article: string): boolean {
+  return settings.some(row => row.pdv_id === pdvId && (row.category === "glace" || row.category === "tarte") && row.article === article && row.temperature_enabled === true);
+}
 
 /** Display-only matching for stock IDs, legacy recipe links and article labels. */
 export function isWeeklyArticleVisible(pdvId: string | null, settings: readonly WeeklyArticleSetting[], id: string, name = id): boolean {

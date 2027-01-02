@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyWeeklyArticleSettings, isWeeklyArticleVisible, resolveWeeklyArticles, validateWeeklyArticle, WEEKLY_CATEGORIES, WEEKLY_DEFAULTS, type WeeklyArticleSetting } from "@/lib/weeklyArticleSettings";
+import { applyWeeklyArticleSettings, isEntryTemperatureEnabled, isWeeklyArticleVisible, resolveWeeklyArticles, validateWeeklyArticle, WEEKLY_CATEGORIES, WEEKLY_DEFAULTS, type WeeklyArticleSetting } from "@/lib/weeklyArticleSettings";
 import { canDisplayAdminTable } from "@/lib/adminTableVisibility";
 
 describe("weekly article settings", () => {
@@ -53,6 +53,18 @@ describe("weekly article settings", () => {
     expect(validateWeeklyArticle(" Orange fruits ", "glace", "A", [])).not.toBeNull();
     expect(validateWeeklyArticle(" vanille ", "glace", "A", [])).not.toBeNull();
     expect(validateWeeklyArticle("Fruit test", "fruits", "A", [])).toBeNull();
+  });
+  it("active la température uniquement pour les articles Glaces/Tartes choisis dans le PDV", () => {
+    const settings: WeeklyArticleSetting[] = [
+      { pdv_id: "A", category: "glace", article: "Vanille", active: true, temperature_enabled: true },
+      { pdv_id: "A", category: "tarte", article: "Tarte 6", active: true, temperature_enabled: true },
+      { pdv_id: "A", category: "fruits", article: "Orange fruits", active: true, temperature_enabled: true },
+    ];
+    expect(isEntryTemperatureEnabled(settings, "A", "Vanille")).toBe(true);
+    expect(isEntryTemperatureEnabled(settings, "A", "Tarte 6")).toBe(true);
+    expect(isEntryTemperatureEnabled(settings, "A", "Orange fruits")).toBe(false);
+    expect(isEntryTemperatureEnabled(settings, "B", "Vanille")).toBe(false);
+    expect(isEntryTemperatureEnabled(settings, "A", "Chocolat")).toBe(false);
   });
   it("reserves article management to the designated administrator", () => {
     expect(canDisplayAdminTable("khadri1982@gmail.com", true)).toBe(true);
