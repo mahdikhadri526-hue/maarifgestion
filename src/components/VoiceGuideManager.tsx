@@ -33,7 +33,7 @@ function VoiceButton({ hasAudio, isAdmin, playing, onClick }: {
       type="button"
       variant="ghost"
       size="icon"
-      className="ml-2 h-8 w-8 shrink-0 rounded-full text-primary"
+      className="mr-1 h-8 w-8 shrink-0 rounded-full text-foreground"
       aria-label={label}
       title={label}
       onClick={(event) => { event.preventDefault(); event.stopPropagation(); onClick(); }}
@@ -145,7 +145,7 @@ export function VoiceGuideManager({ moduleKey }: { moduleKey: string }) {
           const host = document.createElement("span");
           host.dataset.voiceGuideControl = "true";
           host.className = "inline-flex align-middle";
-          heading.appendChild(host);
+          heading.insertBefore(host, heading.firstChild);
           mount = { host, root: createRoot(host) };
           mounts.current.set(heading, mount);
         }
