@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { requireCurrentPdvId } from "@/lib/pdvStore";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -9,7 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { MessageSquareWarning, Printer } from "lucide-react";
+import { MessageSquareWarning, Plus, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { useManagers } from "@/lib/roster";
 import { formatDateFR } from "@/lib/utils";
@@ -17,7 +19,9 @@ import { printStructuredPdf } from "@/lib/printExport";
 import {
   addClaim,
   CLAIM_ORIGINES,
-  CLAIM_PRODUITS,
+  addClaimProduct,
+  getClaimProducts,
+  mergeClaimProducts,
   CLAIM_TYPES,
   ClaimEntry,
   ClaimKind,
@@ -46,6 +50,28 @@ export function ClaimsReturns() {
   const [saving, setSaving] = useState(false);
   const managerOptions = useManagers();
   const isClaim = kind === "reclamation";
+  const pdvId = requireCurrentPdvId();
+  const queryClient = useQueryClient();
+  const [addingProduct, setAddingProduct] = useState(false);
+  const [newProduct, setNewProduct] = useState("");
+  const productsQuery = useQuery({
+    queryKey: ["claim-products", pdvId],
+    queryFn: () => getClaimProducts(pdvId),
+  });
+  const products = useMemo(() => mergeClaimProducts(productsQuery.data ?? []), [productsQuery.data]);
+  const productMutation = useMutation({
+    mutationFn: (name: string) => addClaimProduct(name, pdvId),
+    onSuccess: async (name) => {
+      await queryClient.cancelQueries({ queryKey: ["claim-products", pdvId] });
+      queryClient.setQueryData<string[]>(["claim-products", pdvId], (previous) => [...(previous ?? []), name]);
+      void queryClient.invalidateQueries({ queryKey: ["claim-products", pdvId] });
+      setForm((f) => ({ ...f, produit: name }));
+      setNewProduct("");
+      setAddingProduct(false);
+      toast.success("Produit ajouté");
+    },
+    onError: (error: Error) => toast.error("Ajout impossible", { description: error.message }),
+  });
 
   // Filtre par date : un jour, un mois, ou tout l'historique.
   const [dateMode, setDateMode] = useState<"all" | "day" | "month">("all");
@@ -260,14 +286,32 @@ export function ClaimsReturns() {
           <label className="text-xs font-medium text-muted-foreground">
             Produit {isClaim ? "" : "*"}
           </label>
-          <Select value={form.produit} onValueChange={(v) => setForm((f) => ({ ...f, produit: v }))}>
-            <SelectTrigger><SelectValue placeholder="Choisir..." /></SelectTrigger>
-            <SelectContent className="max-h-72">
-              {CLAIM_PRODUITS.map((p) => (
+          <Select value={form.produit} onValueChange={(v) => { if (v) setForm((f) => ({ ...f, produit: v })); }}>
+            <SelectTrigger aria-label="Produit"><SelectValue placeholder="Choisir...">{form.produit || undefined}</SelectValue></SelectTrigger>
+            <SelectContent searchable className="max-h-72">
+              {products.map((p) => (
                 <SelectItem key={p} value={p}>{p}</SelectItem>
               ))}
             </SelectContent>
           </Select>
+          {productsQuery.isError && <p className="text-xs text-destructive mt-1">Impossible de charger les produits ajoutés. <button type="button" className="underline" onClick={() => productsQuery.refetch()}>Réessayer</button></p>}
+          {!addingProduct ? (
+            <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => setAddingProduct(true)}>
+              <Plus className="h-4 w-4 mr-1" /> Ajouter un produit
+            </Button>
+          ) : (
+            <div className="mt-2 space-y-2">
+              <Input aria-label="Nom du nouveau produit" placeholder="Nom du nouveau produit" maxLength={120} value={newProduct}
+                disabled={productMutation.isPending} onChange={(e) => setNewProduct(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (!productMutation.isPending) productMutation.mutate(newProduct); } }} />
+              <div className="flex gap-2">
+                <Button type="button" size="sm" disabled={productMutation.isPending} onClick={() => productMutation.mutate(newProduct)}>
+                  {productMutation.isPending ? "Ajout..." : "Ajouter"}
+                </Button>
+                <Button type="button" variant="outline" size="sm" disabled={productMutation.isPending} onClick={() => { setAddingProduct(false); setNewProduct(""); }}>Annuler</Button>
+              </div>
+            </div>
+          )}
         </div>
         <div className="sm:col-span-2">
           <label className="text-xs font-medium text-muted-foreground">Description</label>

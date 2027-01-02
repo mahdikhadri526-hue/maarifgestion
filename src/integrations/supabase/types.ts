@@ -452,6 +452,36 @@ export type Database = {
           },
         ]
       }
+      claim_products: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          pdv_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          pdv_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          pdv_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "claim_products_pdv_id_fkey"
+            columns: ["pdv_id"]
+            isOneToOne: false
+            referencedRelation: "pdvs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       claims_returns: {
         Row: {
           action_corrective: string | null

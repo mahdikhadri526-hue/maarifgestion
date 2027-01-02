@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render as rtlRender, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Index from "@/pages/Index";
 
 const auth = vi.hoisted(() => ({ permissions: ["view_claims"] as string[] }));
+const render = (ui: React.ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({
   can: (key: string) => auth.permissions.includes(key), user: { id: "operator", email: "operator@example.test" },
   pdvId: "pdv-californie", isAdmin: false, hasAdminRole: false, isRegionalAdmin: false,

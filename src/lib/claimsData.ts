@@ -56,6 +56,49 @@ export const CLAIM_PRODUITS = [
   "TRCH.NAPOLITAINE EMP", "TRCH. MACARON EMP", "BUCHE SPECIALE EMP", "BUCHE EMP.",
 ];
 
+export function claimProductName(value: string): string {
+  const name = value.trim().replace(/\s+/g, " ");
+  if (!name) throw new Error("Nom du produit obligatoire");
+  if (name.length > 120) throw new Error("Le nom est limité à 120 caractères");
+  return name;
+}
+
+export function mergeClaimProducts(names: string[]): string[] {
+  const products = new Map<string, string>();
+  for (const value of [...CLAIM_PRODUITS, ...names]) {
+    const name = value.trim().replace(/\s+/g, " ");
+    if (name && !products.has(name.toLocaleLowerCase("fr"))) {
+      products.set(name.toLocaleLowerCase("fr"), name);
+    }
+  }
+  return [...products.values()];
+}
+
+export async function getClaimProducts(pdvId: string): Promise<string[]> {
+  const names: string[] = [];
+  let offset = 0;
+  while (true) {
+    const { data, error } = await supabase.from("claim_products")
+      .select("id,name").eq("pdv_id", pdvId).order("id")
+      .range(offset, offset + 499);
+    if (error) throw error;
+    if (!data?.length) return names;
+    names.push(...data.map((row) => row.name));
+    offset += data.length;
+  }
+}
+
+export async function addClaimProduct(value: string, pdvId: string): Promise<string> {
+  const name = claimProductName(value);
+  if (CLAIM_PRODUITS.some((product) => product.toLocaleLowerCase("fr") === name.toLocaleLowerCase("fr"))) {
+    throw new Error("Ce produit existe déjà");
+  }
+  const { error } = await supabase.from("claim_products").insert({ pdv_id: pdvId, name });
+  if (error?.code === "23505") throw new Error("Ce produit existe déjà");
+  if (error) throw error;
+  return name;
+}
+
 function mapRow(r: any): ClaimEntry {
   return {
     id: r.id,

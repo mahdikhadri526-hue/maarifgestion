@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ClaimsReturns } from "@/components/ClaimsReturns";
 import type { ClaimEntry } from "@/lib/claimsData";
 
@@ -31,8 +32,11 @@ const getClaims = vi.fn(async () => rows);
 
 vi.mock("@/lib/claimsData", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/claimsData")>();
-  return { ...actual, getClaims: () => getClaims() };
+  return { ...actual, getClaims: () => getClaims(), getClaimProducts: async () => [] };
 });
+
+vi.mock("@/lib/pdvStore", () => ({ requireCurrentPdvId: () => "pdv-test" }));
+const render = (ui: React.ReactElement) => rtlRender(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
 
 vi.mock("@/lib/roster", () => ({ useManagers: () => ["Manager A"] }));
 
