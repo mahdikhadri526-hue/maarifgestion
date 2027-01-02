@@ -25,6 +25,7 @@ import { evaluateConformity, formatRange, hasRange, productTemperatureRequiremen
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { controlDate, controlSlotOverdue, formatControlTime, shiftControlDate } from "@/lib/controlTime";
+import { qualityTemperatureObservation } from "@/lib/fridgeObservations";
 
 interface RowState {
   id?: string;
@@ -131,6 +132,7 @@ function ProductTempField({ row, type, limit, editable, onChange }: {
             if (formatted !== row.product_temperature) onChange(formatted);
           }}
           disabled={!editable}
+          aria-label="Température des produits"
           className="h-9 w-24"
           placeholder="Produits"
         />
@@ -381,7 +383,9 @@ export function FridgeTemperatureManager() {
           ? formatDisplayTemp(rawTemp, eq?.type)
           : (r.commentaire === "OFF" ? "OFF" : (degiv ? DEGIV_SENTINEL : "")),
         conformite: (r.conformite as RowState["conformite"]) ?? "",
-        commentaire: r.commentaire ?? "",
+        commentaire: r.product_conformite === "non_conforme"
+          ? qualityTemperatureObservation(r.commentaire ?? "", true)
+          : (r.commentaire ?? ""),
         action_corrective: r.action_corrective ?? "",
         product_temperature: r.product_temperature !== null && r.product_temperature !== undefined
           ? formatDisplayTemp(r.product_temperature, eq?.type)
@@ -447,6 +451,10 @@ export function FridgeTemperatureManager() {
     setRows((prev) => {
       const next = { ...(prev[code] ?? emptyRow()), ...patch };
       if (patch.temperature !== undefined) next.conformite = autoConformity(code, type, next.temperature, next.conformite);
+      if (patch.commentaire !== undefined || patch.temperature !== undefined || patch.conformite !== undefined || patch.product_temperature !== undefined) {
+        const productNonConforme = next.conformite === "non_conforme" && productConformity(next, type, limitByCode[code]) === "non_conforme";
+        next.commentaire = qualityTemperatureObservation(next.commentaire, productNonConforme);
+      }
       return { ...prev, [code]: next };
     });
   }
@@ -503,7 +511,7 @@ export function FridgeTemperatureManager() {
         ? "OFF"
         : isDegiv
           ? (row.commentaire?.trim() ? `${DEGIV_COMMENT} — ${row.commentaire.trim()}` : DEGIV_COMMENT)
-          : (row.commentaire?.trim() ? row.commentaire : "RAS"),
+          : (qualityTemperatureObservation(row.commentaire, conformity.product_conformite === "non_conforme") || "RAS"),
       action_corrective: row.action_corrective?.trim() ? row.action_corrective : "RAS",
       performed_by: operator,
       visa_manager: row.visa_manager || null,
@@ -572,16 +580,17 @@ export function FridgeTemperatureManager() {
       const isDegiv = upper === DEGIV_SENTINEL;
       const tVal = isOff || isDegiv ? null : parseDisplayTemp(r.temperature);
       if (!isOff && !isDegiv && tVal === null) { ko++; continue; }
+      const conformity = conformityPayload(eq, r, isDegiv);
       const payload = {
         control_date: date, slot, zone: eq.zone,
         equipment_code: eq.code, equipment_name: eq.name, equipment_type: eq.type,
         temperature_haut: isOff || isDegiv ? null : tVal, temperature_bas: null,
-        ...conformityPayload(eq, r, isDegiv),
+        ...conformity,
         commentaire: isOff
           ? "OFF"
           : isDegiv
             ? (r.commentaire?.trim() ? `${DEGIV_COMMENT} — ${r.commentaire.trim()}` : DEGIV_COMMENT)
-            : (r.commentaire?.trim() ? r.commentaire : "RAS"),
+            : (qualityTemperatureObservation(r.commentaire, conformity.product_conformite === "non_conforme") || "RAS"),
         action_corrective: r.action_corrective?.trim() ? r.action_corrective : "RAS",
         performed_by: operator,
         visa_manager: visa || null,
@@ -854,7 +863,7 @@ export function FridgeTemperatureManager() {
                         <TableHead className="min-w-[180px] sticky left-0 z-20 bg-background shadow-[2px_0_4px_-2px_rgba(0,0,0,0.1)]">Équipement</TableHead>
                         <TableHead className="min-w-[120px]">Température (°C)</TableHead>
                         <TableHead className="min-w-[170px]">Conforme</TableHead>
-                        <TableHead className="min-w-[200px]">Commentaire</TableHead>
+                        <TableHead className="min-w-[200px]">Observation</TableHead>
                         <TableHead className="min-w-[220px]">Action en cas non conforme</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -938,6 +947,7 @@ export function FridgeTemperatureManager() {
                                     if (formatted !== row.temperature) updateRow(eq.code, { temperature: formatted });
                                   }}
                                   disabled={!editable || row.temperature === "OFF" || row.temperature === DEGIV_SENTINEL}
+                                  aria-label={`Température du matériel — ${eq.code}`}
                                   className="h-9 w-20"
                                   placeholder={eq.type.startsWith("Frigo positif") || eq.type === "Chambre positive" ? "+" : "-"}
                                 />
@@ -968,11 +978,13 @@ export function FridgeTemperatureManager() {
                             </TableCell>
                             <TableCell>
                               <Textarea
-                                rows={1}
+                                rows={row.conformite === "non_conforme" ? 3 : 2}
                                 value={row.commentaire}
                                 onChange={(e) => updateRow(eq.code, { commentaire: e.target.value })}
                                 disabled={!editable}
-                                placeholder="Observations…"
+                                aria-label="Observation"
+                                data-testid={`observation-${eq.code}`}
+                                placeholder="Observations ou remarques…"
                                 className="min-h-9"
                               />
                             </TableCell>
@@ -1086,6 +1098,7 @@ export function FridgeTemperatureManager() {
                                     if (formatted !== row.temperature) updateRow(eq.code, { temperature: formatted });
                                   }}
                                   disabled={!editable || row.temperature === "OFF" || row.temperature === DEGIV_SENTINEL}
+                                  aria-label={`Température du matériel — ${eq.code}`}
                                   className="h-10 text-base font-semibold flex-1"
                                   placeholder={eq.type.startsWith("Frigo positif") || eq.type === "Chambre positive" ? "+" : "-"}
                                 />
@@ -1108,13 +1121,15 @@ export function FridgeTemperatureManager() {
                             </div>
                           </div>
                           <div className="mt-2">
-                            <Label className="text-[11px] text-muted-foreground">Commentaire</Label>
+                            <Label className="text-[11px] text-muted-foreground">Observation</Label>
                             <Textarea
-                              rows={1}
+                              rows={row.conformite === "non_conforme" ? 3 : 2}
                               value={row.commentaire}
                               onChange={(e) => updateRow(eq.code, { commentaire: e.target.value })}
                               disabled={!editable}
-                              placeholder="Observations…"
+                              aria-label="Observation"
+                              data-testid={`observation-${eq.code}`}
+                              placeholder="Observations ou remarques…"
                               className="min-h-9 text-sm"
                             />
                           </div>
@@ -1230,7 +1245,7 @@ export function FridgeTemperatureManager() {
                     <TableHead>Effectué par</TableHead>
                     <TableHead>Visa</TableHead>
                     <TableHead>Heure</TableHead>
-                    <TableHead>Commentaire</TableHead>
+                    <TableHead>Observation</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
