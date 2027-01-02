@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from "react";
-import { BellRing, CheckCircle2, ArrowUpRight } from "lucide-react";
+import { TriangleAlert, CheckCircle2, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "@/components/ui/dialog";
-import alertPhoto from "@/assets/dashboard-alerts/cloche-triangle-vide.png.asset.json";
+import alertPhoto from "@/assets/dashboard-alerts/triangle-alerte-seul.png.asset.json";
 
 export function DashboardAlertDetails({ title, active = true, children }: { title: string; active?: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -23,10 +23,10 @@ export function DashboardAlertDetails({ title, active = true, children }: { titl
           <span className="relative block w-full">
             <span className="relative mx-auto block h-40 w-40 sm:h-48 sm:w-48" aria-hidden="true">
               <img src={alertPhoto.url} alt="" className="h-full w-full object-contain" />
-              <span data-alert-photo-label className="absolute inset-x-[36%] top-[49%] flex h-[10%] items-center justify-center text-center text-[8px] font-bold leading-none sm:text-[10px]" style={{ color: "#171717" }}>{photoLabel}</span>
+              <span data-alert-photo-label className="absolute inset-x-[25%] top-[48%] flex h-[22%] items-center justify-center text-center text-xs font-bold leading-tight sm:text-sm" style={{ color: "#171717" }}>{photoLabel}</span>
             </span>
             <span className={active ? "absolute left-2 top-2 rounded-lg bg-card/95 p-2 text-destructive shadow-sm" : "absolute left-2 top-2 rounded-lg bg-card/95 p-2 text-success shadow-sm"}>
-              {active ? <BellRing aria-label="Alerte" className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" aria-label="Aucune alerte" />}
+              {active ? <TriangleAlert aria-label="Alerte" className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" aria-label="Aucune alerte" />}
             </span>
             <span className="absolute right-2 top-2 flex min-h-9 min-w-9 items-center justify-center rounded-lg bg-card/95 px-2 text-lg font-bold text-primary shadow-sm tabular-nums">{count ?? (active ? "!" : "0")}</span>
           </span>
