@@ -27,7 +27,7 @@ export function DashboardAlertDetails({ title, active = true, children }: { titl
           </span>
         </Button>
       </DialogTrigger>
-      <span data-voice-guide-title={voiceTitle} className="absolute bottom-2 right-2 z-10 inline-flex rounded-full bg-card/95 shadow-sm [&_button]:ml-0" />
+      <span data-voice-guide-title={voiceTitle} className="absolute left-2 top-2 z-10 inline-flex rounded-full bg-card/95 shadow-sm [&_button]:ml-0 [&_button]:text-foreground" />
       </div>
       <DialogContent aria-describedby={undefined} className="max-h-[85vh] w-[calc(100%_-_2rem)] max-w-2xl overflow-y-auto rounded-xl">
         <DialogHeader><DialogTitle className="pr-6 leading-snug text-primary">{title}</DialogTitle></DialogHeader>
