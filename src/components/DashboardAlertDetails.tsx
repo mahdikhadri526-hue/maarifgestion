@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { TriangleAlert, CheckCircle2, ArrowUpRight } from "lucide-react";
+import { TriangleAlert, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "@/components/ui/dialog";
 import alertPhoto from "@/assets/dashboard-alerts/triangle-alerte-seul.png.asset.json";
@@ -8,7 +8,6 @@ export function DashboardAlertDetails({ title, active = true, children }: { titl
   const [open, setOpen] = useState(false);
   const kind = /passation/i.test(title) ? "handover" : /commandes/i.test(title) ? "orders" : /autocontrôle/i.test(title) ? "controls" : /rupture/i.test(title) ? "shortage" : /minimum/i.test(title) ? "minimum" : /DLC/i.test(title) ? "expiry" : /PEP/i.test(title) ? "agenda" : /à vérifier|températures produits/i.test(title) ? "verification" : "technical";
   const count = title.match(/\((\d+)\)/)?.[1] ?? title.match(/^(\d+)\s/)?.[1];
-  const label = title.split(" — ")[0].replace(/\s*\(\d+\)/g, "").replace(/^\d+\s/, "");
   const photoLabel = { handover: "Passation", orders: "Commandes", controls: "Visa manager", shortage: "Rupture stock", minimum: "Stock minimum", expiry: "DLC", agenda: "Agenda PEP", verification: "Températures", technical: "Technique" }[kind];
   const voiceTitle = kind === "shortage" ? "Rupture de Stock (0) — Merci de passer votre commande"
     : kind === "minimum" ? "Stock minimum atteint (0) — Anticiper la commande"
@@ -30,10 +29,9 @@ export function DashboardAlertDetails({ title, active = true, children }: { titl
             </span>
             <span className="absolute right-2 top-2 flex min-h-9 min-w-9 items-center justify-center rounded-lg bg-card/95 px-2 text-lg font-bold text-primary shadow-sm tabular-nums">{count ?? (active ? "!" : "0")}</span>
           </span>
-          <span className="flex min-h-20 w-full items-center justify-between gap-2 border-t border-border/50 px-3 py-3"><span className="text-sm font-semibold leading-snug">{label}</span><ArrowUpRight aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" /></span>
         </Button>
       </DialogTrigger>
-      <span data-voice-guide-title={voiceTitle} className="absolute bottom-24 right-2 z-10 inline-flex rounded-full bg-card/95 shadow-sm [&_button]:ml-0" />
+      <span data-voice-guide-title={voiceTitle} className="absolute bottom-2 right-2 z-10 inline-flex rounded-full bg-card/95 shadow-sm [&_button]:ml-0" />
       </div>
       <DialogContent aria-describedby={undefined} className="max-h-[85vh] w-[calc(100%_-_2rem)] max-w-2xl overflow-y-auto rounded-xl">
         <DialogHeader><DialogTitle className="pr-6 leading-snug text-primary">{title}</DialogTitle></DialogHeader>
