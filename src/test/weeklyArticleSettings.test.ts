@@ -1,8 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { applyWeeklyArticleSettings, entryTemperatureConformity, formatEntryTemperatureRange, isEntryTemperatureEnabled, isWeeklyArticleVisible, missingEntryTemperatureArticle, resolveWeeklyArticles, validateWeeklyArticle, WEEKLY_CATEGORIES, WEEKLY_DEFAULTS, type WeeklyArticleSetting } from "@/lib/weeklyArticleSettings";
+import { applyWeeklyArticleSettings, entryTemperatureConformity, formatEntryTemperatureRange, isEntryTemperatureEnabled, isWeeklyArticleVisible, missingEntryLotArticle, missingEntryTemperatureArticle, resolveWeeklyArticles, validateWeeklyArticle, WEEKLY_CATEGORIES, WEEKLY_DEFAULTS, type WeeklyArticleSetting } from "@/lib/weeklyArticleSettings";
 import { canDisplayAdminTable } from "@/lib/adminTableVisibility";
 
 describe("weekly article settings", () => {
+  it.each(["Vanille", "Tarte 6"])("refuse toute entrée %s sans numéro de lot, même avec température", article => {
+    for (const lot_number of [null, undefined, "", "   "]) {
+      expect(missingEntryLotArticle([{ article, entrees: 2, lot_number, entree_temperature: -18 }], [], "A")).toBe(article);
+    }
+    expect(missingEntryLotArticle([{ article, entrees: 0, lot_number: "" }], [], "A")).toBe(article);
+    expect(missingEntryLotArticle([{ article, entrees: 2, lot_number: "L1" }], [], "A")).toBeNull();
+    expect(missingEntryLotArticle([{ article, entrees: "", lot_number: "", entree_temperature: "" }], [], "A")).toBeNull();
+  });
+  it("applique le lot obligatoire aux articles ajoutés du PDV sans affecter Fruits et Nettoyants", () => {
+    const settings: WeeklyArticleSetting[] = [{ pdv_id: "A", category: "tarte", article: "Tarte test", active: true }];
+    expect(missingEntryLotArticle([{ article: "Tarte test", entrees: 1 }], settings, "A")).toBe("Tarte test");
+    expect(missingEntryLotArticle([{ article: "Tarte test", entrees: 1 }], settings, "B")).toBeNull();
+    expect(missingEntryLotArticle([{ article: "Orange fruits", entrees: 1 }, { article: "Rc 20", entrees: 1 }], [], "A")).toBeNull();
+  });
   it("hides a removed article in stock, orders and material displays while preserving source values", () => {
     const settings: WeeklyArticleSetting[] = [{ pdv_id: "A", category: "glace", article: "Sans sucre", active: false }];
     const source = { id: "weekly:Sans sucre", name: "Sans sucre", sorties: 4, stock: 10 };

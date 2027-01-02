@@ -25,7 +25,7 @@ import { MaterielTracking } from "./MaterielTracking";
 import { WeeklyTransfers } from "./WeeklyTransfers";
 import { WeeklyArticlesAdmin } from "./WeeklyArticlesAdmin";
 import { useWeeklyArticleSettings } from "@/hooks/useWeeklyArticleSettings";
-import { entryTemperatureConformity, isEntryTemperatureEnabled, missingEntryTemperatureArticle, resolveWeeklyArticles, type WeeklyCategory } from "@/lib/weeklyArticleSettings";
+import { entryTemperatureConformity, isEntryTemperatureEnabled, missingEntryLotArticle, missingEntryTemperatureArticle, resolveWeeklyArticles, type WeeklyCategory } from "@/lib/weeklyArticleSettings";
 import { useQueryClient } from "@tanstack/react-query";
 import { useGlaceGrammages, glaceGrammagesQueryKey } from "@/hooks/useGlaceGrammages";
 import { buildWeeklyEntryIndex, weeklyEntryKey } from "@/lib/weeklyEntryIndex";
@@ -1217,6 +1217,12 @@ export function WeeklyTracking() {
     try {
       const normalizedRows = normalizeWeeklyRows(rows);
       const rowsToPersist = normalizedRows.filter((r) => (r.__dirty || !r.id) && (hasWeeklyValue(r) || r.id));
+      const missingLotArticle = ficheType === "Mouvement glaces & tartes"
+        ? missingEntryLotArticle(rowsToPersist, articleSettingsQuery.data ?? [], pdvId) : null;
+      if (missingLotArticle) {
+        toast.error(`Numéro de lot obligatoire pour « ${missingLotArticle} » : complétez chaque entrée avant d’enregistrer.`);
+        return;
+      }
       const missingTemperatureArticle = missingEntryTemperatureArticle(rowsToPersist, articleSettingsQuery.data ?? [], pdvId);
       if (missingTemperatureArticle) {
         toast.error(`Température obligatoire pour « ${missingTemperatureArticle} » : complétez chaque entrée avant d’enregistrer.`);
@@ -1580,6 +1586,14 @@ export function WeeklyTracking() {
         entrees: typeof e.quantity === "number" ? e.quantity : null,
       };
     });
+
+    const missingScannedLot = ficheType === "Mouvement glaces & tartes"
+      ? missingEntryLotArticle(inserts, articleSettingsQuery.data ?? [], pdvId) : null;
+    if (missingScannedLot) {
+      const message = `Numéro de lot obligatoire pour « ${missingScannedLot} » : complétez chaque entrée avant d’enregistrer.`;
+      toast.error(message);
+      throw new Error(message);
+    }
 
     try {
       const { data, error } = await supabase
@@ -2218,6 +2232,8 @@ export function WeeklyTracking() {
                                         updateCellAt(wkStart, day, er.rowIndex, article, { lot_number: v })
                                       }
                                       placeholder="lot"
+                                      aria-label={`Numéro de lot — ${article} — ${day} ${wkStart} — ${er.rowIndex + 1}`}
+                                      aria-required={t === "glace" || t === "tarte"}
                                       className="h-7 w-20 text-xs px-1"
                                       disabled={!editable}
                                     />

@@ -36,6 +36,21 @@ export type WeeklyTemperatureEntryRow = {
 
 const hasEntryValue = (value: unknown) => value !== null && value !== undefined && String(value).trim() !== "";
 
+/** Only validate entry content being saved, never historical stock-only rows. */
+export function missingEntryLotArticle(
+  rows: readonly WeeklyTemperatureEntryRow[],
+  settings: readonly WeeklyArticleSetting[],
+  pdvId: string | null,
+): string | null {
+  const articles = new Set([
+    ...resolveWeeklyArticles(pdvId, "glace", settings, true),
+    ...resolveWeeklyArticles(pdvId, "tarte", settings, true),
+  ]);
+  return rows.find(row => articles.has(row.article ?? "")
+    && (hasEntryValue(row.entrees) || hasEntryValue(row.entree_temperature))
+    && !hasEntryValue(row.lot_number))?.article ?? null;
+}
+
 /** Retourne le premier article dont une entrée en cours d’enregistrement n’a pas de température. */
 export function missingEntryTemperatureArticle(
   rows: readonly WeeklyTemperatureEntryRow[],
