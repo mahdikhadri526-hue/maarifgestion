@@ -2,13 +2,14 @@ import { useState, type ReactNode } from "react";
 import { BellRing, CheckCircle2, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "@/components/ui/dialog";
-import alertPhoto from "@/assets/dashboard-alerts/cloche-sans-triangle.png.asset.json";
+import alertPhoto from "@/assets/dashboard-alerts/cloche-triangle-vide.png.asset.json";
 
 export function DashboardAlertDetails({ title, active = true, children }: { title: string; active?: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const kind = /passation/i.test(title) ? "handover" : /commandes/i.test(title) ? "orders" : /autocontrôle/i.test(title) ? "controls" : /rupture/i.test(title) ? "shortage" : /minimum/i.test(title) ? "minimum" : /DLC/i.test(title) ? "expiry" : /PEP/i.test(title) ? "agenda" : /à vérifier|températures produits/i.test(title) ? "verification" : "technical";
   const count = title.match(/\((\d+)\)/)?.[1] ?? title.match(/^(\d+)\s/)?.[1];
   const label = title.split(" — ")[0].replace(/\s*\(\d+\)/g, "").replace(/^\d+\s/, "");
+  const photoLabel = { handover: "Passation", orders: "Commandes", controls: "Visa manager", shortage: "Rupture stock", minimum: "Stock minimum", expiry: "DLC", agenda: "Agenda PEP", verification: "Températures", technical: "Technique" }[kind];
   const voiceTitle = kind === "shortage" ? "Rupture de Stock (0) — Merci de passer votre commande"
     : kind === "minimum" ? "Stock minimum atteint (0) — Anticiper la commande"
     : kind === "expiry" ? "Alertes DLC — Expiration proche"
@@ -22,7 +23,7 @@ export function DashboardAlertDetails({ title, active = true, children }: { titl
           <span className="relative block w-full">
             <span className="relative mx-auto block h-40 w-40 sm:h-48 sm:w-48" aria-hidden="true">
               <img src={alertPhoto.url} alt="" className="h-full w-full object-contain" />
-              <span data-alert-photo-label className="absolute inset-x-[18%] top-[33%] flex h-[34%] items-center justify-center text-center text-xs font-bold leading-tight sm:text-sm" style={{ color: "#fff", textShadow: "0 1px 3px rgba(80, 0, 0, 0.85)" }}>{label}</span>
+              <span data-alert-photo-label className="absolute inset-x-[36%] top-[49%] flex h-[10%] items-center justify-center text-center text-[8px] font-bold leading-none sm:text-[10px]" style={{ color: "#171717" }}>{photoLabel}</span>
             </span>
             <span className={active ? "absolute left-2 top-2 rounded-lg bg-card/95 p-2 text-destructive shadow-sm" : "absolute left-2 top-2 rounded-lg bg-card/95 p-2 text-success shadow-sm"}>
               {active ? <BellRing aria-label="Alerte" className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" aria-label="Aucune alerte" />}
